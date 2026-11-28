@@ -63,6 +63,43 @@ test('a 27-minute unattended shift keeps its original rolls and fatigue across a
   assert.equal(view().shifts[0].available,0);
   assert.equal(view().shifts[0].efficiency,before[0].efficiency);
 });
+test('each card shows its next five-minute odds and the actual payout for its level',()=>{
+  const {e,act,advance,view}=fixture();
+  act('assign',0);
+  assert.ok(Math.abs(view().shifts[0].nextRollChance-62448/720000*100)<1e-12);
+  advance(24*hour);act('assign',1);
+  const [worn,fresh]=view().shifts;
+  assert.ok(worn.nextRollChance<fresh.nextRollChance);
+  assert.equal(worn.prize,100);
+  advance(24*hour);
+  assert.ok(Math.abs(view().shifts[0].nextRollChance-100*3125/720000)<1e-12);
+  e.action('a','list-card',{card:worn.card,variant:'card',venue:'shop',price:1});
+  assert.equal(view().shifts[0].nextRollChance,null);
+});
+test('Collect All pays once, preserves active shifts and recall pays only the remainder',()=>{
+  const {e,act,advance,view}=fixture();
+  act('assign',0);act('assign',1);act('assign',2);
+  e.addCard('b','community-mine0');changeMine(e,'b',{op:'assign',card:'community-mine0'});
+  const [first,second]=view().shifts;
+  advance(hour);
+  act('collect',0,{start:first.start});
+  e.action('a','list-card',{card:second.card,variant:'card',venue:'shop',price:1});
+  advance(300000);
+  const before=e.player('a').balance;
+  const bulk=key=>e.mutate('a:mine',key,{op:'collect-all'},()=>changeMine(e,'a',{op:'collect-all'}));
+  assert.equal(bulk('bulk-1').credits,2600);
+  assert.equal(bulk('bulk-1').credits,2600);
+  assert.equal(bulk('bulk-2').credits,0);
+  assert.equal(e.player('a').balance-before,2600);
+  assert.deepEqual(view().shifts.map(s=>[s.working,s.available]),[[true,0],[true,0]]);
+  assert.equal(mineView(e,'b').shifts[0].available,1300);
+  advance(300000);
+  act('recall',0,{start:first.start},'recall-1');
+  act('recall',0,{start:first.start},'recall-1');
+  assert.equal(e.player('a').balance-before,2700);
+  assert.equal(view().shifts.length,1);
+  assert.equal(bulk('bulk-3').credits,100);
+});
 test('legacy shifts retire their Tired badge while working and resting, retaining fatigue',()=>{
   const {act,advance,view}=fixture(Date.parse('2026-11-28T18:00:00Z'));
   act('assign',0);advance(3*hour);

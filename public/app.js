@@ -5,7 +5,7 @@ import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {featuredSongPanel} from './song-tiles.js';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-sell';
 import {itemKinds,songPanel,mountSongPanel} from './song-category.js?v=song-sell';
-import {mountCreditMine} from './credit-mine-ui.js?v=shift-rolls';
+import {mountCreditMine} from './credit-mine-ui.js?v=crew-collection';
 import {createMusicUI} from './music-ui.js?v=song-sell';
 import {installSongPreviews} from './song-tiles.js?v=song-catalogue';
 import { applyMarketNotice } from "./market-notice-link.js";

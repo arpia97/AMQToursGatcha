@@ -27,6 +27,7 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
       const data=await api('credit-mine');
       if(!root.isConnected||request!==sequence)return;
       const workers=data.shifts.length;
+      const available=data.shifts.reduce((total,shift)=>total+shift.available,0);
       const assigned=new Set(data.shifts.map(s=>s.card));
       const resting=new Map(data.resting.map(s=>[s.card,s]));
       function worker(s){
@@ -35,19 +36,20 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
         return `<article class="mine-worker" data-mood="${s.working?e(s.status):'Off duty'}"><div class="mine-portrait">${image({...c,image:stock?.portrait||c.image})}
           ${badge?`<strong class="mine-status">${e(badge)}</strong>`:''}</div>
           <div class="mine-worker-info"><h3>${e(c.name)}</h3><small>${e(c.rarity||'')} · Lv. ${s.level>=MAX_CARD_LEVEL?'Max':s.level}</small>
-          ${s.working?`<div class="mine-eff"><span>Efficiency</span><b>${s.efficiency}%</b></div><progress class="mine-meter" aria-label="Mining efficiency" max="100" value="${s.efficiency}"></progress><small>${duration(data.now-s.start)} worked · ${Math.floor(Math.max(0,data.now-s.start)/300000)} rolls</small>`:'<p>Ready to collect</p>'}
+          ${s.working?`<div class="mine-eff"><span>Efficiency</span><b>${s.efficiency}%</b></div><progress class="mine-meter" aria-label="Mining efficiency" max="100" value="${s.efficiency}"></progress><div class="mine-rates">${Number.isFinite(s.nextRollChance)?`<span>Next roll chance <b>${s.nextRollChance.toFixed(2)}%</b></span>`:''}<span>Credits per find <b>${s.prize.toLocaleString()}</b></span></div><small>${duration(data.now-s.start)} worked · ${Math.floor(Math.max(0,data.now-s.start)/300000)} rolls</small>`:'<p>Ready to collect</p>'}
           <strong>✦ ${s.available.toLocaleString()} credits</strong></div>
           <div class="mine-actions"><button class="button" data-op="collect" data-card="${e(s.card)}" ${s.working&&!s.available?'disabled':''}>Collect</button>
-          ${s.working?`<button class="text-button" data-card="${e(s.card)}" data-op="recall">Recall</button>`:''}</div></article>`;
+          ${s.working?`<button class="text-button" data-card="${e(s.card)}" data-op="recall" title="Collect this card’s credits and return it to your inventory">Recall</button>`:''}</div></article>`;
       }
       body.innerHTML=`<header class="mine-roster"><h2>Mining crew <small>${workers} / ${data.slots}</small></h2>
-        <button class="button" data-op="pick" ${workers>=data.slots?'disabled':''}>Assign card</button></header>
+        <div class="mine-roster-actions"><button class="button secondary" data-op="collect-all" ${available?'':'disabled'}>Collect All${available?' · ✦ '+available.toLocaleString():''}</button>
+        <button class="button" data-op="pick" ${workers>=data.slots?'disabled':''}>Assign card</button></div></header>
         ${data.shifts.length?`<div class="mine-grid" data-slots="${data.slots}">${data.shifts.map(worker).join('')}</div>`:'<p class="subtext">Your crew is off duty.</p>'}
         <details class="mine-guide"><summary>Shift details</summary>
         <dl class="mine-shift-rules">
           <div><dt>Earnings</dt><dd>Cards roll for credits every 5 minutes (8.68% chance when fully rested).</dd></div>
           <div><dt>Scaling</dt><dd>Higher rarity and level yield more credits per find. A level 1 AG averages ~1,906 credits in the first 24 hours.</dd></div>
-          <div><dt>Collection</dt><dd>Use "Recall" to collect your earned credits.</dd></div>
+          <div><dt>Collection</dt><dd>Collect All pays out your crew and keeps cards mining. Recall collects a card’s earnings and returns it to inventory.</dd></div>
           <div><dt>Fatigue</dt><dd>Efficiency drops over time, hitting a 5% floor after 48 hours for a level 1 card.</dd></div>
           <div><dt>Leveling</dt><dd>Each extra level adds 12 more working hours before hitting the efficiency floor.</dd></div>
           <div><dt>Recovery</dt><dd>5 hours of rest undoes 1 hour of work.</dd></div>
@@ -56,6 +58,10 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
       body.onclick=async event=>{
         const button=event.target.closest('[data-op]');
         if(!button)return;
+        if(button.dataset.op==='collect-all'){
+          await execute('credit-mine',{op:'collect-all'});
+          return;
+        }
         if(button.dataset.op==='pick'){
           const inventory=state.inventory.map(item=>({item,card:cardBy(item.card)}))
             .filter(({item,card})=>item.copies>0&&!assigned.has(item.card)&&card?.rarity);

@@ -44,12 +44,18 @@ function schedule(row,workPerFatigue=WORK_PER_FATIGUE){
   const ramp=Math.ceil((row.segment-anchor+(fatigueCapacity(row.level)-row.debt)*workPerFatigue)/STEP);
   return {anchor,ramp};
 }
+function hitThreshold(row,at){
+  return Math.round(FULL_HIT_THRESHOLD*(1-.95*debtAt(row,at)/fatigueCapacity(row.level)));
+}
+function nextRollChance(row,now){
+  const {anchor}=schedule(row);
+  const next=Math.floor((now-anchor)/STEP)+1;
+  return 100*hitThreshold(row,anchor+(next-.5)*STEP)/ROLL_RANGE;
+}
 function drawRamp(e,row){
   const {anchor,ramp}=schedule(row), hits=[];
   for(let n=1;n<=ramp;n++){
-    const debt=debtAt(row,anchor+(n-.5)*STEP);
-    const efficiency=1-.95*debt/fatigueCapacity(row.level);
-    if(e.rand(ROLL_RANGE)<Math.round(FULL_HIT_THRESHOLD*efficiency))hits.push(n);
+    if(e.rand(ROLL_RANGE)<hitThreshold(row,anchor+(n-.5)*STEP))hits.push(n);
   }
   return JSON.stringify(hits);
 }
@@ -126,6 +132,7 @@ export function mineView(e,player){
   e.assertAccountUnlocked(player);
   const now=e.now(),rows=e.all('SELECT * FROM mine_shifts WHERE player=? AND retired=0 ORDER BY start,card',player);
   const shifts=rows.map(row=>({card:row.card,start:row.start,level:row.level,working:row.ends===OPEN,prize:row.prize,
+    nextRollChance:row.ends===OPEN?nextRollChance(row,now):null,
     available:earned(e,row,now).available,...shiftCondition(debtAt(row,now),row.level,row.start)}));
   const resting=e.all('SELECT w.card,w.debt,w.at,i.level,coalesce(s.start,w.at) AS start FROM mine_wear w JOIN inventory i ON i.player=w.player AND i.card=w.card LEFT JOIN mine_shifts s ON s.player=w.player AND s.card=w.card AND s.ends=w.at WHERE w.player=? AND w.slot=0 AND w.at+w.debt*?>?',player,REST_PER_FATIGUE,now)
     .map(r=>{
@@ -152,9 +159,26 @@ export function addCollectionMineStatus(e,player,items){
     if(status)item.mineStatus=status;
   }
 }
+function settleShift(e,row,now,recall){
+  const {available,hits}=earned(e,row,now);
+  if(recall&&row.ends===OPEN)store(e,row.player,row.card,0,debtAt(row,now));
+  if(available||recall){
+    e.run('UPDATE mine_shifts SET ends=?,claimed=?,bank=0,retired=? WHERE player=? AND card=?',
+      recall?Math.min(row.ends,now):OPEN,hits,Number(recall),row.player,row.card);
+  }
+  return available;
+}
 export function changeMine(e,player,b){
   e.assertAccountUnlocked(player);
-  const card=text(b.card,100),now=e.now();
+  const now=e.now();
+  if(b.op==='collect-all'){
+    const shifts=e.all('SELECT * FROM mine_shifts WHERE player=? AND retired=0',player);
+    let credits=0;
+    for(const shift of shifts)credits+=settleShift(e,shift,now,shift.ends!==OPEN);
+    if(credits)e.wallet(player,credits,'Aoji Credit Mine',true);
+    return {credits,message:credits.toLocaleString()+' credits collected.'};
+  }
+  const card=text(b.card,100);
   const row=e.one('SELECT * FROM mine_shifts WHERE player=? AND card=?',player,card);
   if(b.op==='assign'){
     if(row&&!row.retired)fail('This card is already assigned or has a completed shift to collect.',409);
@@ -170,10 +194,9 @@ export function changeMine(e,player,b){
   }
   if(!['collect','recall'].includes(b.op))fail('Unknown mining action.');
   if(!row||row.retired||b.start!==row.start)fail('This shift has already changed.',409);
-  const {available,hits}=earned(e,row,now),recall=b.op==='recall'||row.ends!==OPEN;
+  const recall=b.op==='recall'||row.ends!==OPEN;
+  const available=settleShift(e,row,now,recall);
   if(available)e.wallet(player,available,'Aoji Credit Mine',true);
-  if(recall&&row.ends===OPEN)store(e,player,card,0,debtAt(row,now));
-  e.run('UPDATE mine_shifts SET ends=?,claimed=?,bank=0,retired=? WHERE player=? AND card=?',recall?Math.min(now,row.ends):OPEN,hits,Number(recall),player,card);
   return {credits:available,message:recall?'Shift ended · '+available+' credits collected.':available+' credits collected.'};
 }
 // Inventory stacks consist of one enhanced base (slot zero) and ordinary spares.
