@@ -277,19 +277,41 @@ export class PayPalDonator {
     });
   }
 
-  async sync(link,expectedSale='') {
+  nextSubscriptionCheck(){
+    return this.e.one('SELECT next_check FROM paypal_donator_links WHERE subscription IS NOT NULL AND closed=0 ORDER BY next_check LIMIT 1')?.next_check??Infinity;
+  }
+
+  async checkDueSubscription(){
+    const {e}=this,now=e.now();
+    const link=e.one('SELECT * FROM paypal_donator_links WHERE subscription IS NOT NULL AND closed=0 AND next_check<=? ORDER BY next_check LIMIT 1',now);
+    if(!link)return;
+    // Persist the retry time before a provider request so a timeout cannot cause a tight alarm loop.
+    e.run('UPDATE paypal_donator_links SET next_check=? WHERE ref=?',now+15*60000,link.ref);
+    try{
+      const sub=await this.subscription(link);
+      await this.sync(link,'',sub);
+      const pending=sub.status==='APPROVAL_PENDING';
+      const delay=pending&&now-link.created>day?7*day:now-link.created<day&&!e.player(link.player).donator?15*60000:day;
+      e.run('UPDATE paypal_donator_links SET next_check=? WHERE ref=?',now+delay,link.ref);
+    }catch(error){console.error('Subscription verification deferred',error.paypalStatus||error.status||'unavailable');}
+  }
+
+  async sync(link,expectedSale='',sub=null) {
     const {e}=this;
-    const sub=await this.subscription(link);
+    sub??=await this.subscription(link);
     if (closedStates.has(sub.status)) e.run('UPDATE paypal_donator_links SET closed=1 WHERE ref=?',link.ref);
     if (sub.status!=='APPROVAL_PENDING') e.run('UPDATE paypal_donator_links SET approval=NULL WHERE ref=?',link.ref);
-    if (!sub.billing_info?.last_payment && !expectedSale) return;
+    if (sub.status==='APPROVAL_PENDING' && !sub.billing_info?.last_payment && !expectedSale) return [];
     const now=e.now();
-    const params=new URLSearchParams({
-      start_time:new Date(now-40*day).toISOString(),
-      end_time:new Date(now).toISOString(),
-    });
-    const result=await this.request(subscriptions+'/'+link.subscription+'/transactions?'+params);
-    const payments=result.transactions??[];
+    const payments=[];
+    // Cover a full month including delayed notifications, in bounded date ranges.
+    for(let end=now,start=Math.max(link.created-60000,now-40*day);end>start;){
+      const from=Math.max(start,end-30*day);
+      const params=new URLSearchParams({start_time:new Date(from).toISOString(),end_time:new Date(end).toISOString()});
+      const result=await this.request(subscriptions+'/'+link.subscription+'/transactions?'+params);
+      payments.push(...(result.transactions||[]));
+      end=from;
+    }
     if (expectedSale && !payments.some(payment=>payment.id===expectedSale && payment.status!=='PENDING')) {
       fail('The PayPal payment is still being verified.',503);
     }
@@ -308,6 +330,7 @@ export class PayPalDonator {
           payment.id,link.ref,nextMonth(paid));
       }
     });
+    return payments;
   }
 
   revoke(id) {

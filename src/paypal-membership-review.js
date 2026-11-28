@@ -1,10 +1,14 @@
-// One-time merchant review. Read provider state only. Never approve or capture an order.
+// Check the merchant's existing payments; only verified subscription receipts can be imported.
 import {PayPalDonator} from './paypal-donator.js';
 export async function reviewMemberships(e,env){
-  const key='paypal-membership-review-20261129';
+  const key='paypal-membership-reconciled-20261129';
   if(e.one('SELECT 1 FROM catalog_meta WHERE key=?',key))return;
   const paypal=new PayPalDonator(e,env),summary={};
   const count=(s)=>summary[s]=(summary[s]||0)+1;
+  try{
+    const hook=await paypal.request('/v1/notifications/webhooks/'+paypal.webhookId);
+    summary.saleWebhook=Boolean(hook.event_types?.some(x=>x.name==='*'||x.name==='PAYMENT.SALE.COMPLETED'));
+  }catch{summary.saleWebhook=null;}
   for(const link of e.all('SELECT * FROM paypal_donator_links WHERE subscription IS NOT NULL OR order_id IS NOT NULL ORDER BY rowid')){
     try{
       if(link.kind==='pass'){
@@ -17,10 +21,16 @@ export async function reviewMemberships(e,env){
         const sub=await paypal.subscription(link);
         count('monthly '+sub.status);
         if(sub.status!=='APPROVAL_PENDING'){
-          const end=new Date(),start=new Date(Math.max(link.created-60000,end.valueOf()-30*86400000));
-          const params=new URLSearchParams({start_time:start.toISOString(),end_time:end.toISOString()});
-          const {transactions}=await paypal.request('/v1/billing/subscriptions/'+link.subscription+'/transactions?'+params);
-          for(const tx of transactions||[])if(tx.status==='COMPLETED')check(tx.id);
+          const transactions=await paypal.sync(link,'',sub);
+          for(const tx of transactions||[])if(tx.status==='COMPLETED'){
+            check(tx.id);
+            if(!e.one('SELECT 1 FROM paypal_donator_sales WHERE sale=?',tx.id)){
+              const amount=tx.amount_with_breakdown?.gross_amount;
+              if(amount?.currency_code!=='USD')count('currency mismatch');
+              if(Math.round(Number(amount?.value)*100)!==link.cents)count('amount mismatch');
+              if(!Number.isFinite(Date.parse(tx.time))||Date.parse(tx.time)>e.now())count('timestamp mismatch');
+            }
+          }
           if(sub.billing_info?.last_payment&&!transactions?.some(tx=>tx.status==='COMPLETED'))count('last payment without completed transaction');
         }
       }

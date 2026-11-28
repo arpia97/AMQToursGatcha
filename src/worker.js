@@ -197,7 +197,10 @@ export class Game extends DurableObject {
       { mode: env.BACKGROUND_IMPORT_MODE },
     );
     this.budget.observe(startup.read, startup.written, "startup");
-    if(paypalEnabled(env,'https://amqtours.app'))ctx.waitUntil(reviewMemberships(this.engine,env));
+    if(paypalEnabled(env,'https://amqtours.app')){
+      this.paypalDonator=new PayPalDonator(this.engine,env);
+      ctx.waitUntil(reviewMemberships(this.engine,env));
+    }
   }
   async quizDirectory(path){
     // Only catalogue availability is shared. Personal bests stay per player.
@@ -242,6 +245,7 @@ export class Game extends DurableObject {
       await indexGallery(this.engine,this.fetchVoiceSource);
     }
     await this.aliases.step();
+    if(this.env.PAYPAL_LIVE_ENABLED==='1')await this.paypalDonator?.checkDueSubscription();
     this.engine.track("maintenance", () =>
       this.engine.tx(() => this.engine.economy.fundStarters()),
     );
@@ -318,6 +322,7 @@ export class Game extends DurableObject {
   async scheduleAlarm(auctionEnd = this.maintainMarket(true)) {
     const next = Math.min(
       auctionEnd,
+      this.env.PAYPAL_LIVE_ENABLED==='1' && this.paypalDonator ? Math.max(Date.now()+30000,this.paypalDonator.nextSubscriptionCheck()) : Infinity,
       this.budget.paused()?Infinity:nextGallery(this.engine),
       this.engine.one('SELECT 1 FROM anime_completion_pending LIMIT 1') ||
         (!this.budget.paused() && this.engine.one("SELECT 1 FROM catalog_meta WHERE key='anime-title-backfill'"))
@@ -1372,7 +1377,9 @@ export class Game extends DurableObject {
       if(!webhook&&!session)fail('Sign in to your AMQ Tours account first.',401);
       this.bursts.take('paypal-donator:'+(webhook?ip:session.player),webhook?60:5,webhook?1:0.2);
       this.paypalDonator??=new PayPalDonator(e,this.env);
-      return json(await this.paypalDonator.action({path,session,body:b,headers:request.headers,origin:url.origin}));
+      const result=await this.paypalDonator.action({path,session,body:b,headers:request.headers,origin:url.origin});
+      if(path==='paypal-donator-start'&&b.kind!=='pass'&&this.env.PAYPAL_LIVE_ENABLED==='1')await this.scheduleAlarm();
+      return json(result);
     }
     if(path==='chat-emojis'||path==='chat-emoji-image'){
       if(post)this.bursts.take('donor-emojis:'+(session?.player||ip),6,1/10);

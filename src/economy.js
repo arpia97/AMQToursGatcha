@@ -43,6 +43,8 @@ export class Economy {
     for (const sql of SCHEMA.split(";").filter((s) => s.trim())) e.run(sql);
     const checkoutColumns=new Set(e.all("PRAGMA table_info(paypal_donator_links)").map(column=>column.name));
     if(!checkoutColumns.has("kind"))e.run("ALTER TABLE paypal_donator_links ADD COLUMN kind TEXT NOT NULL DEFAULT 'monthly'");
+    if(!checkoutColumns.has("next_check"))e.run("ALTER TABLE paypal_donator_links ADD COLUMN next_check INTEGER NOT NULL DEFAULT 0");
+    e.run("CREATE INDEX IF NOT EXISTS paypal_due_subscriptions ON paypal_donator_links(next_check) WHERE subscription IS NOT NULL AND closed=0");
     if(!checkoutColumns.has("order_id"))e.run("ALTER TABLE paypal_donator_links ADD COLUMN order_id TEXT");
     e.run("CREATE UNIQUE INDEX IF NOT EXISTS paypal_donator_order ON paypal_donator_links(order_id) WHERE order_id IS NOT NULL");
     if (!e.one("SELECT value FROM settings WHERE key='showcase_capacity_1000'"))

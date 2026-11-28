@@ -64,7 +64,11 @@ for(const live of [false,true])test((live?'Live':'Sandbox')+' checkout binds a c
       return Response.json({verification_status:verified?'SUCCESS':'FAILURE'});
     }
     if(path==='/v1/billing/subscriptions/'+id)return Response.json({...sub,status,billing_info:payments.length?{last_payment:{}}:{}});
-    if(path.endsWith('/'+id+'/transactions'))return Response.json({transactions:payments});
+    if(path.endsWith('/'+id+'/transactions')){
+      const range=new URL(url).searchParams;
+      assert.ok(Date.parse(range.get('end_time'))-Date.parse(range.get('start_time'))<=30*86400000);
+      return Response.json({transactions:payments});
+    }
     assert.fail(path);
   });
   const action=(name,player,body={},extra={})=>paypal.action({path:'paypal-donator-'+name,
@@ -94,6 +98,9 @@ for(const live of [false,true])test((live?'Live':'Sandbox')+' checkout binds a c
   assert.equal(engine.player('buyer').donator,false);
   assert.equal((await action('sync','visitor',{subscription:id})).active,false);
   verified=true;
+  await paypal.checkDueSubscription();
+  assert.ok(paypal.nextSubscriptionCheck()>now);
+  assert.equal(engine.player('buyer').donator,true);
   assert.equal((await action('sync','buyer')).active,true);
   assert.equal(engine.publicRoles().buyer,'Donator');
   const first=engine.player('buyer').donator_until;

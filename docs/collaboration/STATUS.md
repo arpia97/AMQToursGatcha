@@ -2,7 +2,7 @@
 
 ## Profile listings and Donator verification
 
-Listed presents marketplace, auction and trade listings with card or song artwork, item details, terms and venue navigation. Song listings join their escrow token to the owned recording. The one-time Donator review compares PayPal order and subscription records with active local entitlements using provider reads. It stores aggregate results only.
+Listed presents marketplace, auction and trade listings with card or song artwork, item details, terms and venue navigation. Song listings join their escrow token to the owned recording. The one-time Donator review compares PayPal order and subscription records with active local entitlements using provider reads. It stores aggregate results only. The first review found three completed monthly transactions missing locally. Reconciliation reuses the verified subscription transaction importer. A due-time index and provider retry backoff support future monthly checks when the return or webhook is missed.
 
 ## Song anime identity, gallery avatars and Year Quiz eligibility
 
