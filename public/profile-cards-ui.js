@@ -1,7 +1,25 @@
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
 import { collectorsButton } from "./card-collectors.js";
 import { reverseCardSortOptions } from "./card-display.js";
-import { RARITIES } from "./card-values.js";
+import { RARITIES, levelLabel } from "./card-values.js";
+import {songPoster} from './song-posters.js';
+
+function listingRow(row, cards, escape, number, wishlist, state){
+  const song=row.song,card=cards.get(row.card);
+  const kind=song?'song':card?.kind;
+  const venue={sale:'Marketplace',auction:'Auction',trade:'Trade'}[row.venue];
+  const name=song?.title||card?.name||'Unavailable listing';
+  const detail=song?[song.artist,song.anime?.[0]?.name]:card?[card.rarity,card.series,levelLabel(row.level||1)]:[];
+  if(row.extra_copies)detail.push('+'+number(row.extra_copies)+' spares');
+  const portrait=row.portrait||card?.image;
+  const cover=song?songPoster(song):portrait?`<img alt="" src="${escape(portrait)}" loading="lazy" referrerpolicy="no-referrer">`:'';
+  return `<article class="profile-listing-row"><div class="profile-listing-cover">${cover}</div>
+    <div class="profile-listing-detail"><small>${venue} · ${({song:'Song',character:'Character',seiyuu:'Seiyuu'})[kind]||'Card'}</small>
+    <strong>${escape(name)}</strong><span>${detail.filter(Boolean).map(escape).join(' · ')}</span></div>
+    <div class="profile-listing-terms">${row.venue==='trade'?'Open to offers':number(row.price)+' credits'}</div>
+    <button type="button" class="button secondary" data-action="profile-venue" data-venue="${escape(row.venue)}" data-kind="${escape(kind||'both')}" data-query="${escape(name)}">View ${venue} →</button>
+    ${card?'<div class="profile-listing-actions">'+collectorsButton(card,escape)+wishlistButton(card,wishlist,escape,state)+'</div>':''}</article>`;
+}
 export function wishlistButton(card, wishlist, escape, state) {
   return cardQuickActions(card, {wishlist: wishlist.includes(card.id), favorite: cardFavoriteFlag(state,card.id)}, escape);
 }
@@ -145,29 +163,13 @@ export function profileCardPanel(
   }
   const wishKind = data.kind || "both";
   const filteredWishlist = wishlistFilters.query?.trim() || wishlistFilters.rarity || wishlistFilters.role || wishlistFilters.ownership || wishlistFilters.favoritesOnly;
+  const listingCards=new Map((data.cards||[]).map(c=>[c.id,c]));
   const tiles = data.rows
     .map((row) => {
+      if(data.view==='listings')return listingRow(row,listingCards,e,n,wishlist,state);
       const c = cardBy(row.card);
       if (!c) return "";
-      const venue = row.venue,
-        label =
-          venue === "sale"
-            ? "Marketplace"
-            : venue === "auction"
-              ? "Auction"
-              : "Trade";
-      const actions = venue
-        ? '<p class="profile-listing-label">' +
-          label +
-          (row.extra_copies ? " · +" + n(row.extra_copies) + " Spares" : "") +
-          (venue !== "trade" ? " · ✦ " + n(row.price) : "") +
-          '</p><button type="button" class="button secondary" data-action="profile-venue" data-venue="' +
-          venue +
-          '">View ' +
-          label +
-          " →</button>" +
-          collectorsButton(c, e) + wishlistButton(c, wishlist, e, state)
-        : collectorsButton(c, e) + wishlistButton(c, wishlist, e, state);
+      const actions=collectorsButton(c,e)+wishlistButton(c,wishlist,e,state);
       return cardHTML(
         c,
         null,
@@ -208,7 +210,7 @@ export function profileCardPanel(
         })
       : "") +
     (tiles
-      ? '<div class="card-grid">' + tiles + "</div>"
+      ? (data.view==='listings'?'<div class="profile-listing-list">':'<div class="card-grid">') + tiles + "</div>"
       : '<p class="notice">' +
         (data.view === "wishlist"
           ? filteredWishlist ? "No Matching Wishlisted Cards." : wishKind === "both"

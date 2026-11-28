@@ -45,7 +45,7 @@ import {
   wishlistButton,
   profileCardTabs,
   profileCardPanel,
-} from "./profile-cards-ui.js";
+} from "./profile-cards-ui.js?v=profile-listings";
 import { titleBadges, titleSettingsPanel } from "./title-ui.js";
 import {profileQuizPanel} from './profile-quiz-ui.js?v=ranked-history';
 import {mountRankedHistory} from './ranked-profile-history.js?v=match-change';
@@ -3742,12 +3742,10 @@ async function handleFeatureClick(a, t) {
       return true;
     }
     if (a === "profile-venue") {
-      if (t.dataset.venue === "auction") navigate("auctions");
-      else {
-        ui.shopSection = t.dataset.venue === "trade" ? "trades" : "market";
-        ui.tradeView = "browse";
-        navigate("shop");
-      }
+      const venue=t.dataset.venue;
+      const section={auction:"user",sale:"market",trade:"trades"}[venue];
+      const params=new URLSearchParams({section,kind:t.dataset.kind||"both",q:t.dataset.query||""});
+      navigate(venue==="auction"?"auctions":"shop","?"+params);
       return true;
     }
     if (a === "card-collectors") {

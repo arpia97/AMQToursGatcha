@@ -1,5 +1,6 @@
 import {songTypeQuiz} from '../public/quiz-rules.js';
 import {yearQuizMove} from './year-quiz.js';
+import {reviewMemberships} from './paypal-membership-review.js';
 import {PayPalDonator,paypalEnabled} from './paypal-donator.js';
 import {donorEmojiRequest} from './donor-emojis.js';
 import {registerEvent,eventAction,eventAudio,storedEventAudio} from './quiz-event.js';
@@ -196,6 +197,7 @@ export class Game extends DurableObject {
       { mode: env.BACKGROUND_IMPORT_MODE },
     );
     this.budget.observe(startup.read, startup.written, "startup");
+    if(paypalEnabled(env,'https://amqtours.app'))ctx.waitUntil(reviewMemberships(this.engine,env));
   }
   async quizDirectory(path){
     // Only catalogue availability is shared. Personal bests stay per player.

@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Profile listings and Donator verification
+
+Listed presents marketplace, auction and trade listings with card or song artwork, item details, terms and venue navigation. Song listings join their escrow token to the owned recording. The one-time Donator review compares PayPal order and subscription records with active local entitlements using provider reads. It stores aggregate results only.
+
 ## Song anime identity, gallery avatars and Year Quiz eligibility
 
 The Songbook uses the official display name keyed by ANN anime ID. Existing ownership snapshots are repaired from unambiguous MAL links. Unlocked artwork can be cropped as a separate profile picture, and losing the artwork clears that choice. Empty Year Quiz decades before 1960 are hidden. The earlier portrait credits reconciled against the wallet ledger with no outstanding overpayments.

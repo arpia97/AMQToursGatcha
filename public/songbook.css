@@ -206,6 +206,16 @@ song-poster[data-ready] img {opacity:1;}
 dialog.portrait-dialog{width:min(620px,94vw)}
 .portrait-gallery header p,.portrait-heading span,.portrait-gallery footer>span{color:var(--muted,#a5aaba);font-size:.83rem}
 .portrait-heading{margin:1.25rem 0 .65rem}
+.profile-listing-list{display:grid;gap:.65rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),1fr))}
+.profile-listing-row{display:grid;grid-template-columns:3.5rem minmax(0,1fr) auto;align-items:center;column-gap:.85rem;row-gap:.4rem;border:1px solid var(--line,#343844);border-radius:10px;background:var(--panel,#1a1d25);padding:.8rem}
+.profile-listing-cover{grid-row:span 2;width:3.5rem;height:4.6rem;border-radius:6px;overflow:hidden;background:#292d37}
+.profile-listing-cover img,.profile-listing-cover song-poster{display:block;width:100%;height:100%;object-fit:cover}
+.profile-listing-detail{display:grid;gap:.15rem;min-width:0;overflow-wrap:anywhere}
+.profile-listing-detail small,.profile-listing-detail span{color:var(--muted,#b4bdcd);font-size:.8em}
+.profile-listing-terms{font-weight:700;color:var(--mint,#b4dfcf);text-align:right}
+.profile-listing-row>.button{grid-column:3;grid-row:2;justify-self:end}
+.profile-listing-actions{grid-column:2;grid-row:2;display:flex;align-items:center;flex-wrap:wrap;gap:.35rem}
+@media(max-width:550px){.profile-listing-row{grid-template-columns:3rem minmax(0,1fr);column-gap:.65rem}.profile-listing-cover{width:3rem}.profile-listing-terms{grid-column:2;text-align:left}.profile-listing-actions{grid-column:1 / -1;grid-row:auto}.profile-listing-row>.button{grid-column:1 / -1;grid-row:auto;justify-self:start}}
 .portrait-tile{display:flex;flex-direction:column;gap:4px;min-width:0}.portrait-tile>.button{min-height:30px;padding:4px}.portrait-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:.65rem;max-height:48vh;overflow-y:auto}
 .portrait-option{display:grid;align-content:start;padding:0;background:#161920;color:#e8eaf0;border:1px solid #373c46;border-radius:8px;overflow:hidden;text-align:left;cursor:pointer}
 .portrait-option:disabled{opacity:1;cursor:default}

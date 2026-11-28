@@ -238,6 +238,10 @@ test('song listings isolate card categories and transfer exactly once on purchas
   assert.throws(()=>list('p','shop'),/Unprotect/);
   await call('songbook-flag',{flag:'protected',enabled:false,id},'unprotect');
   list('p','shop');
+  const profile=e.economy.wishlist.page('p','listings');
+  assert.equal(profile.rows[0].song.title,'Theme');
+  assert.equal(profile.rows[0].song.artist,'Singer');
+  assert.deepEqual(profile.cards,[]);
   assert.throws(()=>list('p','auction'),/already listed/);
   assert.equal(e.economy.market('shop','both').items.length,0);
   const fixed=songListingPage(e,'q','market',1).rows[0];

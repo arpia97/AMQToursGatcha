@@ -373,9 +373,9 @@ export class Wishlist {
     } else if (view === "listings")
       rows = e.all(
         `SELECT * FROM (
- SELECT id,card,level,extra_copies,price,'sale' AS venue,created AS at FROM market_listings WHERE seller=? AND status='open'
- UNION ALL SELECT id,card,level,extra_copies,CASE WHEN bid>0 THEN bid ELSE reserve END AS price,'auction' AS venue,ends AS at FROM auctions WHERE seller=? AND closed=0 AND paid=0 AND ends>?
- UNION ALL SELECT id,card,level,extra_copies,NULL AS price,'trade' AS venue,created_at AS at FROM trade_listings WHERE seller=? AND status='open'
+ SELECT id,card,level,extra_copies,price,'sale' AS venue,created AS at,json_extract(artwork,'$.selected') AS portrait FROM market_listings WHERE seller=? AND status='open'
+ UNION ALL SELECT id,card,level,extra_copies,CASE WHEN bid>0 THEN bid ELSE reserve END AS price,'auction' AS venue,ends AS at,json_extract(artwork,'$.selected') AS portrait FROM auctions WHERE seller=? AND closed=0 AND paid=0 AND ends>?
+ UNION ALL SELECT id,card,level,extra_copies,NULL AS price,'trade' AS venue,created_at AS at,json_extract(artwork,'$.selected') AS portrait FROM trade_listings WHERE seller=? AND status='open'
  ) ORDER BY at DESC,venue,id DESC LIMIT 25 OFFSET ?`,
         id,
         id,
@@ -385,6 +385,18 @@ export class Wishlist {
       );
     else fail("Choose collection, favorites, wishlist or listings.");
     const visible = rows.slice(0, 24);
+    if(view==='listings'){
+      const tokens=visible.filter(row=>row.card?.startsWith('song-listing:')).map(row=>row.card);
+      if(tokens.length){
+        const songs=new Map(e.all(`SELECT l.token,s.recording FROM song_listed l JOIN songbook_owned s
+          ON s.id=l.owned AND s.player=l.seller WHERE l.seller=? AND l.token IN (SELECT value FROM json_each(?))`,
+          id,JSON.stringify(tokens)).map(({token,recording})=>{
+          const {title,artist,anime}=JSON.parse(recording);
+          return [token,{title,artist,anime}];
+        }));
+        for(const row of visible)if(songs.has(row.card))row.song=songs.get(row.card);
+      }
+    }
     if(view==="collection")addCollectionMineStatus(e,id,visible);
     const wanted =
       view === "wishlist"
@@ -413,7 +425,7 @@ export class Wishlist {
         ...row,
         wishlisted: wanted.has(row.card),
       })),
-      cards: e.catalogStore.cards(visible.map((r) => r.card)),
+      cards: e.catalogStore.cards(visible.filter(r=>!r.song).map(r=>r.card)),
     };
   }
 }
