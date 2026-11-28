@@ -2,7 +2,7 @@
 
 ## Aoji Credit Mine collection and odds
 
-Each working card shows its next roll chance and credits per find. Collect All settles the player's crew in one wallet transaction and keeps active shifts running. Recall settles the card before it returns to inventory.
+Each working card shows its next roll chance and credits per find. Collect All settles the player's crew in one wallet transaction and keeps active shifts running. Recall settles the card before it returns to inventory. Source 3e3d9d1 deployed as Worker ca30f4fb-7363-4ace-92c5-75e3f4721674. All 726 tests passed, five-card browser checks passed at 390 and 1280 px, and all four changed frontend assets matched production. Wallet mutations were tested on disposable accounts locally.
 
 ## Profile listings and Donator verification
 
