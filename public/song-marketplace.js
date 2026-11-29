@@ -10,9 +10,10 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me}){
   const section=root.dataset.songPanel;
   if(!views.has(section))views.set(section,{page:1,expanded:false,filters:{...SONG_FILTER_DEFAULTS}});
   const view=views.get(section);
-  let revision=0, listings=new Map(), maxPage=1;
+  let revision=0, listings=new Map(), maxPage=null, hasNext=false;
   root.innerHTML='<h2 class="song-market-heading">'+(section==='market'?'Song Marketplace':'Your Song Listings')+'</h2><div data-market-toolbar></div><div aria-live="polite" data-market-results></div>';
   const toolbar=root.querySelector('[data-market-toolbar]'), results=root.querySelector('[data-market-results]');
+  let lastPopulatedPage=0;
   function renderToolbar(){
     toolbar.innerHTML=songFilterBar(view.filters,{escape:e,expanded:view.expanded,defaultOrder:'Newest first',catalogue:true,marketplace:true});
   }
@@ -29,11 +30,11 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me}){
   }
   function pager(total){
     return `<nav class="song-market-pages" aria-label="Song marketplace pages">
-      <span>${total.toLocaleString()} ${total===1?'listing':'listings'}</span>
+      ${total===null?'':`<span>${total.toLocaleString()} ${total===1?'listing':'listings'}</span>`}
       <button type="button" class="button secondary" data-market-step="-1" ${view.page===1?'disabled':''}>Previous</button>
-      <form data-market-jump><label>Page <input aria-label="Go to page" type="number" inputmode="numeric" min="1" max="${maxPage}" value="${view.page}" required> of ${maxPage}</label>
+      <form data-market-jump><label>Page <input aria-label="Go to page" type="number" inputmode="numeric" min="1" ${maxPage===null?'':`max="${maxPage}"`} value="${view.page}" required>${maxPage===null?'':` of ${maxPage}`}</label>
       <button type="submit" class="button secondary">Go</button></form>
-      <button type="button" class="button secondary" data-market-step="1" ${view.page===maxPage?'disabled':''}>Next</button></nav>`;
+      <button type="button" class="button secondary" data-market-step="1" ${hasNext?'':'disabled'}>Next</button></nav>`;
   }
   async function draw(){
     const request=++revision;
@@ -43,9 +44,21 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me}){
     try{
       const data=await api('song-market?'+params);
       if(!root.isConnected||request!==revision)return;
-      view.page=data.page;maxPage=data.maxPage;
+      view.page=data.page;
+      const total=Number.isSafeInteger(data.total)&&data.total>=0?data.total:null;
+      // Earlier responses carry only page, rows and hasMore.
+      maxPage=Number.isSafeInteger(data.maxPage)&&data.maxPage>=1?data.maxPage:
+        total!==null?Math.max(1,Math.ceil(total/20)):null;
+      if(maxPage===null && !data.hasMore && !data.rows.length && view.page>1){
+        // An older server does not clamp an out-of-range page after a sale or jump.
+        view.page=lastPopulatedPage>0 && lastPopulatedPage<view.page?lastPopulatedPage:view.page-1;
+        return draw();
+      }
+      if(maxPage===null && data.hasMore===false)maxPage=view.page;
+      hasNext=maxPage===null?data.hasMore===true:view.page<maxPage;
+      if(data.rows.length)lastPopulatedPage=view.page;
       listings=new Map(data.rows.map(s=>[s.listing,s]));
-      results.innerHTML=(data.rows.length?`<ul class="song-market-grid">${data.rows.map(listingTile).join('')}</ul>`:'<p class="notice">No matching song listings.</p>')+pager(data.total);
+      results.innerHTML=(data.rows.length?`<ul class="song-market-grid">${data.rows.map(listingTile).join('')}</ul>`:'<p class="notice">No matching song listings.</p>')+pager(total);
     }catch(error){
       if(root.isConnected&&request===revision)results.textContent=error.message;
     }finally{
@@ -63,7 +76,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me}){
     const form=event.target;
     if(form.matches('[data-market-jump]')){
       const page=form.querySelector('input').valueAsNumber;
-      if(Number.isInteger(page)&&page>=1&&page<=maxPage){view.page=page;void draw();}
+      if(Number.isInteger(page)&&page>=1&&page<=(maxPage??100000)){view.page=page;void draw();}
     }else if(form.matches('[data-song-filters]'))applyFilters(form);
   };
   root.onchange=event=>{
@@ -79,7 +92,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me}){
     }else if(button.dataset.music==='clear-filters'){
       view.filters={...SONG_FILTER_DEFAULTS};view.page=1;renderToolbar();void draw();
     }else if(button.dataset.marketStep){
-      view.page=Math.min(maxPage,Math.max(1,view.page+Number(button.dataset.marketStep)));void draw();
+      view.page=Math.min(maxPage??100000,Math.max(1,view.page+Number(button.dataset.marketStep)));void draw();
     }else if(button.dataset.marketListing){
       const s=listings.get(Number(button.dataset.marketListing));
       if(!s)return;

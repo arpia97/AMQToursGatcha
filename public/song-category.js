@@ -1,4 +1,4 @@
-import {mountSongMarketplace} from './song-marketplace.js';
+import {mountSongMarketplace} from './song-marketplace.js?v=page-count';
 import {songPoster} from './song-posters.js';
 import {songListButton,songSellButton} from './song-tiles.js?v=song-list';
 import {minimumBid} from './community-market-rules.js';
