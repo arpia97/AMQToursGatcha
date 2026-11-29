@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Song marketplace controls and horizontal pager
+
+Source 53f82f7 is live as Worker 522f6bc4-6635-4687-98b4-554615c9bc68. Fixed-price listings reuse Songbook preferences, the Owners and Wishlisted views, and playback and playlist controls for owned recordings. The pager keeps Previous, page entry, Go and Next on a single row at the tested widths. All 740 tests passed. Chromium fixtures exercised wishlist and Collection at widths from 320 to 1280 pixels. The production shell and seven updated assets matched the release. User actions were exercised on local fixtures.
+
 ## Song marketplace pagination compatibility
 
 Worker 54ebfdfe-e17b-4f56-8a87-86760b7dd9a0 serves source 5a6b47d. Older listing responses omit total and maxPage. The marketplace now renders the listings, uses hasMore for navigation and displays exact totals when available. All 17 focused tests passed, including a regression check using both response formats. The live Gacha shell and all three updated script URLs matched the release.
