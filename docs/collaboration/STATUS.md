@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Song marketplace layout, filters and paging
+
+Source e446804 deployed as Worker 1910cf36-b058-4e31-880a-482f53046ea9. Player Listings and My Listings use responsive song tiles, catalogue filters, price sorting, page totals and direct page navigation. The shop retains the viewer’s applied filters and page across a wallet refresh. All 739 tests passed. A local Chromium fixture checked buying on page two and retaining the sort and expanded filters at desktop and compact widths. The production marketplace modules and stylesheet matched the release. No production song was purchased during verification.
+
 ## Quiz audio recovery
 
 Source cd6c0d2 deployed as Worker cf15452b-d110-4ff2-9d4b-cafe651f6172. Published and drawn quizzes try alternate AMQ regions on playback failure or a silent load stall. Quiz timer synchronization retries alongside the same loaded recording. The Noguchi, Ikuko pool returned audio for 20 of 21 files across all three regions. The unavailable `mdp2f8.mp3` recording is excluded from new draws and competitive downloads. A Song Type recording matching the reported round and score returned audio in every region and decoded locally. All 738 tests passed. Both production shells and their quiz modules matched the release. The originally reported browser sessions were unavailable for replay.
