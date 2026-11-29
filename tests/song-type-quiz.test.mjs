@@ -30,6 +30,29 @@ test('global difficulty halves partition shared recordings before filtering by t
   assert.deepEqual(drawSongType([{group:7,shows:[1]}]),[7]);
 });
 
+test('Chanting draws 100 distinct playable recordings across types using official occurrence categories',()=>{
+  const groups=[],songs={};
+  for(let id=1;id<=99;id++){
+    groups.push([id]);
+    songs[id]=[['OP','ED','IN'][id%3],'Chanting',false,false,null];
+  }
+  groups.push([101],[102],[103]);
+  songs[101]=['IN','Chanting',false,true,null];
+  songs[102]=['IN','Standard',false,false,null];
+  const data={groups,extras:new Map(),ngmcRows:[]};
+  const pool=()=>songTypePools(data,{songs}).get('song-type-in-chanting');
+  assert.deepEqual(pool(),[]);
+  data.extras.set(-1,{sourceIds:{annSongIds:[102,104]}});
+  songs[104]=['OP','Chanting',false,false,null];
+  groups.push([-1,104]);
+  const entries=pool();
+  assert.deepEqual(new Set(entries.map(x=>x.type)),new Set(['OP','ED','IN']));
+  assert.equal(entries.length,100);
+  const picks=drawSongType(entries);
+  assert.equal(new Set(picks).size,100);
+  assert.ok(picks.every(g=>g<99||g===102));
+});
+
 test('song type draws prefer distinct shows across shared IDs and titles and fill sparse pools',()=>{
   const candidates=Array.from({length:100},(_,i)=>({group:i,shows:[i,'anime '+i]}));
   const shared={group:100,shows:[1,'anime 0']};

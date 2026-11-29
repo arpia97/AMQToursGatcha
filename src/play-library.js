@@ -28,7 +28,7 @@ function preferRecord(index,current,candidate) {
   return difference>0||difference===0&&candidate<current?candidate:current;
 }
 
-import {songTypePools,drawSongType} from './song-type-quiz.js';
+import {songTypePools,drawSongTypeEntries} from './song-type-quiz.js';
 import {songTypeQuiz,SONG_TYPE_LENGTH} from '../public/quiz-rules.js';
 import {yearPools,eligibleYear,drawYear} from './year-quiz-selection.js';
 import {selectStudio} from './play-studio-selection.js';
@@ -212,7 +212,8 @@ export class PlayLibrary {
     if(id==null)return {counts:Object.fromEntries([...pools].map(([key,pool])=>[key,Math.min(pool.length,SONG_TYPE_LENGTH)]))};
     const pool=pools.get(id);
     if(!pool?.length)throw Object.assign(Error('No playable songs for this quiz.'),{status:422});
-    return {songs:drawSongType(pool).map(group=>this.quizRecording(data,group,songTypeQuiz(id).type))};
+    const variant=songTypeQuiz(id);
+    return {songs:drawSongTypeEntries(pool).map(entry=>this.quizRecording(data,entry.group,entry.type??variant.type))};
   }
   quizRecording(data,group,type){
     const {quiz,sheet,titles,amqTitle,amqArtist}=data.preferred[group];

@@ -1,14 +1,18 @@
 const typeNames={OP:'Openings',ED:'Endings',IN:'Inserts'};
-const difficultyNames={all:'All songs',easy:'Easy',hard:'Hard'};
-const difficultyHints={all:'All playable songs of this type',easy:'Easiest half of rated songs',hard:'Hardest half of rated songs'};
+const difficultyNames={all:'All songs',easy:'Easy',hard:'Hard',chanting:'Chanting only'};
+const difficultyHints={all:'All playable songs of this type',easy:'Easiest half of rated songs',hard:'Hardest half of rated songs',chanting:'100 random songs categorized as Chanting by AMQ'};
 
 function typeArt(){
   return `<div class="st-art" aria-hidden="true"><i></i><i></i><i></i></div>`;
 }
 
-export function songTypeDirectory(quizzes){
+function visibleVariants(quizzes,type,chanting){
+  return quizzes.filter(q=>q.type===type && (q.difficulty==='chanting')===(type==='IN'&&chanting));
+}
+
+export function songTypeDirectory(quizzes,chanting=false){
   const cards=Object.entries(typeNames).map(([type,name])=>{
-    const rows=quizzes.filter(q=>q.type===type).map(q=>{
+    const rows=visibleVariants(quizzes,type,chanting).map(q=>{
       const best=q.played?`${q.best} / ${q.songs}`:'Unplayed';
       return `<button type="button" data-quiz-open="${q.id}" ${q.songs?'':'disabled'} title="${difficultyHints[q.difficulty]}">
         <strong>${difficultyNames[q.difficulty]}</strong><small>${q.songs?best:'Unavailable'}</small><b aria-hidden="true">›</b></button>`;
@@ -16,7 +20,7 @@ export function songTypeDirectory(quizzes){
     return `<section class="st-card st-${type}"><header class="st-cover">${typeArt()}
       <button type="button" class="st-board-open" data-st-board="${type}" aria-label="${name} leaderboard" aria-haspopup="dialog" title="Leaderboard">
         <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6 3h8v4a4 4 0 0 1-8 0zM6 4H3v2a3 3 0 0 0 3 3m8-5h3v2a3 3 0 0 1-3 3m-4 2v4m-3 1h6"/></svg><span>Leaderboard</span></button>
-      <span aria-hidden="true" class="st-code">${type}</span><h3>${name}</h3></header><div class="st-choices">${rows}</div></section>`;
+      <span aria-hidden="true" class="st-code">${type}</span><h3>${name}</h3>${type==='IN'?`<button type="button" class="st-agony" data-st-agony aria-label="Chanting only" aria-pressed="${chanting}" title="Chanting only"><img src="${new URL('./chat-emojis/agony.png',import.meta.url).href}" width="22" height="22" alt=""></button>`:''}</header><div class="st-choices">${rows}</div></section>`;
   }).join('');
   return `<section class="st-directory"><header><h2>Song Type Quizzes</h2><p>Up to 100 songs per run<span> · </span>20 seconds per song</p></header>
     ${quizzes.length?`<div class="song-type-directory">${cards}</div>`:'<p role="status">Loading song types…</p>'}
@@ -44,8 +48,8 @@ export function songTypeProgress(cells,results=[]){
   return `<section class="quiz-song-progress song-type-progress" aria-label="Song progress"><header><strong>Song progress</strong><small><i></i>${hits} correct <i></i>${misses} missed</small></header>${rows.join('')}</section>`;
 }
 
-export function openSongTypeBoard(type,quizzes,{fetchRanks,renderRanks,signedIn,onClose}){
-  const variants=quizzes.filter(q=>q.type===type);
+export function openSongTypeBoard(type,quizzes,{fetchRanks,renderRanks,signedIn,onClose,chanting=false}){
+  const variants=visibleVariants(quizzes,type,chanting);
   const dialog=document.createElement('dialog');
   dialog.className='st-board-dialog st-'+type;
   dialog.setAttribute('aria-labelledby','st-board-title');

@@ -9,7 +9,7 @@ export const SONG_TYPE_QUIZZES = ['OP','ED','IN'].flatMap(type =>
     id:'song-type-'+type.toLowerCase()+'-'+difficulty, type, difficulty,
     name:type+' · '+({all:'All songs',easy:'Easy',hard:'Hard'})[difficulty], category:'song-type', published:1,
   }))
-);
+).concat({id:'song-type-in-chanting',type:'IN',difficulty:'chanting',name:'Chanting only',category:'song-type',published:1});
 export const songTypeQuiz = id => SONG_TYPE_QUIZZES.find(q=>q.id===id);
 export const YEAR_QUIZ_LENGTH = 30;
 export const YEAR_QUIZ_CREDITS_PER_POINT = 30;

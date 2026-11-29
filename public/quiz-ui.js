@@ -1,4 +1,4 @@
-import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js';
+import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js?v=chanting';
 import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=eligible-decades';
 import {createEventQuiz} from './quiz-event-ui.js?v=event-field-results';
 import {amqAnimeOptions,autolockAnswer,answerSearchControls,answerAutolock,saveAnswerAutolock,fuzzyAnimeSearch,saveFuzzyAnimeSearch} from './amq-anime-search.js?v=quiz-controls';
@@ -13,7 +13,7 @@ import {
   createRollingQuizAudio,
 } from "./quiz-audio-cache.js?v=audio-recovery";
 import { quizDuration } from "./quiz-time.js";
-import { quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js?v=song-type";
+import { quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js?v=chanting";
 import { quizAnswerOptions } from "./quiz-autocomplete.js";
 import { rarityClass } from "./card-display.js";
 import {
@@ -108,7 +108,7 @@ export function createQuizUI({
     category = "singers";
   let yearQuizzes=[],yearDecade=null,yearsLoaded=false;
   const isYear=()=>yearTab&&selected?.startsWith('year-');
-  let typeQuizzes=[],typeBoard=null;
+  let typeQuizzes=[],typeBoard=null,chanting=false;
   const isType=()=>yearTab&&selected?.startsWith('song-type-');
   const drawnQuiz=()=>isYear()||isType();
   const roundCount=()=>isYear()?30:isType()?(run?.songCount??activeQuiz()?.songs??100):20;
@@ -729,7 +729,7 @@ export function createQuizUI({
     if (!selected) {
       stop();
       if(category==='song-type')return '<div class="page-intro quiz-list-header"><h1>Quiz</h1>'+serverControl()+'</div><div class="quiz-toolbar">'+categoryTabs()+'</div>'+
-        songTypeDirectory(typeQuizzes);
+        songTypeDirectory(typeQuizzes,chanting);
       if(category==='year')return '<div class="page-intro quiz-list-header"><h1>Quiz</h1>'+serverControl()+'</div><div class="quiz-toolbar">'+categoryTabs()+'</div>'+
         (yearsLoaded?yearDirectory(yearQuizzes,yearDecade):'<p class="notice" role="status">Loading years…</p>');
       if(category === "event")return '<div class="page-intro quiz-list-header"><h1>Quiz</h1></div><div class="quiz-toolbar">'+categoryTabs()+'</div>'+
@@ -1753,13 +1753,19 @@ export function createQuizUI({
     },
     closeSuggestions,
     async click(button) {
+      if(button.hasAttribute('data-st-agony')){
+        chanting=!chanting;
+        onRender();
+        document.querySelector('[data-st-agony]')?.focus({preventScroll:true});
+        return true;
+      }
       if(button.hasAttribute('data-st-board')){
         const type=button.dataset.stBoard;
         if(typeBoard?.open||!typeQuizzes.some(q=>q.type===type))return true;
         typeBoard=openSongTypeBoard(type,typeQuizzes,{
           fetchRanks:(id,friends)=>call('quiz-leaderboard?quiz='+encodeURIComponent(id)+'&page=1'+(friends?'&friends=1':'')),
           renderRanks:(data,count)=>leaderboardHTML(data,count,true),
-          signedIn:!!getState().me,onClose:dialog=>{if(dialog===typeBoard)typeBoard=null;}
+          signedIn:!!getState().me,chanting,onClose:dialog=>{if(dialog===typeBoard)typeBoard=null;}
         });
         return true;
       }

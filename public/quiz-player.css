@@ -221,7 +221,7 @@
 .st-OP {--st-ink:#a7e3c6;--st-paper:#173c36}
 .st-ED {--st-ink:#d3bdff;--st-paper:#332847}
 .st-IN {--st-ink:#ffca85;--st-paper:#453226}
-.st-directory {margin-top:20px;border-top:1px solid var(--border);padding-top:24px}
+.st-directory {margin-top:20px}
 .st-directory h2 {margin:0;font-size:clamp(24px,3vw,36px);letter-spacing:-.045em}
 .st-directory header p,.st-reward {margin:6px 0;color:var(--muted);font-size:13px}
 .song-type-directory {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0 14px}
@@ -277,6 +277,11 @@
 }
 
 .st-board-open {position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:5px;padding:5px 8px;font:inherit;font-size:11px;font-weight:650;color:var(--st-ink);background:var(--st-paper);border:1px solid currentColor;border-radius:6px;cursor:pointer}
+.st-agony {position:absolute;right:12px;bottom:10px;width:32px;height:32px;display:grid;place-items:center;padding:0;border:1px solid transparent;border-radius:7px;background:var(--st-paper);cursor:pointer}
+.st-agony img {display:block}
+.st-agony:hover,.st-agony:focus-visible,.st-agony[aria-pressed=true] {border-color:var(--st-ink)}
+.st-agony[aria-pressed=true] {background:#71452c}
+@media(max-width:720px){.st-IN .st-cover {padding-bottom:38px;min-height:128px}.st-agony {right:6px;bottom:4px}}
 .st-board-open svg {width:16px;height:16px}
 .st-board-open:hover {background:var(--st-ink);color:var(--st-paper)}
 .st-board-dialog {width:min(540px,calc(100% - 24px));max-height:85dvh;padding:18px;border:1px solid var(--border);border-top:2px solid var(--st-ink);background:var(--panel);color:inherit}
