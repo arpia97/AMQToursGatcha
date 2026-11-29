@@ -6,7 +6,7 @@ Curated on November 9, 2026 (Asia/Seoul). This is a maintained engineering hando
 
 ## Donator membership
 
-Any active paid Patreon tier on the AMQ Tours campaign qualifies the linked AMQ Tours account for Donator. The creator sets the minimum price on Patreon. Existing PayPal purchases continue to count. New checkout switches to Patreon when all five Patreon settings are configured.
+Any active paid Patreon tier on the AMQ Tours campaign qualifies the linked AMQ Tours account for Donator. The creator sets the minimum price on Patreon. Existing PayPal purchases continue to count. New supporters can join the Patreon campaign from both sites. Automatic account linking activates once the creator credentials are configured.
 
 ## Multiplayer song draws
 
