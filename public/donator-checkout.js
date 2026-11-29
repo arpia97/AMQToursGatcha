@@ -1,4 +1,8 @@
-export function createDonatorCheckout({api, modal, account, refresh}) {
+export function membershipSettings(enabled) {
+  return enabled ? '<button type="button" class="button secondary" data-action="donator-checkout">Connect Patreon</button>' : '';
+}
+
+export function createDonatorCheckout({api, modal, account, refresh, patreonEnabled = () => false}) {
   const request = (action, body) => api('paypal-donator-' + action, body, undefined, {
     signal: AbortSignal.timeout(30_000),
   });
@@ -16,9 +20,54 @@ export function createDonatorCheckout({api, modal, account, refresh}) {
       : 'No PayPal checkout is linked to this account yet.';
   }
 
+  async function openPatreon(player) {
+    modal('<h2>Donator Membership</h2><section id="patreon-panel" class="stack"><p role="status">Checking your membership…</p></section>');
+    const panel = document.querySelector('#patreon-panel');
+    const status = panel.querySelector('[role=status]');
+    const current = () => panel.isConnected && account()?.id === player;
+    try {
+      const info = await api('patreon-status');
+      if (!current()) return;
+      status.textContent = info.paid ? 'Donator is active through Patreon.' :
+        info.linked ? 'Your Patreon account is linked. An active paid tier unlocks Donator.' :
+        'Connect your Patreon account to unlock Donator with any paid AMQ Tours tier.';
+      if (info.legacyMonthly) {
+        const notice = document.createElement('p');
+        notice.textContent = 'You also have a linked PayPal subscription. ';
+        const manage = document.createElement('a');
+        manage.href = 'https://www.paypal.com/myaccount/autopay/';
+        manage.textContent = 'Review automatic payments before joining on Patreon.';
+        notice.append(manage);
+        panel.append(notice);
+      }
+      const connect = document.createElement('button');
+      connect.className = 'button mint';
+      connect.type = 'button';
+      connect.textContent = info.authorized ? 'Recheck membership' : 'Connect Patreon';
+      connect.onclick = async () => {
+        connect.disabled = true;
+        try {
+          const {url} = await api('patreon-start', {back: location.pathname.startsWith('/play/') ? 'play' : 'gacha'});
+          if (current()) location.assign(url);
+        } catch (error) {
+          status.textContent = error.message;
+          connect.disabled = false;
+        }
+      };
+      const join = document.createElement('a');
+      join.className = 'button secondary';
+      join.href = info.page;
+      join.textContent = 'View membership tiers on Patreon';
+      panel.append(connect, join);
+    } catch (error) {
+      if (current()) status.textContent = error.message;
+    }
+  }
+
   function open() {
     const player = account()?.id;
     if (!player) return;
+    if (patreonEnabled()) return openPatreon(player);
     modal(
       '<h2>Donator Membership</h2>' +
       '<form id="donator-checkout-form" class="stack">' +

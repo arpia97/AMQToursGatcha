@@ -1,0 +1,29 @@
+:root {
+  color-scheme: dark;
+  font: 1rem/1.5 system-ui;
+  background: #101116;
+  color: #f6f7f8;
+}
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+}
+main {
+  width: min(26rem, 80vw);
+  padding: 2rem;
+  background: #1a1c24;
+  border: 1px solid #343744;
+  border-radius: 0.8rem;
+}
+h1 {
+  font-size: 1.6rem;
+  margin: 0;
+}
+p {
+  color: #cbd0da;
+}
+a {
+  color: #aee3c8;
+}

@@ -239,7 +239,7 @@ export class Engine {
   }
   player(id) {
     const p = this.one(
-      "SELECT id,COALESCE(display_name,name) AS name,balance,earned,daily,daily_pack,login_days,max(donator_until,COALESCE((SELECT max(s.expires) FROM paypal_donator_links l JOIN paypal_donator_sales s ON s.link=l.ref WHERE l.player=players.id AND s.revoked=0),0)) AS donator_until,avatar_card,avatar_crop,account_locked,autosell_below,COALESCE(private_balance,0) AS private_balance,COALESCE(private_collection,0) AS private_collection,quiz_hotkeys,notice_preferences,notify_friends_quiz,COALESCE((SELECT slots FROM showcase_capacity WHERE player=players.id),30) AS showcase_slots,is_quiz_maker,CASE WHEN id='368' OR id IN (SELECT player FROM host_delegations) THEN is_admin ELSE 0 END AS is_admin FROM players WHERE id=?",
+      "SELECT id,COALESCE(display_name,name) AS name,balance,earned,daily,daily_pack,login_days,max(donator_until,COALESCE((SELECT valid_until FROM patreon_links WHERE player=players.id),0),COALESCE((SELECT max(s.expires) FROM paypal_donator_links l JOIN paypal_donator_sales s ON s.link=l.ref WHERE l.player=players.id AND s.revoked=0),0)) AS donator_until,avatar_card,avatar_crop,account_locked,autosell_below,COALESCE(private_balance,0) AS private_balance,COALESCE(private_collection,0) AS private_collection,quiz_hotkeys,notice_preferences,notify_friends_quiz,COALESCE((SELECT slots FROM showcase_capacity WHERE player=players.id),30) AS showcase_slots,is_quiz_maker,CASE WHEN id='368' OR id IN (SELECT player FROM host_delegations) THEN is_admin ELSE 0 END AS is_admin FROM players WHERE id=?",
       id,
     );
     if (!p) fail("Unknown AMQ player ID.", 404);
@@ -1459,8 +1459,8 @@ export class Engine {
   publicRoles() {
     return Object.fromEntries(
       this.all(
-        "SELECT id,'Host' AS role FROM players WHERE is_admin=1 AND (id='368' OR id IN (SELECT player FROM host_delegations)) UNION ALL SELECT id,'Quiz Maker' FROM players WHERE is_quiz_maker=1 AND is_admin=0 UNION ALL SELECT id,'Donator' FROM players WHERE donator_until>0 AND donator_until>? AND is_admin=0 AND is_quiz_maker=0 UNION SELECT p.id,'Donator' FROM paypal_donator_sales s JOIN paypal_donator_links l ON l.ref=s.link JOIN players p ON p.id=l.player WHERE s.revoked=0 AND s.expires>? AND p.is_admin=0 AND p.is_quiz_maker=0",
-        this.now(),this.now(),
+        "SELECT id,'Host' AS role FROM players WHERE is_admin=1 AND (id='368' OR id IN (SELECT player FROM host_delegations)) UNION ALL SELECT id,'Quiz Maker' FROM players WHERE is_quiz_maker=1 AND is_admin=0 UNION ALL SELECT id,'Donator' FROM players WHERE donator_until>0 AND donator_until>? AND is_admin=0 AND is_quiz_maker=0 UNION SELECT p.id,'Donator' FROM paypal_donator_sales s JOIN paypal_donator_links l ON l.ref=s.link JOIN players p ON p.id=l.player WHERE s.revoked=0 AND s.expires>? AND p.is_admin=0 AND p.is_quiz_maker=0 UNION SELECT p.id,'Donator' FROM patreon_links t JOIN players p ON p.id=t.player WHERE t.valid_until>? AND p.is_admin=0 AND p.is_quiz_maker=0",
+        this.now(),this.now(),this.now(),
       ).map((p) => [p.id, p.role]),
     );
   }

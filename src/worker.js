@@ -1,5 +1,6 @@
 import {songTypeQuiz} from '../public/quiz-rules.js';
 import {yearQuizMove} from './year-quiz.js';
+import {Patreon,patreonReady,validSignature} from './patreon.js';
 import {reviewMemberships} from './paypal-membership-review.js';
 import {PayPalDonator,paypalEnabled} from './paypal-donator.js';
 import {donorEmojiRequest} from './donor-emojis.js';
@@ -197,6 +198,7 @@ export class Game extends DurableObject {
       { mode: env.BACKGROUND_IMPORT_MODE },
     );
     this.budget.observe(startup.read, startup.written, "startup");
+    if(patreonReady(env))this.patreon=new Patreon(this.engine,env);
     if(paypalEnabled(env,'https://amqtours.app')){
       this.paypalDonator=new PayPalDonator(this.engine,env);
       ctx.waitUntil(reviewMemberships(this.engine,env));
@@ -245,6 +247,7 @@ export class Game extends DurableObject {
       await indexGallery(this.engine,this.fetchVoiceSource);
     }
     await this.aliases.step();
+    await this.patreon?.due();
     if(this.env.PAYPAL_LIVE_ENABLED==='1')await this.paypalDonator?.checkDueSubscription();
     this.engine.track("maintenance", () =>
       this.engine.tx(() => this.engine.economy.fundStarters()),
@@ -322,6 +325,7 @@ export class Game extends DurableObject {
   async scheduleAlarm(auctionEnd = this.maintainMarket(true)) {
     const next = Math.min(
       auctionEnd,
+      this.patreon?Math.max(Date.now()+30000,this.patreon.next()):Infinity,
       this.env.PAYPAL_LIVE_ENABLED==='1' && this.paypalDonator ? Math.max(Date.now()+30000,this.paypalDonator.nextSubscriptionCheck()) : Infinity,
       this.budget.paused()?Infinity:nextGallery(this.engine),
       this.engine.one('SELECT 1 FROM anime_completion_pending LIMIT 1') ||
@@ -398,9 +402,10 @@ export class Game extends DurableObject {
       url = new URL(request.url),
       path = url.pathname.slice(5),
       post = request.method === "POST";
+    const patreonAction=path.startsWith('patreon-');
     const paypalAction = ['paypal-donator-start','paypal-donator-sync','paypal-donator-webhook'].includes(path);
     const authenticating = post && (path==="login"||path==="register");
-    if(!authenticating&&!paypalAction)this.syncCommunityCards();
+    if(!authenticating&&!patreonAction&&!paypalAction)this.syncCommunityCards();
     // Timed quiz moves do not award starters or alter market/import alarms.
     // Leave shared housekeeping to normal requests and the existing alarm.
     const quizMove = [
@@ -418,7 +423,7 @@ export class Game extends DurableObject {
     const playRead = ["play-state", "play-connect", "play-live", "play-history", "play-watch", "play-rankings", "quiz-play-rankings"].includes(path) && !post;
     if(path==="registration-policy-actor" && !post) return json(registrationPolicy);
     const reviewedRepair = ["host/quiz-countdown", "host/paid-special-refunds", "host/bop-xp-compensation"].includes(path);
-    if (!authenticating && !paypalAction && !quizMove && !quizRun && !quizPreference && !friendsRead && !leaderboardRead && path!=="music" && path!=="credit-mine" && !playRead && !['chat-emojis','chat-emoji-image','login-check-in'].includes(path) && path!=='play-watch-unlock' && !path.startsWith('host/play-review') && !['host/play-library','host/play-register-amq'].includes(path) && !path.startsWith('host/quiz-master') && !["quiz-event","quiz-event-audio","host/quiz-event"].includes(path) && !reviewedRepair) e.tx(() => e.economy.fundStarters());
+    if (!authenticating && !patreonAction && !paypalAction && !quizMove && !quizRun && !quizPreference && !friendsRead && !leaderboardRead && path!=="music" && path!=="credit-mine" && !playRead && !['chat-emojis','chat-emoji-image','login-check-in'].includes(path) && path!=='play-watch-unlock' && !path.startsWith('host/play-review') && !['host/play-library','host/play-register-amq'].includes(path) && !path.startsWith('host/quiz-master') && !["quiz-event","quiz-event-audio","host/quiz-event"].includes(path) && !reviewedRepair) e.tx(() => e.economy.fundStarters());
     if (!["GET", "POST"].includes(request.method))
       fail("Method not allowed.", 405);
     let b = {};
@@ -450,11 +455,13 @@ export class Game extends DurableObject {
         buffer.set(part, offset);
         offset += part.byteLength;
       }
+      if(path==='patreon-webhook'&&(!this.patreon||!await validSignature(buffer,request.headers.get('X-Patreon-Signature'),this.env.PATREON_WEBHOOK_SECRET)))fail('Invalid webhook signature.',403);
       const raw = new TextDecoder().decode(buffer);
       const origin = request.headers.get("Origin");
       if (origin && origin !== url.origin)
         fail("Cross-origin requests are not allowed.", 403);
-      if (!request.headers.get("Content-Type")?.startsWith("application/json"))
+      const mediaType = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+      if (mediaType !== "application/json" && !(path === "patreon-webhook" && mediaType === "application/vnd.api+json"))
         fail("JSON is required.", 415);
       try {
         b = JSON.parse(raw);
@@ -1371,7 +1378,26 @@ export class Game extends DurableObject {
           Date.now(),
         )
       : null;
+    if(patreonAction){
+      if(!this.patreon||url.origin!=='https://amqtours.app')fail('Patreon is not configured.',503);
+      if(path==='patreon-webhook'&&post){
+        if(this.patreon.webhook(request.headers.get('X-Patreon-Event'),b))await this.scheduleAlarm();
+        return json({received:true});
+      }
+      if(!session)fail('Sign in to your AMQ Tours account first.',401);
+      e.assertAccountUnlocked(session.player);
+      this.bursts.take('patreon:'+session.player,10,0.5);
+      if(path==='patreon-status'&&!post)return json(this.patreon.status(session.player));
+      if(path==='patreon-start'&&post)return json(this.patreon.start(session.player,sessionHash,b.back));
+      if(path==='patreon-complete'&&post){
+        const result=await this.patreon.complete(session.player,sessionHash,b);
+        await this.scheduleAlarm();
+        return json(result);
+      }
+      fail('Unknown Patreon action.',404);
+    }
     if(paypalAction){
+      if(path==='paypal-donator-start'&&this.patreon)fail('New memberships are available through Patreon.',409);
       if(!post)fail('Method not allowed.',405);
       const webhook=path==='paypal-donator-webhook';
       if(!webhook&&!session)fail('Sign in to your AMQ Tours account first.',401);
@@ -1513,7 +1539,7 @@ export class Game extends DurableObject {
         if(overview&&session&&data.onlinePlayers)data.onlinePlayers=playOverviewPlayers(e,data.onlinePlayers);
         return json(data);
       }
-      return json({...playState(e,session?.player),donatorCheckout:!!session&&paypalEnabled(this.env,url.origin)});
+      return json({...playState(e,session?.player),patreonEnabled:!!session&&!!this.patreon,donatorCheckout:!!session&&(!!this.patreon||paypalEnabled(this.env,url.origin))});
     }
     if (path === "quiz-cover" && !post) {
       const cover = e.quiz.cover(
@@ -2028,7 +2054,8 @@ export class Game extends DurableObject {
         });
       return json({
         ...e.state(session?.player, { includeRanks: url.searchParams.get("view") !== "compact" }),
-        donatorCheckout: !!session && paypalEnabled(this.env, url.origin),
+        patreonEnabled:!!session&&!!this.patreon,
+        donatorCheckout: !!session && (!!this.patreon||paypalEnabled(this.env, url.origin)),
         betaRegistration: false,
         openRegistration: true,
       });

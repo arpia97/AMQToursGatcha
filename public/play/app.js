@@ -1,6 +1,6 @@
 import {watchLoginDay,checkLoginStreak,streakPanel} from '../weekly-streak.js';
 import {donatorBadge} from '../role-label.js';
-import {createDonatorCheckout} from '../donator-checkout.js';
+import {createDonatorCheckout, membershipSettings} from '../donator-checkout.js?v=patreon';
 import { mountQuizHotkeys } from "../quiz-hotkey-settings.js";
 import {readAniListExport} from "../play-anilist-export.js";
 import {watchedListStatuses} from "../play-list-statuses.js";
@@ -80,7 +80,7 @@ function modal(html, className = "") {
   $("#modal-body").innerHTML = html;
   if (!dialog.open) dialog.showModal();
 }
-const donator = createDonatorCheckout({api, modal, account: () => state.me, refresh: refreshAccount});
+const donator = createDonatorCheckout({api, modal, patreonEnabled: () => state.patreonEnabled, account: () => state.me, refresh: refreshAccount});
 function auth(form = "login") { modal(authFormHTML(form).replace("Join AMQ Gatcha.", "Join AMQ Tours.")); }
 function avatarHTML(me = state.me, card = state.avatar) {
   if (!card) return '<span class="profile-avatar">' + escape(me.name.slice(0, 2).toUpperCase()) + '</span>';
@@ -156,7 +156,7 @@ async function saveAnimeList(form,remove=false){
   finally{delete form.dataset.busy;for(const c of form.elements)c.disabled=false;}
 }
 function settings() {
-  modal('<h2>Settings</h2>'+cardSizeControl(currentCardSize())+'<label>Anime Titles<select id="play-settings-title-mode"><option value="romaji" ' + (titleMode === "romaji" ? 'selected' : '') + '>Romaji</option><option value="english" ' + (titleMode === "english" ? 'selected' : '') + '>English</option></select></label><p class="form-hint">Your title preference is shared with Gacha.</p>'+(state.me ? '<details class="settings-section"><summary>Quiz Hotkeys</summary><form id="play-quiz-hotkeys" class="stack"></form></details>' : '')+notificationSoundControl()+listForm()+'<a class="button secondary space-top" href="' + gachaHref('profile') + '">Gacha Profile ↗</a>', "settings-modal");
+  modal('<h2>Settings</h2>'+membershipSettings(state.patreonEnabled)+cardSizeControl(currentCardSize())+'<label>Anime Titles<select id="play-settings-title-mode"><option value="romaji" ' + (titleMode === "romaji" ? 'selected' : '') + '>Romaji</option><option value="english" ' + (titleMode === "english" ? 'selected' : '') + '>English</option></select></label><p class="form-hint">Your title preference is shared with Gacha.</p>'+(state.me ? '<details class="settings-section"><summary>Quiz Hotkeys</summary><form id="play-quiz-hotkeys" class="stack"></form></details>' : '')+notificationSoundControl()+listForm()+'<a class="button secondary space-top" href="' + gachaHref('profile') + '">Gacha Profile ↗</a>', "settings-modal");
   bindNotificationSoundControl($("#modal-body"));
   const form = $("#play-quiz-hotkeys"), player = state.me?.id;
   if (form) mountQuizHotkeys(form, state.me.quiz_hotkeys, async (quizHotkeys) => {
