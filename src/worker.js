@@ -2091,7 +2091,7 @@ export class Game extends DurableObject {
     }
     if(path==='song-market'&&!post){
       this.bursts.take('read:'+session.player,60,5);
-      return json(songListingPage(e,session.player,url.searchParams.get('section'),Number(url.searchParams.get('page')||1)));
+      return json(songListingPage(e,session.player,url.searchParams.get('section'),Number(url.searchParams.get('page')||1),url.searchParams));
     }
     if(path==='music'){
       this.bursts.take('music:'+session.player,60,5);

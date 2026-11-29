@@ -1,3 +1,4 @@
+import {mountSongMarketplace} from './song-marketplace.js';
 import {songPoster} from './song-posters.js';
 import {songListButton,songSellButton} from './song-tiles.js?v=song-list';
 import {minimumBid} from './community-market-rules.js';
@@ -11,6 +12,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me}){
   const profile=['collection','favorites','wishlist'].includes(section);
   const selling=section==='sell',shop=['listings','market'].includes(section);
   if(!me&&!profile){root.innerHTML='<p class="notice">Sign in to browse song listings.</p>';return;}
+  if(shop)return mountSongMarketplace(root,{api,modal,execute,escape:e,me});
   let page=1,query='',version=0,items=[];
   root.innerHTML=(profile||selling?'<label class="song-category-search"><input class="search" type="search" placeholder="Search song, artist or anime…" aria-label="Search songs"></label>':'')+'<div data-song-page aria-live="polite"></div>';
   const results=root.querySelector('[data-song-page]');
@@ -22,11 +24,11 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me}){
     if(selling||(profile&&section!=='wishlist'&&owner===me))controls=s.protected?'Protected':s.listed?'Listed':songListButton(s,e)+songSellButton(s,e);
     else if(!profile){
       const name=e(s.sellerName);
-      controls=`<small>${name} · ${Number(shop?s.price:s.bid||s.reserve).toLocaleString()} credits</small>`;
+      controls=`<small>${name} · ${Number(s.bid||s.reserve).toLocaleString()} credits</small>`;
       if(section==='claims')controls+=action('claim','Claim song',index);
       else if(s.seller===me){if(!s.winner)controls+=action('withdraw','Withdraw',index);}
-      else controls+=shop?action('buy','Buy',index):action('bid','Bid',index);
-      if(!shop&&s.ends)controls+=`<small>${e(new Date(s.ends).toLocaleString())}</small>`;
+      else controls+=action('bid','Bid',index);
+      if(s.ends)controls+=`<small>${e(new Date(s.ends).toLocaleString())}</small>`;
     }
     return `<li>${songPoster(s)}<div><strong>${e(s.title)}</strong><small>${e(s.artist)} · ${e(s.anime?.[0]?.name||'')}</small></div><div class="song-row-controls">${controls}</div></li>`;
   }
@@ -64,9 +66,8 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me}){
     if(op==='bid'){
       const min=minimumBid(s);
       form('Bid on song',`<label>Bid in credits<input type="number" min="${min}" value="${min}" required name="amount"></label>`,'Place bid',(f,el)=>execute('bid',{auction:listing,amount:Number(f.get('amount'))},null,el));
-    }else if(op==='buy')form('Buy song',`<p>${s.price} credits</p>`,'Buy song',(_,el)=>execute('buy-listing',{listing},null,el));
-    else if(op==='claim')void execute('claim',{auction:listing});
-    else if(op==='withdraw')void execute('cancel-listing',{listing,venue:shop?'shop':'auction'});
+    }else if(op==='claim')void execute('claim',{auction:listing});
+    else if(op==='withdraw')void execute('cancel-listing',{listing,venue:'auction'});
   };
   void draw();
 }

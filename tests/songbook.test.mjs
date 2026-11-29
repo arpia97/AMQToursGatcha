@@ -254,6 +254,33 @@ test('one owned song can be showcased publicly and the catalogue sorts using act
   assert.equal(e.profile('p').featuredSong,null);
 });
 
+test('song marketplace filters and sorts before paging, scopes flags to the viewer, and clamps an emptied last page',()=>{
+  const {e}=fixture();
+  e.host('players',{players:[{id:'q',name:'Buyer'}]});
+  for(let i=1;i<=41;i++){
+    const recording=JSON.stringify({title:'Track '+i,artist:'Singer',anime:[{name:'Show '+i,types:[i%2?'OP':'ED']}],difficulty:42,popularity:50});
+    e.run("INSERT INTO songbook_owned(id,player,recording,acquired) VALUES(?,'p',?,0)",i,recording);
+    e.run("INSERT INTO songbook_alias VALUES('p',?,?)",'a'+i,i);
+    e.run("INSERT INTO song_listed VALUES(?,?,'p')",'t'+i,i);
+    e.run("INSERT INTO market_listings(seller,card,kind,level,price,created) VALUES('p',?,'song',1,?,0)",'t'+i,i+100);
+  }
+  e.run("INSERT INTO songbook_owned(id,player,recording,acquired) VALUES(42,'q','{}',0)");
+  e.run("INSERT INTO songbook_alias VALUES('q','a2',42)");
+  e.run("INSERT INTO songbook_flags VALUES('q',42,1,1)");
+  e.run("INSERT INTO songbook_wishlist VALUES('q','a3')");
+  const read=(query='',page=1)=>songListingPage(e,'q','market',page,new URLSearchParams(query));
+  assert.equal(read('',3).maxPage,3);
+  assert.equal(read('order=price-low',2).rows[0].price,121);
+  assert.equal(read('q=show+2&exact=1&type=ED').total,1);
+  assert.equal(read('favorite=1&protected=1&ownership=owned').rows[0].title,'Track 2');
+  assert.equal(read('ownership=missing&hideProtected=1').total,40);
+  assert.equal(read('wishlist=1').rows[0].title,'Track 3');
+  assert.equal(read('q=player').total,41);
+  e.run("UPDATE market_listings SET status='sold' WHERE card='t1'");
+  assert.deepEqual([read('',3).page,read('',3).maxPage],[2,2]);
+  assert.equal(songListingPage(e,'q','listings',1).total,0);
+});
+
 test('song listings isolate card categories and transfer exactly once on purchase, cancellation and auction claim',async()=>{
   const {e,call,data}=fixture();
   e.host('players',{players:[{id:'q',name:'Buyer'},{id:'r',name:'Bidder'}]});

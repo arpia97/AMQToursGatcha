@@ -4,7 +4,7 @@ import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {featuredSongPanel} from './song-tiles.js';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-list';
-import {itemKinds,songPanel,mountSongPanel} from './song-category.js?v=song-list';
+import {itemKinds,songPanel,mountSongPanel} from './song-category.js?v=marketplace';
 import {mountCreditMine} from './credit-mine-ui.js?v=crew-collection';
 import {createMusicUI} from './music-ui.js?v=song-list';
 import {installSongPreviews} from './song-tiles.js?v=song-catalogue';

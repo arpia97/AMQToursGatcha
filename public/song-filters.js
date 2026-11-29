@@ -43,13 +43,13 @@ export function songFilterParams(filters){
   return new URLSearchParams(Object.entries(filters).filter(([,value])=>value).map(([key,value])=>[key,value===true?'1':value]));
 }
 
-export function songFilterBar(filters, {escape, expanded, defaultOrder, catalogue=false}){
+export function songFilterBar(filters, {escape, expanded, defaultOrder, catalogue=false, marketplace=false}){
   const field=(key,label,values)=>`<label class="card-filter-field">${label}<select name="${key}">${values.map(([value,name])=>`<option value="${value}" ${filters[key]===value?'selected':''}>${name}</option>`).join('')}</select></label>`;
   const check=(key,label)=>`<label><input type="checkbox" name="${key}" value="1" ${filters[key]?'checked':''}>${label}</label>`;
   return `<form class="collection-toolbar-main song-filter-bar" data-song-filters data-filter-scope="songs">
     ${field('type','Song Type',[['','All songs'],['OP','Openings'],['ED','Endings'],['IN','Inserts']])}
-    <input class="search" name="q" type="search" maxlength="120" aria-label="Search songs" placeholder="Search song, artist or anime…" value="${escape(filters.q)}">
-    ${field('order','Sort By',[['',defaultOrder],['title','Song title'],['artist','Artist'],['anime','Anime title'],['difficulty','AMQ difficulty · low to high'],['popularity','MAL popularity · most popular']])}
+    <input class="search" name="q" type="search" maxlength="120" aria-label="Search songs" placeholder="${marketplace?'Search song, artist, anime or seller…':'Search song, artist or anime…'}" value="${escape(filters.q)}">
+    ${field('order','Sort By',[['',defaultOrder],...(marketplace?[['price-low','Price · low to high'],['price-high','Price · high to low']]:[]),['title','Song title'],['artist','Artist'],['anime','Anime title'],['difficulty','AMQ difficulty · low to high'],['popularity','MAL popularity · most popular']])}
     <button type="submit" class="card-filter-toggle">Search</button>
     <button type="button" class="card-filter-toggle" data-music="filters" aria-expanded="${expanded}" aria-controls="song-filter-options">Filters</button>
     <div class="card-filter-options" id="song-filter-options" ${expanded?'':'hidden'}>
