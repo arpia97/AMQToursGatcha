@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Ko-fi footer link
+
+Source d5bc893 removed the Ko-fi link from Gacha. Deployed as Worker 3fa2fee1-614b-4296-a174-a3d6fac3d0f3. The build dry run passed, and the live Gacha and Play footers contain no Ko-fi link.
+
 ## Featured song player
 
 Source 4d28d23 is live on Worker 71882e92-7958-468f-895c-c18a4183cb23. Gacha profile overviews reconnect their compact controls to a persistent audio element during redraws. Settings → General → Audio offers per-browser autoplay, initially off. Chromium verified playback continuity during a notification and repeated renders, manual pause, seek, mute, volume, stopping on exit and opt-in autoplay after reload. The layout fit 320, 390, 768 and 1440 pixels. All 17 focused tests passed, and the production shell, scripts and CSS matched the release.
