@@ -134,6 +134,11 @@ export function resolveQuizAudio(value) {
       : link,
   );
 }
+// This file returns 404 on all three AMQ mirrors. Keep its metadata and allow
+// a replacement upload with a different audio URL to become eligible immediately.
+export function unavailableQuizAudio(audio) {
+  return /^https:\/\/(?:eu|nae|naw)dist\.animemusicquiz\.com\/mdp2f8\.mp3(?:[?#].*)?$/i.test(audio);
+}
 // AMQ serves the same recording filename from several regional mirrors.
 export function quizRecordingKey(audio) {
   const match = /^https:\/\/(?:eu|nae|naw)dist\.animemusicquiz\.com\/([a-z0-9_-]+\.mp3)(?:[?#].*)?$/i.exec(audio);

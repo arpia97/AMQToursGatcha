@@ -15,6 +15,8 @@ function fixture(
   t,
   {
     blocked = false,
+    firstAudio = "https://example.com/a.mp3",
+    readyFailures = 0,
     saved = null,
     leaderboardRows = [],
     leaderboardMe = null,
@@ -100,6 +102,10 @@ function fixture(
   };
   const api = async (path, b, key) => {
     calls.push({ path, b, key });
+    if (path === "quiz-ready" && readyFailures > 0) {
+      readyFailures--;
+      throw Object.assign(Error("Quiz server unavailable"), {status:503});
+    }
     if (gates.has(path)) await gates.get(path);
     if (path.startsWith("quiz-session?")) path = b?.action || "quiz-run";
     if (path === "quizzes") return { quizzes: [quiz] };
@@ -156,7 +162,7 @@ function fixture(
         preview: true,
         startsAt: null,
         endsAt: null,
-        audio: "https://example.com/a.mp3",
+        audio: firstAudio,
         sample: 0.5,
       };
     if (path === "quiz-stop") run = null;
@@ -1340,6 +1346,41 @@ test("answer reveal prebuffers and seeks the next song so Next Song plays immedi
   assert.equal(inFlight.plays, 1);
 });
 
+
+test("a quiz readiness outage can be retried without replacing loaded audio or changing the request key", async t => {
+  const f = fixture(t,{readyFailures:2});
+  await f.start();
+  assert.equal(f.node("quiz-time-left").textContent,"Waiting for quiz server");
+  assert.equal(f.node("play").textContent,"Reconnect");
+  await f.ui.click(f.button("data-quiz-play"));
+  await flush();
+  const attempts = f.calls.filter(c=>c.path === "quiz-ready");
+  assert.equal(attempts.length,3);
+  assert.equal(new Set(attempts.map(c=>c.key)).size,1);
+  assert.equal(f.audios.length,1);
+  assert.notEqual(f.node("quiz-time-left").textContent,"Waiting for quiz server");
+});
+
+test("a silent quiz audio stall and a failed mirror recover on the same unanswered song", async t => {
+  const f = fixture(t, {firstAudio:"https://naedist.animemusicquiz.com/song.mp3"});
+  await f.ui.load();
+  await f.ui.click(f.button("data-quiz-open","q"));
+  await f.ui.click(f.button("data-quiz-action","quiz-start"));
+  const first = f.audios.at(-1);
+  await f.advance(16000);
+  const second = f.audios.at(-1);
+  assert.equal(first.src, "");
+  assert.match(second.src, /naedist/);
+  await second.emit("error");
+  const third = f.audios.at(-1);
+  assert.match(third.src, /nawdist/);
+  assert.equal(f.calls.filter(c=>c.path === "quiz-ready" || c.path === "quiz-answer").length,0);
+  await third.emit("loadedmetadata");
+  await third.emit("canplay");
+  await flush();
+  assert.equal(f.calls.filter(c=>c.path === "quiz-ready").length,1);
+  assert.equal(f.audios.length,3);
+});
 
 test("failed prebuffered/blob playback releases decoders, recovers once using the direct URL and keeps the original deadline; explicit retry replaces the failed player", async t => {
  const f=fixture(t,{transitions:true,prefetch:true,audioCache:{url:()=>"blob:cached-mp3"}});

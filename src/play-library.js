@@ -9,7 +9,7 @@ import {watchedRigOwners, watchedWeights, weightedAnimeOrder, watchedRecordings,
 import {randomRecordings} from './play-random-selection.js';
 import { libraryJSON, libraryShards } from './quiz-library.js';
 import { animeTitleKey, titleKey, artistKey, artistAliasLabels, recordingArtistRules } from './play-artists.js';
-import {songIsDub} from "../public/quiz-rules.js";
+import {songIsDub,unavailableQuizAudio} from "../public/quiz-rules.js";
 import dubIndex from "../public/quiz-library/dub-recordings.json" with {type:"json"};
 import {loadMasterSongAnswers,bestMasterRecord,indexQuizRecordings,sheetRecording,fileKey} from './master-song-answers.js';
 const dubAnnIds = new Set(dubIndex.annSongIds);
@@ -176,7 +176,7 @@ export class PlayLibrary {
       const audio=new Map();
       for(const link of [quiz?.audio,sheet?.audio,...group.audio]){
         const url=playAudioSource(link);
-        if(url&&!dubAudio(url)&&!audio.has(audioFilename(url)))audio.set(audioFilename(url),url);
+        if(url&&!unavailableQuizAudio(url)&&!dubAudio(url)&&!audio.has(audioFilename(url)))audio.set(audioFilename(url),url);
       }
       if(!titles.length||!audio.size||!(title||group.amqTitle)||!(performer||group.amqArtist))continue;
       if(registered)registeredMatches++;

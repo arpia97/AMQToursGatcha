@@ -12,6 +12,7 @@ import {
   quizRecordingKey,
   quizReward,
   validQuizAudio,
+  unavailableQuizAudio,
 } from "../public/quiz-rules.js";
 
 function drawQuizSongs(pool, previous, rand) {
@@ -613,7 +614,7 @@ export class Quiz {
     const q = this.definition(id, player);
     const audio = this.e
       .all("SELECT data FROM quiz_songs WHERE quiz=? ORDER BY id", id)
-      .map(row => JSON.parse(row.data).audio);
+      .map(row => JSON.parse(row.data).audio).filter(url => !unavailableQuizAudio(url));
     // Download order is independent of the public Song List and play order.
     for (let i = audio.length - 1; i > 0; i--) {
       const j = this.e.rand(i + 1);
@@ -687,7 +688,7 @@ export class Quiz {
       const pool = e
         .all("SELECT data FROM quiz_songs WHERE quiz=? ORDER BY id", q.id)
         .map((r) => JSON.parse(r.data));
-      const songs = drawQuizSongs(pool, action === "quiz-restart" ? run : null, e.rand);
+      const songs = drawQuizSongs(pool.filter(song => !unavailableQuizAudio(song.audio)), action === "quiz-restart" ? run : null, e.rand);
       run = {
         id: crypto.randomUUID(),
         startedAt: null,

@@ -56,6 +56,22 @@ test("Quiz preload rewrites only AMQ mirrors, downloads distinct files with boun
   assert.equal(revoked.length, 3);
   assert.equal(cache.url(sources[0], "EU"), null);
 });
+test("quiz download caches a working alternate mirror under the selected region", async () => {
+  const seen = [];
+  const cache = createQuizAudioCache({
+    fetcher: async url => {
+      seen.push(new URL(url).hostname);
+      return seen.length === 1 ? new Response(null,{status:404})
+        : new Response(new Blob(["mp3"],{type:"audio/mpeg"}));
+    },
+    createUrl: () => "blob:working-mirror",
+  });
+  const source = "https://naedist.animemusicquiz.com/clip.mp3";
+  await cache.prepare([source], "NAW");
+  assert.deepEqual(seen,["nawdist.animemusicquiz.com","eudist.animemusicquiz.com"]);
+  assert.equal(cache.url(source,"NAW"),"blob:working-mirror");
+});
+
 test("Storage recovery reacquires a stub for one safe read retry, never replays writes or overloads and emits a JSON503", async () => {
   let attempts = 0,
     waits = 0;

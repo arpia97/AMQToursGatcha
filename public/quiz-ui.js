@@ -8,9 +8,10 @@ import { routeHref } from "./site-navigation.js";
 import {
   QUIZ_SERVERS,
   quizAudioUrl,
+  quizAudioMirrors,
   createQuizAudioCache,
   createRollingQuizAudio,
-} from "./quiz-audio-cache.js";
+} from "./quiz-audio-cache.js?v=audio-recovery";
 import { quizDuration } from "./quiz-time.js";
 import { quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js?v=song-type";
 import { quizAnswerOptions } from "./quiz-autocomplete.js";
@@ -85,8 +86,9 @@ export function createQuizUI({
     locallyStopped = false,
     audio = null,
     audioKey = "",
-    recoveredAudioKey = "",
+    audioLoadDeadline = 0,
     recoverAudio = null,
+    retryReady = null,
     generation = 0,
     leaderboardOnly = false,
     leaderboardData = null,
@@ -292,6 +294,7 @@ export function createQuizUI({
     releaseAudio(audio);
     audio = null;
     recoverAudio = null;
+    retryReady = null;
     audioKey = "";
     arming = false;
     answerFocusedInput = null;
@@ -1309,6 +1312,17 @@ export function createQuizUI({
     }
     if (restartMissedRun && run?.id === restartMissedRun && selected === body.quiz) await mutate("quiz-restart");
   }
+  function retryPlayback() {
+    if (audioState === "sync-error" && audio && !audio.error && !audio.seeking && audio.readyState >= 3) {
+      void retryReady?.();
+    } else if (audioState === "error" || audioState === "sync-error") {
+      audioKey = "";
+      mount({direct:true});
+    } else {
+      playAttempted = false;
+      attemptPlay();
+    }
+  }
   function attemptPlay() {
     if (!audio || playAttempted) return;
     const current = audio,
@@ -1408,7 +1422,7 @@ export function createQuizUI({
       if (document.activeElement === input) answerFocusedInput = input;
     }
     const audioLoading=document.getElementById('quiz-audio-loading');
-    if(audioLoading)audioLoading.hidden=!!run.endsAt||audioState==='error';
+    if(audioLoading)audioLoading.hidden=!!run.endsAt||audioState==='error'||audioState==='sync-error';
     const left = document.getElementById("quiz-time-left"),
       bar = document.getElementById("quiz-time-progress");
     text(
@@ -1417,7 +1431,7 @@ export function createQuizUI({
         ? "Starts in " + lead + "s"
         : run.endsAt
           ? Math.ceil(remaining) + "s"
-          : "Loading Audio…",
+          : audioState === "error" ? "Audio unavailable" : audioState === "sync-error" ? "Waiting for quiz server" : "Loading Audio…",
     );
     if (bar) {
       bar.style.setProperty("--quiz-progress", String(remaining / 20));
@@ -1430,6 +1444,7 @@ export function createQuizUI({
       status.textContent =
         audioState === "error"
           ? "Audio Could Not Load"
+          : audioState === "sync-error" ? "Audio is ready. Reconnect to start the timer."
           : audioState === "blocked"
             ? "Click Enable Audio to Start Sound"
             : lead
@@ -1437,11 +1452,11 @@ export function createQuizUI({
               : started
                 ? ""
                 : "Preparing Audio…";
-    if (status) status.hidden = !["error", "blocked"].includes(audioState);
+    if (status) status.hidden = !["error", "blocked", "sync-error"].includes(audioState);
     if (play) {
-      play.hidden = !["blocked", "error"].includes(audioState);
+      play.hidden = !["blocked", "error", "sync-error"].includes(audioState);
       play.textContent =
-        audioState === "error" ? "Retry Audio" : "Enable Audio";
+        audioState === "error" ? "Retry Audio" : audioState === "sync-error" ? "Reconnect" : "Enable Audio";
     }
     if (run.endsAt && remaining <= 0) {
       audio?.pause();
@@ -1455,10 +1470,14 @@ export function createQuizUI({
       }
       return;
     }
+    if (audioState === "loading" && !arming && monotonicNow() >= audioLoadDeadline) {
+      recoverAudio?.();
+      return;
+    }
     if (started && !queuedAnswer && audio && audioState !== "loading" && audioState !== "error")
       attemptPlay();
   }
-  function mount({ direct = false } = {}) {
+  function mount({ direct = false, sources } = {}) {
     if (category === "event" && !selected) {eventQuiz.mount(document.querySelector("[data-event-holder]"));return;}
     const cover = (gachaLayout || run?.finished) && document.querySelector(".quiz-artist-cover");
     if (cover) {
@@ -1510,30 +1529,33 @@ export function createQuizUI({
       tick();
       return;
     }
+    const mirrors = sources || quizAudioMirrors(run.audio, server);
+    const first = prefetched?.element.src || (!direct && cachedAudio(run.audio)) || mirrors[0];
+    const remaining = mirrors.filter(url => url !== first);
+    // A recording on a single host still gets one fresh decoder after a transient error.
+    if (!sources && !remaining.length) remaining.push(first);
+    audioLoadDeadline = monotonicNow() + 15000;
     if (prefetched) {
       audio = prefetched.element;
       sampleStart = prefetched.sampleStart;
     } else {
-      audio = makeAudio(
-        (!direct && cachedAudio(run.audio)) || quizAudioUrl(run.audio, server),
-      );
+      audio = makeAudio(first);
       audio.preload = "auto";
     }
     audio.volume = volume / 100;
     const current = audio;
     recoverAudio = () => {
       if (token !== generation || pendingAction === "quiz-answer" || run?.answered || locallyStopped) return;
-      if (recoveredAudioKey !== key) {
-        recoveredAudioKey = key;
+      if (audioState === "error") return;
+      if (remaining.length) {
         audioKey = "";
-        // Discard a failed prefetched/blob decoder once, without re-arming
-        // or extending an already running server deadline.
-        mount({ direct: true });
+        mount({ direct: true, sources: remaining });
       } else {
         audioState = "error";
         tick();
       }
     };
+    const readyKey = crypto.randomUUID();
     const ready = async () => {
       if (token !== generation || arming || current.seeking) return;
       if (current.readyState !== undefined && current.readyState < 3) return;
@@ -1545,18 +1567,23 @@ export function createQuizUI({
       }
       arming = true;
       try {
-        const result = await call("quiz-ready", {
-          quiz: selected,
-          run: run.id,
-          index: run.index,
-        });
+        const body = {quiz: selected, run: run.id, index: run.index};
+        let result;
+        try {
+          result = await call("quiz-ready", body, readyKey);
+        } catch (err) {
+          if (token !== generation) return;
+          if (err.status && err.status < 500 && !err.retryable) throw err;
+          result = await call("quiz-ready", body, readyKey);
+        }
         if (token !== generation) return;
         useRun(result.run);
+        if (audioState === "sync-error") showError("");
         audioState = "ready";
         tick();
       } catch (err) {
         if (token === generation) {
-          audioState = "error";
+          audioState = "sync-error";
           showError(err);
           tick();
         }
@@ -1564,6 +1591,7 @@ export function createQuizUI({
         if (token === generation) arming = false;
       }
     };
+    retryReady = ready;
     listen(current, "loadedmetadata", () => {
       if (token !== generation) return;
       sampleStart = Number.isFinite(current.duration)
@@ -1871,13 +1899,7 @@ export function createQuizUI({
       if (button.hasAttribute("data-quiz-play")) {
         answerFocusedInput = null;
         answerFocusPaused = false;
-        if (audioState === "error" && audio) {
-          audioKey = "";
-          mount({ direct: true });
-        } else {
-          playAttempted = false;
-          attemptPlay();
-        }
+        retryPlayback();
         return true;
       }
       if (button.hasAttribute("data-quiz-answer-option")) {
@@ -1986,13 +2008,7 @@ export function createQuizUI({
           !leaderboardOnly
         ) {
           event.preventDefault?.();
-          if (audioState === "error" && audio) {
-            audioKey = "";
-            mount({ direct: true });
-          } else {
-            playAttempted = false;
-            attemptPlay();
-          }
+          retryPlayback();
           return;
         }
         if (

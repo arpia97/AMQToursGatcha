@@ -6,6 +6,37 @@ export function quizAudioUrl(value, server = "EU") {
     url.hostname = server.toLowerCase() + "dist.animemusicquiz.com";
   return url.href;
 }
+export function quizAudioMirrors(source, server) {
+  return [...new Set([server, ...QUIZ_SERVERS].map(region => quizAudioUrl(source, region)))];
+}
+
+async function downloadAudio(url, server, fetcher, signal) {
+  let failure;
+  for (const mirror of quizAudioMirrors(url, server)) {
+    signal?.throwIfAborted();
+    try {
+      const timeout = AbortSignal.timeout(30000);
+      const response = await fetcher(mirror, {
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+        credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store",
+      });
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw Error("Audio download failed (" + response.status + ").");
+      }
+      const blob = await response.blob();
+      if (!blob.size || (blob.type && !blob.type.startsWith("audio/") &&
+          !blob.type.startsWith("application/octet-stream")))
+        throw Error("The server did not return a playable MP3.");
+      return blob;
+    } catch (error) {
+      signal?.throwIfAborted();
+      failure = error;
+    }
+  }
+  throw failure;
+}
+
 // Blob URLs and downloaded bytes live only in this page, never Cache Storage,
 // IndexedDB or a service worker. Closing/reloading the page releases the cache.
 export function createQuizAudioCache({
@@ -36,23 +67,8 @@ export function createQuizAudioCache({
           const url = urls[cursor++];
           if (files.has(url)) continue;
           try {
-            const response = await fetcher(url, {
-              signal,
-              credentials: "omit",
-              referrerPolicy: "no-referrer",
-              cache: "no-store",
-            });
-            if (!response.ok)
-              throw Error("Audio download failed (" + response.status + ").");
-            const blob = await response.blob();
+            const blob = await downloadAudio(url, server, fetcher, signal);
             signal?.throwIfAborted();
-            if (
-              !blob.size ||
-              (!blob.type.startsWith("audio/") &&
-                !blob.type.startsWith("application/octet-stream") &&
-                blob.type)
-            )
-              throw Error("The server did not return a playable MP3.");
             // These are validated MP3 sources. Generic/legacy MIME headers
             // must not become an unsupported blob source in Firefox.
             const mp3 = blob.type === "audio/mpeg" ? blob : new Blob([blob], { type: "audio/mpeg" });
