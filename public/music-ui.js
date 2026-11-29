@@ -367,7 +367,7 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
       close();toast(rename?'Playlist renamed.':'Playlist created.');await refresh();
     });
   });
-  return {pick,attach(route,id,member=false){
+  return {pick,playSong:song=>player.start([song],false),attach(route,id,member=false){
     if(member!==donator){closePartyChat();donator=member;}
     const changed=account!==id,enter=route!==view;
     if(enter)serial++;

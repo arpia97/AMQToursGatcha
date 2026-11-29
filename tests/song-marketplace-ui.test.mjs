@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mountSongMarketplace} from '../public/song-marketplace.js';
 
 test('marketplace renders older listing responses and preserves navigation until exact counts arrive',async()=>{
-  const results={setAttribute(){},removeAttribute(){}}, toolbar={};
+  const results={addEventListener(){},setAttribute(){},removeAttribute(){}}, toolbar={};
   const root={dataset:{songPanel:'market'},isConnected:true,querySelector:s=>s.includes('toolbar')?toolbar:results};
   const song={listing:1,price:125,title:'Theme',artist:'Singer',anime:[],seller:'seller',sellerName:'Seller'};
   const pages=[], responses=[
@@ -20,6 +20,9 @@ test('marketplace renders older listing responses and preserves navigation until
   const step=n=>root.onclick({target:{closest:()=>({dataset:{marketStep:String(n)}})}});
   await tick();
   assert.match(results.innerHTML,/Theme/);
+  assert.match(results.innerHTML,/data-flag="wishlist" data-listing="1"/);
+  assert.match(results.innerHTML,/data-action="songbook-collection" data-listing="1"/);
+  assert.doesNotMatch(results.innerHTML,/data-flag="protected"|data-action="music-pick"/);
   assert.doesNotMatch(results.innerHTML,/undefined|NaN|0 listings/);
   assert.match(results.innerHTML,/data-market-step="1" >Next/);
   step(1);await tick();

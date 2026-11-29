@@ -1,11 +1,13 @@
 import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js?v=marketplace';
 import {songPoster} from './song-posters.js';
 
+import {songQuickActions,songCollectionButton,songAddButton} from './song-tiles.js?v=market-controls';
+
 // Buying refreshes the wallet and remounts the shop. Retain each listing tab's
 // applied filters and page for this signed-in viewer across those renders.
 let viewer;
 const views = new Map();
-export function mountSongMarketplace(root,{api,modal,execute,escape:e,me}){
+export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSong}){
   if(viewer!==me){viewer=me;views.clear();}
   const section=root.dataset.songPanel;
   if(!views.has(section))views.set(section,{page:1,expanded:false,filters:{...SONG_FILTER_DEFAULTS}});
@@ -24,6 +26,8 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me}){
       <div class="song-market-info"><strong title="${e(s.title)}">${e(s.title)}</strong>
       <span title="${e(s.artist)}">${e(s.artist)}</span>
       <small title="${e(s.anime?.[0]?.name||'')}">${e(s.anime?.[0]?.name||'')}</small></div></div>
+      <div class="song-tile-options">${songQuickActions(s,e)}${songCollectionButton(s,e)}</div>
+      ${s.id?`<div class="song-market-playback">${s.audio?`<button type="button" class="song-dock-play" data-market-play="${Number(s.listing)}">▶ Play</button>`:''}${songAddButton(s,e)}</div>`:''}
       <div class="song-market-sale"><div><span class="song-market-seller" title="${e(s.sellerName)}">${e(s.sellerName)}</span>
       <strong>${Number(s.price).toLocaleString()} <small>credits</small></strong></div>
       <button type="button" class="button ${own?'secondary':'mint'}" data-market-listing="${Number(s.listing)}" ${!own&&s.owned?'disabled':''}>${own?'Withdraw':s.owned?'Owned':'Buy'}</button></div></li>`;
@@ -71,6 +75,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me}){
     if(['price-low','price-high'].includes(params.get('order')))view.filters.order=params.get('order');
     view.page=1;void draw();
   }
+  results.addEventListener('song-preference-saved',()=>void draw());
   root.onsubmit=event=>{
     event.preventDefault();event.stopPropagation();
     const form=event.target;
@@ -85,11 +90,16 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me}){
   root.onclick=event=>{
     const button=event.target.closest('button');
     if(!button)return;
-    if(button.dataset.music==='filters'){
+    if(button.dataset.marketPlay){
+      const song=listings.get(Number(button.dataset.marketPlay));
+      if(song?.id&&song.audio)playSong(song);
+    }else if(button.dataset.music==='filters'){
+      event.stopPropagation();
       view.expanded=!view.expanded;
       button.setAttribute('aria-expanded',String(view.expanded));
       toolbar.querySelector('.card-filter-options').hidden=!view.expanded;
     }else if(button.dataset.music==='clear-filters'){
+      event.stopPropagation();
       view.filters={...SONG_FILTER_DEFAULTS};view.page=1;renderToolbar();void draw();
     }else if(button.dataset.marketStep){
       view.page=Math.min(maxPage??100000,Math.max(1,view.page+Number(button.dataset.marketStep)));void draw();

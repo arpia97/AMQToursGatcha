@@ -1,5 +1,5 @@
 import animeIdentities from './song-anime-labels.json' with {type:'json'};
-import {installSongMarket,sellSong} from './song-market.js';
+import {installSongMarket,marketSongAliases,sellSong} from './song-market.js';
 import {noteSongs} from './anime-completion.js';
 import {fail,integer,text} from './engine.js';
 import {SONG_PACK_PRICE,SONG_PACK_SIZE,DUPLICATE_NOTES,SONG_EXCHANGE_COST} from '../public/song-pack-rules.js';
@@ -170,7 +170,9 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
     if(url.searchParams.get('view')==='collection'){
       const params=url.searchParams;
       let aliases;
-      if(params.has('index')){
+      if(params.has('listing')){
+        aliases=marketSongAliases(e,Number(params.get('listing')));
+      }else if(params.has('index')){
         const result=await library({action:'redeem',index:integer(Number(params.get('index')),0,1000000),version:text(params.get('version'),1000)});
         const song=result.songs[0];
         if(await selectionKey(song)!==params.get('key'))fail('This selection changed. Choose your song again.',409);
@@ -237,6 +239,7 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
   }
   if(preference&&body.id!=null)return e.mutate(scope,key,body,()=>setFlag(e,player,body));
   if(preference&&body.flag!=='wishlist')fail('Choose a song you own.');
+  if(preference&&body.listing!=null)return e.mutate(scope,key,body,()=>setFlag(e,player,body,marketSongAliases(e,body.listing)));
   const count=exchange||preference?1:integer(body.count===undefined?1:body.count,1,100);
   const request=exchange||preference?{action:'redeem',index:integer(body.index,0,1000000),version:text(body.version,1000)}:{action:'pack',count};
   const result=await library(request);

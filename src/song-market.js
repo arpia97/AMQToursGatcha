@@ -21,6 +21,12 @@ export function lockSongListing(e,player,value){
 export function listedSongName(e,token){
   return e.one("SELECT json_extract(s.recording,'$.title') AS title FROM song_listed l JOIN songbook_owned s ON s.id=l.owned WHERE l.token=?",token)?.title;
 }
+export function marketSongAliases(e,listing){
+  const rows=e.all(`SELECT a.alias FROM market_listings m JOIN song_listed l ON l.token=m.card AND l.seller=m.seller
+    JOIN songbook_alias a ON a.player=l.seller AND a.owned=l.owned WHERE m.id=? AND m.kind='song' AND m.status='open'`,integer(listing,1));
+  if(!rows.length)fail('This song listing is no longer available.',404);
+  return rows.map(row=>row.alias);
+}
 export function checkSongBuyer(e,player,token){
   if(e.one(`SELECT 1 FROM song_listed l JOIN songbook_alias seller ON seller.player=l.seller AND seller.owned=l.owned
     JOIN songbook_alias buyer ON buyer.player=? AND buyer.alias=seller.alias WHERE l.token=? LIMIT 1`,player,token))
@@ -86,8 +92,9 @@ function fixedPricePage(e,player,section,page,params){
   const same="a.player=l.seller AND a.owned=l.owned";
   const owned=`EXISTS (SELECT 1 ${aliases} JOIN songbook_alias b ON b.player=? AND b.alias=a.alias WHERE ${same})`;
   if(filters.ownership){conditions.push((filters.ownership==='missing'?'NOT ':'')+owned);args.push(player);}
+  const wished=`EXISTS (SELECT 1 ${aliases} JOIN songbook_wishlist w ON w.player=? AND w.alias=a.alias WHERE ${same})`;
   if(filters.wishlist){
-    conditions.push(`EXISTS (SELECT 1 ${aliases} JOIN songbook_wishlist w ON w.player=? AND w.alias=a.alias WHERE ${same})`);
+    conditions.push(wished);
     args.push(player);
   }
   for(const [enabled,flag,negated] of [[filters.favorite,'favorite',false],[filters.protected,'protected',false],[filters.hideProtected,'protected',true]]){
@@ -104,11 +111,18 @@ function fixedPricePage(e,player,section,page,params){
     difficulty:"json_extract(s.recording,'$.difficulty') ASC NULLS LAST",popularity:"json_extract(s.recording,'$.popularity') ASC NULLS LAST",
     'price-low':'m.price ASC','price-high':'m.price DESC'};
   const order=Object.hasOwn(orders,params.get('order'))?orders[params.get('order')]+', ':'';
-  const rows=e.all(`SELECT m.id AS listing,m.price,m.seller,${seller} AS sellerName,s.recording,${owned} AS owned
-    ${clause} ORDER BY ${order}m.id DESC LIMIT 20 OFFSET ?`,player,...args,(page-1)*20);
+  const rows=e.all(`SELECT m.id AS listing,m.price,m.seller,${seller} AS sellerName,s.recording,${wished} AS wishlist,
+    (SELECT b.owned ${aliases} JOIN songbook_alias b ON b.player=? AND b.alias=a.alias WHERE ${same} ORDER BY b.owned LIMIT 1) AS id
+    ${clause} ORDER BY ${order}m.id DESC LIMIT 20 OFFSET ?`,player,player,...args,(page-1)*20);
+  const ids=[...new Set(rows.map(row=>row.id).filter(Boolean))];
+  const details=ids.length?e.all(`SELECT s.id,json_extract(s.recording,'$.audio') AS audio,f.favorite,f.protected,
+    EXISTS(SELECT 1 FROM songbook_featured sf WHERE sf.player=s.player AND sf.owned=s.id) AS showcased
+    FROM songbook_owned s LEFT JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id
+    WHERE s.player=? AND s.id IN (SELECT value FROM json_each(?))`,player,JSON.stringify(ids)):[];
+  const byId=new Map(details.map(row=>[row.id,row]));
   return {rows:rows.map(({recording,...listing})=>{
     const {title,artist,anime}=JSON.parse(recording);
-    return {...listing,title,artist,anime,owned:!!listing.owned};
+    return {...listing,...byId.get(listing.id),title,artist,anime,wishlist:!!listing.wishlist,owned:!!listing.id};
   }),total,page,maxPage,hasMore:page<maxPage};
 }
 

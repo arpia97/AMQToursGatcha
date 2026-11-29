@@ -11,8 +11,8 @@ export function songSellButton(song,e){
   return `<button type="button" class="song-sell-compact" aria-label="Sell ${e(song.title)} for ${SONG_SELL_PRICE} credits" data-action="songbook-sell-review" data-id="${song.id}" data-acquired="${song.acquired}" data-title="${e(song.title)}" ${reason?'disabled title="'+reason+'"':''}>Sell · <span>✦ ${SONG_SELL_PRICE}</span></button>`;
 }
 export function songQuickActions(song,escape,version=''){
-  if(!song.id&&!version)return '';
-  const identity=song.id?`data-id="${song.id}"`:`data-index="${song.index}" data-key="${escape(song.key)}" data-version="${escape(version)}"`;
+  if(!song.id&&!version&&!song.listing)return '';
+  const identity=song.id?`data-id="${song.id}"`:song.listing?`data-listing="${Number(song.listing)}"`:`data-index="${song.index}" data-key="${escape(song.key)}" data-version="${escape(version)}"`;
   const button=(flag,label,icon)=>`<button type="button" class="card-quick-button" data-action="songbook-flag" data-flag="${flag}" ${identity}
     aria-pressed="${!!song[flag]}" aria-label="${label} ${escape(song.title)}" title="${label}">${cardActionIcon(icon)}</button>`;
   return `<div class="song-quick-actions card-quick-actions" role="group" aria-label="Song preferences">
@@ -22,7 +22,7 @@ export function songQuickActions(song,escape,version=''){
 }
 
 export function songCollectionButton(song,escape,version=''){
-  const lookup = version ? `data-index="${song.index}" data-key="${escape(song.key)}" data-version="${escape(version)}"` : `data-id="${song.id}"`;
+  const lookup = version ? `data-index="${song.index}" data-key="${escape(song.key)}" data-version="${escape(version)}"` : song.listing ? `data-listing="${Number(song.listing)}"` : `data-id="${song.id}"`;
   return `<button type="button" class="button secondary song-buy" data-action="songbook-collection" ${lookup} data-title="${escape(song.title)}" data-duplicate="${!!song.owned}">Collection</button>`;
 }
 

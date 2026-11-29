@@ -90,9 +90,9 @@ export function createSongbookUI({api,modal,escape:e,execute,balance}){
     if(action==='songbook-owned')return browse({owned:true,venue:t.dataset.venue||'shop'});
     if(action==='songbook-page')return browse({...current,page:Number(t.dataset.page)});
     if(action==='songbook-collection'){
-      const {id,index,version,key,title,duplicate,group='owners'}=t.dataset;
+      const {id,index,listing,version,key,title,duplicate,group='owners'}=t.dataset;
       const page=Number(t.dataset.page)||1;
-      const identity=index===undefined?{id}:{index,version,key};
+      const identity=listing?{listing}:index===undefined?{id}:{index,version,key};
       const attrs=Object.entries({...identity,title,duplicate}).map(([k,v])=>`data-${k}="${e(v)}"`).join(' ');
       const switchView=(label,target,p=1,extra='')=>button(action,label,`${attrs} data-group="${target}" data-page="${p}" ${extra}`);
       modal('<p class="song-collection-loading" role="status">Loading collection…</p>');
@@ -111,18 +111,19 @@ export function createSongbookUI({api,modal,escape:e,execute,balance}){
     }
     if(action==='songbook-flag'){
       t.disabled=true;
-      const {flag,id,index,key,version}=t.dataset;
+      const {flag,id,index,key,version,listing}=t.dataset;
       const enabled=t.getAttribute('aria-pressed')!=='true';
       try{
-        await api('songbook-flag',{flag,enabled,...(id?{id:Number(id)}:{index:Number(index),key,version})});
+        await api('songbook-flag',{flag,enabled,...(id?{id:Number(id)}:listing?{listing:Number(listing)}:{index:Number(index),key,version})});
         for(const song of opening?.pulls||[]){
           if(flag==='showcased'&&enabled)song.showcased=false;
           if(String(song.id)===id)song[flag]=enabled;
         }
         for(const button of document.querySelectorAll('[data-action="songbook-flag"]')){
           if(flag==='showcased'&&enabled&&button.dataset.flag===flag)button.setAttribute('aria-pressed','false');
-          if(button.dataset.flag===flag&&(id?button.dataset.id===id:button.dataset.key===key))button.setAttribute('aria-pressed',String(enabled));
+          if(button.dataset.flag===flag&&(id?button.dataset.id===id:listing?button.dataset.listing===listing:button.dataset.key===key))button.setAttribute('aria-pressed',String(enabled));
         }
+        t.dispatchEvent(new Event('song-preference-saved',{bubbles:true}));
         document.dispatchEvent(new CustomEvent('songbook-changed',{detail:{flag}}));
       }finally{t.disabled=false;}
       return;

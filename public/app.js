@@ -3,10 +3,10 @@ import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {featuredSongPanel} from './song-tiles.js';
-import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-list';
-import {itemKinds,songPanel,mountSongPanel} from './song-category.js?v=page-count';
+import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=market-controls';
+import {itemKinds,songPanel,mountSongPanel} from './song-category.js?v=market-controls';
 import {mountCreditMine} from './credit-mine-ui.js?v=crew-collection';
-import {createMusicUI} from './music-ui.js?v=song-list';
+import {createMusicUI} from './music-ui.js?v=market-controls';
 import {installSongPreviews} from './song-tiles.js?v=song-catalogue';
 import { applyMarketNotice } from "./market-notice-link.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
@@ -2034,7 +2034,7 @@ function render() {
   }
   $("#main").dataset.cardPage = route;
   const songRoot=document.querySelector('#main [data-song-panel]');
-  if(songRoot)mountSongPanel(songRoot,{api,modal,execute,escape,me:state.me?.id});
+  if(songRoot)mountSongPanel(songRoot,{api,modal,execute,escape,me:state.me?.id,playSong:musicUI.playSong});
   musicUI.attach(demo?'demo':route==='catalog'&&songCatalogueActive()?'song-catalogue':route,state.me?.id??null,!!state.me?.donator);
   if(route==='mine')mountCreditMine({root:document.querySelector('[data-mine-root]'),state,demo,api,execute,escape,cardBy,image,cardHTML,modal});
   mobileNavigation.update();
