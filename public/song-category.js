@@ -1,5 +1,5 @@
 import {songPoster} from './song-posters.js';
-import {songSellButton} from './song-tiles.js?v=song-sell';
+import {songListButton,songSellButton} from './song-tiles.js?v=song-list';
 import {minimumBid} from './community-market-rules.js';
 
 export const itemKinds=[['character','Characters'],['seiyuu','Seiyuus'],['both','Both'],['song','Song']];
@@ -19,7 +19,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me}){
   }
   function row(s,index){
     let controls='';
-    if(selling)controls=s.protected?'Protected':s.listed?'Listed':action('list','List song',index)+songSellButton(s,e);
+    if(selling||(profile&&section!=='wishlist'&&owner===me))controls=s.protected?'Protected':s.listed?'Listed':songListButton(s,e)+songSellButton(s,e);
     else if(!profile){
       const name=e(s.sellerName);
       controls=`<small>${name} · ${Number(shop?s.price:s.bid||s.reserve).toLocaleString()} credits</small>`;
@@ -61,11 +61,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me}){
       const el=document.querySelector('[data-song-transaction]');
       el.onsubmit=event=>{event.preventDefault();event.stopPropagation();commit(new FormData(el),el);};
     };
-    if(op==='list'){
-      form('List song','<label>Venue<select name="venue"><option value="shop">Marketplace</option><option value="auction">Auction</option></select></label><label>Price in credits<input type="number" min="1" max="1000000" name="price" required></label><label hidden>Duration in hours<input type="number" name="hours" min="1" max="168" value="24"></label>','List song',(f,el)=>execute('list-card',{song:s.id,venue:f.get('venue'),price:Number(f.get('price')),hours:Number(f.get('hours'))},null,el));
-      const el=document.querySelector('[data-song-transaction]');
-      el.elements.venue.onchange=()=>{el.elements.hours.parentElement.hidden=el.elements.venue.value!=='auction';};
-    }else if(op==='bid'){
+    if(op==='bid'){
       const min=minimumBid(s);
       form('Bid on song',`<label>Bid in credits<input type="number" min="${min}" value="${min}" required name="amount"></label>`,'Place bid',(f,el)=>execute('bid',{auction:listing,amount:Number(f.get('amount'))},null,el));
     }else if(op==='buy')form('Buy song',`<p>${s.price} credits</p>`,'Buy song',(_,el)=>execute('buy-listing',{listing},null,el));

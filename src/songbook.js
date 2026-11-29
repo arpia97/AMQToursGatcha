@@ -152,11 +152,14 @@ export async function profileSongPage(e,viewer,params,library){
     const result=await library({action:'browse',filters,wishlist:wishes,page});
     return {rows:result.rows.map(publicSong),page,hasMore:page*20<result.total};
   }
-  const query=`SELECT s.recording FROM songbook_owned s ${view==='favorites'?'JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id AND f.favorite=1':''}
+  const mine=viewer===player;
+  const fields=mine?`,s.id,s.acquired,EXISTS(SELECT 1 FROM song_listed WHERE owned=s.id) AS listed,
+    EXISTS(SELECT 1 FROM songbook_flags f WHERE f.player=s.player AND f.owned=s.id AND f.protected=1) AS protected`:'';
+  const query=`SELECT s.recording${fields} FROM songbook_owned s ${view==='favorites'?'JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id AND f.favorite=1':''}
     WHERE s.player=? AND (?='' OR instr(lower(json_extract(s.recording,'$.title')||' '||json_extract(s.recording,'$.artist')||' '||json_extract(s.recording,'$.anime')),lower(?))>0)
     ORDER BY s.acquired DESC,s.id DESC LIMIT 21 OFFSET ?`;
   const rows=e.all(query,player,q,q,(page-1)*20);
-  return {rows:rows.slice(0,20).map(r=>publicSong(JSON.parse(r.recording))),hasMore:rows.length>20,page};
+  return {rows:rows.slice(0,20).map(({recording,...state})=>({...publicSong(JSON.parse(recording)),...state})),hasMore:rows.length>20,page};
 }
 
 export async function songbookRequest(e,player,path,url,post,body,key,library,checkSession){

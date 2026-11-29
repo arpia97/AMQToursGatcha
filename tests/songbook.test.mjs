@@ -32,6 +32,33 @@ function fixture(){
   const call=(path,body=null,key=null,source=library)=>songbookRequest(e,'p',path.split('?')[0],new URL('https://local/'+path),!!body,body,key,source,()=>{});
   return {e,call,data};
 }
+test('a listed song can be offered on, withdrawn and traded for a card and credits',async()=>{
+  const {e,call}=fixture();
+  e.host('players',{players:[{id:'q',name:'Buyer'}]});
+  e.host('catalog',{cards:[{id:'community-barter',name:'Offered card',kind:'character',fixedRarity:'S'}]});
+  e.addCard('q','community-barter');e.wallet('q',100,'Fixture');
+  const id=(await call('songbook-pack',{},'pack')).pulls[0].id;
+  const act=(player,action,body)=>e.mutate(player+':'+action,crypto.randomUUID(),body,()=>e.action(player,action,body));
+  await call('songbook-flag',{id,flag:'protected',enabled:true},'on');
+  assert.throws(()=>act('p','trade-list',{song:id}),/Unprotect/);
+  await call('songbook-flag',{id,flag:'protected',enabled:false},'off');
+  let {listing}=act('p','trade-list',{song:id});
+  assert.throws(()=>act('p','list-card',{song:id,venue:'shop',price:10}),/already listed/);
+  act('p','trade-cancel',{listing});
+  ({listing}=act('p','trade-list',{song:id}));
+  const trades=e.economy.trades;
+  assert.equal(trades.page('q',{kind:'song',query:'Singer'}).items[0].song.title,'Theme');
+  assert.equal(trades.page('q',{kind:'both'}).items.length,0);
+  act('q','trade-offer',{listing,card:'community-barter',variant:'card',expectedLevel:1,credits:20});
+  const {id:offer}=trades.page('p',{kind:'song',view:'listings'}).items[0].offers[0];
+  const before=e.player('p').balance;
+  act('p','trade-accept',{offer});
+  assert.equal(e.player('p').balance,before+20);
+  assert.equal(e.one('SELECT player FROM songbook_owned WHERE id=?',id).player,'q');
+  assert.equal(e.one('SELECT copies FROM inventory WHERE player=? AND card=?','p','community-barter').copies,1);
+  assert.equal(e.one('SELECT count(*) n FROM song_listed').n,0);
+  assert.deepEqual(trades.recent('p')[0].givenCards,['Theme']);
+});
 test('older saved songs use the anime identity even when an accepted answer names another show',async()=>{
   const {e}=fixture();
   e.run("DELETE FROM settings WHERE key='songbook-anime-labels-v1'");

@@ -1,3 +1,4 @@
+import {lockSongListing,checkSongBuyer} from './song-market.js';
 import {transferCardState} from './transfer-card-state.js';
 import { pruneFavorite } from "./card-ownership.js";
 import { fail, integer, text } from "./engine.js";
@@ -10,6 +11,8 @@ export class Trades {
   constructor(e) {
     this.e = e;
     for (const sql of SCHEMA.split(";").filter((s) => s.trim())) e.run(sql);
+    if(!e.all("PRAGMA table_info(trade_listings)").some(c=>c.name==='song_info'))
+      e.run("ALTER TABLE trade_listings ADD COLUMN song_info TEXT");
     if (
       !e
         .all("PRAGMA table_info(trade_offers)")
@@ -43,7 +46,7 @@ export class Trades {
     return row;
   }
   recent(player) {
-    const fields = "l.id,l.seller,l.card,l.accepted_offer AS offer_id,o.proposer,o.card AS offered_card,o.credits,COALESCE(ps.display_name,ps.name,l.seller) AS seller_name,COALESCE(pp.display_name,pp.name,o.proposer) AS proposer_name";
+    const fields = "l.id,l.seller,l.card,l.song_info,l.accepted_offer AS offer_id,o.proposer,o.card AS offered_card,o.credits,COALESCE(ps.display_name,ps.name,l.seller) AS seller_name,COALESCE(pp.display_name,pp.name,o.proposer) AS proposer_name";
     // Limit both participant lookups before merging, independent of global history.
     const sold = this.e.all(
       `SELECT ${fields},l.updated_at AS at FROM trade_listings l INDEXED BY trade_recent_seller JOIN trade_offers o ON o.id=l.accepted_offer LEFT JOIN players ps ON ps.id=l.seller LEFT JOIN players pp ON pp.id=o.proposer WHERE l.seller=? AND l.status='completed' ORDER BY l.updated_at DESC,l.id DESC LIMIT 25`,
@@ -68,7 +71,7 @@ export class Trades {
     const names = new Map(this.e.catalogStore.cards(ids).map(c => [c.id, c.name]));
     return rows.map(r => {
       const seller = r.seller === player;
-      const listed = [names.get(r.card) || r.card];
+      const listed = [r.song_info?JSON.parse(r.song_info).title:names.get(r.card) || r.card];
       const bundle = (bundles.get(r.offer_id) || [r.offered_card]).map(id => names.get(id) || id);
       return {
         id: r.id, at: r.at, role: seller ? "seller" : "proposer",
@@ -166,10 +169,10 @@ export class Trades {
       this.e.economy.acquire(o.proposer, c.card, c.level, c.extra_copies,c.artwork);
     if (Number(o.credits) > 0) {
       const l = this.e.one(
-        "SELECT l.card,COALESCE(p.display_name,p.name,l.seller) AS seller_name FROM trade_listings l LEFT JOIN players p ON p.id=l.seller WHERE l.id=?",
+        "SELECT l.card,l.song_info,COALESCE(p.display_name,p.name,l.seller) AS seller_name FROM trade_listings l LEFT JOIN players p ON p.id=l.seller WHERE l.id=?",
         o.listing,
       );
-      const cardName = l ? this.e.catalogStore.card(l.card)?.name || l.card : "trade";
+      const cardName = l?.song_info?JSON.parse(l.song_info).title:l ? this.e.catalogStore.card(l.card)?.name || l.card : "trade";
       const sellerName = l?.seller_name || "player";
       this.e.wallet(
         o.proposer,
@@ -187,6 +190,7 @@ export class Trades {
   close(l, skipPlayer = null) {
     if (l.seller !== skipPlayer)
       this.e.economy.acquire(l.seller, l.card, l.level, l.extra_copies,l.artwork);
+    else if(l.song_info)this.e.economy.acquire(l.seller,l.card,l.level);
     for (const o of this.e.all(
       "SELECT * FROM trade_offers WHERE listing=? AND status='open'",
       l.id,
@@ -229,18 +233,25 @@ export class Trades {
         ).n >= 20 && !e.player(player).donator
       )
         fail("You can have up to 20 open trade listings.");
-      const c = this.take(player, b);
+      const song=b.song!==undefined;
+      const c=song?{card:lockSongListing(e,player,b.song),artwork:null,level:1}:this.take(player,b);
+      let info=null;
+      if(song){
+        const {title,artist,anime}=JSON.parse(e.one('SELECT recording FROM songbook_owned WHERE id=? AND player=?',b.song,player).recording);
+        info=JSON.stringify({title,artist,anime});
+      }
       e.run(
-        "INSERT INTO trade_listings(seller,card,level,created_at,updated_at,artwork) VALUES(?,?,?,?,?,?)",
+        "INSERT INTO trade_listings(seller,card,level,created_at,updated_at,artwork,song_info) VALUES(?,?,?,?,?,?,?)",
         player,
         c.card,
         c.level,
         e.now(),
         e.now(),
         c.artwork,
+        info,
       );
       return {
-        message: "Card listed for trade.",
+        message: song?"Song listed for trade.":"Card listed for trade.",
         listing: e.one("SELECT last_insert_rowid() id").id,
       };
     }
@@ -248,6 +259,7 @@ export class Trades {
       const l = this.open(b.listing);
       if (l.seller === player) fail("You cannot offer on your own trade.");
       e.assertAccountUnlocked(l.seller);
+      if(l.song_info)checkSongBuyer(e,player,l.card);
       if (
         e.one(
           "SELECT id FROM trade_offers WHERE listing=? AND proposer=? AND status='open'",
@@ -275,7 +287,7 @@ export class Trades {
           ? integer(b.credits, 0, 1000000000)
           : 0;
       if (credits > 0) {
-        const cardName = e.catalogStore.card(l.card)?.name || l.card;
+        const cardName = l.song_info?JSON.parse(l.song_info).title:e.catalogStore.card(l.card)?.name || l.card;
         const sellerName =
           e.one("SELECT COALESCE(display_name,name) AS name FROM players WHERE id=?", l.seller)
             ?.name || l.seller;
@@ -351,12 +363,13 @@ export class Trades {
       }
       // Acceptance must also respect a locked proposer, including old offers.
       e.assertAccountUnlocked(o.proposer);
+      if(l.song_info)checkSongBuyer(e,o.proposer,l.card);
       const offered = this.offerCards(o);
       for (const c of offered)
         e.economy.acquire(l.seller, c.card, c.level, c.extra_copies,c.artwork);
       e.economy.acquire(o.proposer, l.card, l.level, l.extra_copies,l.artwork);
       if (Number(o.credits) > 0) {
-        const cardName = e.catalogStore.card(l.card)?.name || l.card;
+        const cardName = l.song_info?JSON.parse(l.song_info).title:e.catalogStore.card(l.card)?.name || l.card;
         const proposerName =
           e.one("SELECT COALESCE(display_name,name) AS name FROM players WHERE id=?", o.proposer)
             ?.name || o.proposer;
@@ -413,7 +426,7 @@ export class Trades {
     if (view !== "browse" && !player) fail("Sign in to see your trades.", 401);
     if (wishlistOnly && !player) fail("Sign in to use your wishlist.", 401);
     if (favoritesOnly && !player) fail("Sign in to filter by favorites.", 401);
-    const activeKind = ["character", "seiyuu"].includes(kind) ? kind : "both";
+    const activeKind = ["character", "seiyuu","song"].includes(kind) ? kind : "both";
     const activeRarity = [...RARITIES, "Pending"].includes(rarity) ? rarity : "";
     const activeRole = activeKind === "character" && role ? String(role).slice(0, 60) : "";
     const activeSort = ["newest", "oldest", "rarity", "rarity-low", "level", "level-low", "name", "name-desc"].includes(sort)
@@ -430,12 +443,14 @@ export class Trades {
             : "EXISTS(SELECT 1 FROM trade_offers mine WHERE mine.listing=l.id AND mine.proposer=?)"
           : "l.status='open'";
     const args = view === "browse" ? [] : [player];
-    if (wishlistOnly) {
+    const songs=activeKind==="song";
+    where+=songs?" AND l.song_info IS NOT NULL":" AND l.song_info IS NULL";
+    if (wishlistOnly && !songs) {
       where +=
         " AND EXISTS(SELECT 1 FROM card_wishlist w WHERE w.player=? AND w.card=l.card)";
       args.push(player);
     }
-    if (favoritesOnly) {
+    if (favoritesOnly && !songs) {
       where += " AND l.card IN (SELECT value FROM json_each(?))";
       args.push(JSON.stringify(this.e.economy.wishlist.favorites(player)));
     }
@@ -445,11 +460,16 @@ export class Trades {
     query = String(query || "")
       .trim()
       .slice(0, 100);
+    if(songs&&query){
+      where+=" AND (instr(lower(l.song_info),lower(?))>0 OR instr(lower(coalesce(p.display_name,p.name,l.seller)),lower(?))>0)";
+      args.push(query,query);
+    }
     const select = `SELECT l.*,COALESCE(p.display_name,p.name,l.seller) seller_name,(SELECT count(*) FROM trade_offers o WHERE o.listing=l.id AND o.status='open') offer_count FROM trade_listings l LEFT JOIN players p ON p.id=l.seller WHERE ${where}`;
     const hasFilter =
       !!query || activeKind !== "both" || !!activeRarity || !!activeRole;
     let rows;
-    if (!hasFilter && activeSort === "newest")
+    if(songs)rows=this.e.all(`${select} ORDER BY ${activeSort==="oldest"?"l.id ASC":"l.id DESC"} LIMIT 13 OFFSET ?`,...args,(page-1)*12);
+    else if (!hasFilter && activeSort === "newest")
       rows = this.e.all(
         `${select} ORDER BY l.id DESC LIMIT 13 OFFSET ?`,
         ...args,
@@ -506,6 +526,7 @@ export class Trades {
     }
     const items = rows.slice(0, 12).map((l) => ({
       ...l,
+      ...(l.song_info?{song:JSON.parse(l.song_info)}:{}),
       offers: player
         ? this.e
             .all(

@@ -1,5 +1,6 @@
+import {songListingForm} from './song-listing-form.js';
 import {DUPLICATE_NOTES,SONG_SELL_PRICE,SONG_EXCHANGE_COST,SONG_PACK_PRICE,SONG_PACK_SIZE} from './song-pack-rules.js?v=song-sell';
-import {songTile} from './song-tiles.js?v=song-catalogue';
+import {songTile} from './song-tiles.js?v=song-list';
 
 import {quantityInput} from './quantity-input.js';
 
@@ -30,7 +31,7 @@ export function createSongbookUI({api,modal,escape:e,execute,balance}){
     if(!target.isConnected||!target.closest('dialog').open)return;
     version=data.version;
     const tiles=data.rows.map(song=>songTile(song,{
-      escape:e,
+      escape:e, listingVenue:current.venue||'shop',
       badge:song.owned?badge('Owned','owned'):'',
       version:data.version,
     })).join('');
@@ -60,6 +61,20 @@ export function createSongbookUI({api,modal,escape:e,execute,balance}){
       <div class="songbook-footer">${volumeControl}${pack?button('songbook-review',quantity===1?'Open another pack':`Open ${quantity} more packs`,`data-count="${quantity}" ${balance()<quantity*SONG_PACK_PRICE?'disabled':''}`):''}${button('songbook-owned','My Songs')}</div>`,pack,'songbook-dialog');
   }
   async function click(action,t){
+    if(action==='songbook-list'){
+      const {title,artist='',id,venue='shop'}=t.dataset;
+      modal(songListingForm({id:Number(id),title,artist},venue,e));
+      const form=document.querySelector('[data-song-listing-form]');
+      form.onsubmit=async event=>{
+        event.preventDefault();event.stopPropagation();
+        const fields=new FormData(form),song=Number(id);
+        const body=venue==='trade'?{song}:{song,venue,price:Number(fields.get('price'))};
+        if(venue==='auction'){body.hours=Number(fields.get('hours'));body.buyout=fields.get('buyout');}
+        const result=await execute(venue==='trade'?'trade-list':'list-card',body,null,form);
+        if(result)document.dispatchEvent(new Event('songbook-changed'));
+      };
+      return;
+    }
     if(action==='songbook-sell-review'){
       const {id,acquired,title}=t.dataset;
       modal(`<h2>Sell ${e(title)}?</h2><p>You’ll receive ${SONG_SELL_PRICE} credits. This removes the song from your Songbook and playlists.</p><div class="form-error" role="alert"></div>${button('songbook-sell','Sell for '+SONG_SELL_PRICE+' credits',`data-id="${Number(id)}" data-acquired="${Number(acquired)}" data-title="${e(title)}"`)}`);
@@ -72,7 +87,7 @@ export function createSongbookUI({api,modal,escape:e,execute,balance}){
     }
     if(action==='songbook-results'&&opening)return reveal(opening,Number(t.dataset.page));
     if(action==='songbook-open')return browse({series:t.dataset.series||''});
-    if(action==='songbook-owned')return browse({owned:true});
+    if(action==='songbook-owned')return browse({owned:true,venue:t.dataset.venue||'shop'});
     if(action==='songbook-page')return browse({...current,page:Number(t.dataset.page)});
     if(action==='songbook-collection'){
       const {id,index,version,key,title,duplicate,group='owners'}=t.dataset;

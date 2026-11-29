@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Song listing preview (local only)
+
+My Songs, Sell Cards and the owner's song collection offer a compact 100-credit sale and a three-venue listing dialog. Song trades use the card offer and optional credit flow, with a separate Songs tab and a saved item description for completed trades. All 727 tests passed locally. Desktop and mobile browser checks covered listing controls and form submissions. Held for design approval.
+
 ## Aoji Credit Mine collection and odds
 
 Each working card shows its next roll chance and credits per find. Collect All settles the player's crew in one wallet transaction and keeps active shifts running. Recall settles the card before it returns to inventory. Source 3e3d9d1 deployed as Worker ca30f4fb-7363-4ace-92c5-75e3f4721674. All 726 tests passed, five-card browser checks passed at 390 and 1280 px, and all four changed frontend assets matched production. Wallet mutations were tested on disposable accounts locally.

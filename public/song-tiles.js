@@ -2,9 +2,13 @@ import {SONG_EXCHANGE_COST,SONG_SELL_PRICE} from './song-pack-rules.js?v=song-se
 import {songPoster} from './song-posters.js';
 import {cardActionIcon} from './card-quick-actions.js';
 
+export function songListButton(song,e,venue='shop'){
+  const reason=song.protected?'Unprotect this song to list it':song.listed?'This song is already listed':'';
+  return `<button type="button" class="button secondary song-list-button" data-action="songbook-list" data-venue="${venue}" data-id="${song.id}" data-title="${e(song.title)}" data-artist="${e(song.artist||'')}" ${reason?'disabled title="'+reason+'"':''}>List song</button>`;
+}
 export function songSellButton(song,e){
   const reason=song.protected?'Unprotect to sell':song.listed?'Withdraw listing to sell':'';
-  return `<button type="button" class="button secondary" data-action="songbook-sell-review" data-id="${song.id}" data-acquired="${song.acquired}" data-title="${e(song.title)}" ${reason?'disabled title="'+reason+'"':''}>Sell for ${SONG_SELL_PRICE} credits</button>`;
+  return `<button type="button" class="song-sell-compact" aria-label="Sell ${e(song.title)} for ${SONG_SELL_PRICE} credits" data-action="songbook-sell-review" data-id="${song.id}" data-acquired="${song.acquired}" data-title="${e(song.title)}" ${reason?'disabled title="'+reason+'"':''}>Sell · <span>✦ ${SONG_SELL_PRICE}</span></button>`;
 }
 export function songQuickActions(song,escape,version=''){
   if(!song.id&&!version)return '';
@@ -30,7 +34,7 @@ export function songAddButton(song,escape,addToList){
     title="${addToList?'Already in playlist':'Add to playlist'}" aria-label="${addToList?'Already in playlist':`Add ${escape(song.title)} to playlist`}">${addToList?'✓':'＋'}</button>`;
 }
 
-export function songTile(song, {escape, badge = '', dock = false, catalogue = false, exchange = false, notes = 0, version = ''}){
+export function songTile(song, {escape, badge = '', dock = false, listingVenue = 'shop', catalogue = false, exchange = false, notes = 0, version = ''}){
   const anime = song.anime || [];
   const types = [...new Set(anime.flatMap(entry => entry.types || []))];
   const theme = types[0] === 'ED' ? 'ending' : types[0] === 'IN' ? 'insert' : 'opening';
@@ -56,6 +60,7 @@ export function songTile(song, {escape, badge = '', dock = false, catalogue = fa
       ${exchange?`<button type="button" class="button secondary" data-action="songbook-choice" ${notes<SONG_EXCHANGE_COST?'disabled title="More Notes needed"':''} data-title="${title}" data-index="${song.index}" data-key="${escape(song.key)}" data-version="${escape(version)}" data-duplicate="${!!song.owned}">Choose · ${SONG_EXCHANGE_COST} Notes</button>`:''}
       ${song.id ? songAddButton(song,escape) : ''}
     </div>`:''}
+    ${song.id&&song.owned&&song.acquired!=null?`<div class="song-sale-actions">${songListButton(song,escape,listingVenue)}${songSellButton(song,escape)}</div>`:''}
     <div class="song-tile-options">${songQuickActions(song,escape,version)}${songCollectionButton(song,escape,version)}</div>
   </li>`;
 }

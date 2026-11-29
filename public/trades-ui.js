@@ -1,3 +1,4 @@
+import {songPoster} from "./song-posters.js";
 import { cardFrameClass, cardAura, enhancementBadge } from "./card-frames.js";
 import { levelLabel, RARITIES } from "./card-values.js";
 import { collectorsButton } from "./card-collectors.js";
@@ -28,6 +29,7 @@ export function createTradesUI(h, ui) {
     const s = getState();
     return `<div class="collect-card trade-card-mini tier-${rarityClass(c.rarity)} ${cardFrameClass(level)}">${cardAura(level)}${image(c)}<div><strong>${e(c.name)}</strong><span>${e(c.kind === "seiyuu" ? "Seiyuu" : "Character")} · ${e(c.rarity || "Pending")} · ${enhancementBadge(level)}${extra ? ` · +${n(extra)} Spares` : ""}</span><small>${e(series(c))}</small>${showWishlist && s.me ? wishlistButton(c, s.wishlist || [], e, s) : ""}</div></div>`;
   };
+  const listedItem=l=>l.song?`<div class="trade-song-mini">${songPoster(l.song)}<div><strong>${e(l.song.title)}</strong><small>${e(l.song.artist)} · ${e(l.song.anime?.[0]?.name||'')}</small></div></div>`:card(l.card,l.level);
   const offerCards = (o) =>
     o.cards?.length ? o.cards : [{ card: o.card, level: o.level }];
   const offer = (o) =>
@@ -56,7 +58,7 @@ export function createTradesUI(h, ui) {
       role = ui.tradeRole || "",
       sort = ui.tradeSort || "newest",
       noResults = !!query && data?.query === query.trim() && !data.items.length;
-    const head = `<div class="section-head"><h2>Card Trades</h2>${btn("List a Card", "trade-new", "", "mint")}</div><p class="subtext">Offer up to 10 card copies alongside optional credits for one listed card. The lister chooses an offer. All cards and offered credits are held until the trade ends; withdrawing returns them. No credit fee.</p><div class="tabs trade-views" role="group" aria-label="Trade views">${[
+    const head = `<div class="section-head"><h2>${kind==="song"?"Song Trades":"Card Trades"}</h2>${kind==="song"?btn("List a Song","songbook-owned",'data-venue="trade"',"mint"):btn("List a Card", "trade-new", "", "mint")}</div><p class="subtext">Offer up to 10 card copies alongside optional credits for one listed ${kind==="song"?"song":"card"}. The lister chooses an offer. All cards and offered credits are held until the trade ends; withdrawing returns them. No credit fee.</p><div class="tabs trade-views" role="group" aria-label="Trade views">${[
       ["browse", "Browse Trades"],
       ["listings", "Your Trade Listings"],
       ["offers", "Your Offers"],
@@ -75,6 +77,7 @@ export function createTradesUI(h, ui) {
         ["both", "All Cards"],
         ["character", "Characters"],
         ["seiyuu", "Seiyuus"],
+        ["song", "Songs"],
       ]
         .map(([id, label]) =>
           btn(
@@ -84,7 +87,7 @@ export function createTradesUI(h, ui) {
             kind === id ? "mint" : "secondary",
           ),
         )
-        .join("")}</div><input type="search" id="trade-search" class="search ${noResults ? "no-results" : ""}" maxlength="100" aria-label="Search Trades" aria-invalid="${noResults}" placeholder="Search cards, anime or collectors…" value="${e(query)}">${query ? btn("Clear Search", "trade-search-clear", "", "secondary") : ""}<select id="trade-rarity" aria-label="Rarity"><option value="">All Rarities</option>${[...RARITIES, "Pending"].map((r) => `<option value="${r}" ${rarity === r ? "selected" : ""}>${r}</option>`).join("")}</select>${kind === "character" ? `<select id="trade-role" aria-label="Role">${[["", "All Roles"], ["main", "Main"], ["supporting", "Supporting"]].map(([v, l]) => `<option value="${v}" ${role === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : ""}<select id="trade-sort" aria-label="Sort by">${reverseCardSortOptions([["newest", "Newest"], ["rarity", "Highest Rarity"], ["level", "Highest Level"], ["name", "A → Z"]]).map(([v, l]) => `<option value="${v}" ${sort === v ? "selected" : ""}>Sort: ${l}</option>`).join("")}</select><div class="collection-checkboxes"><label class="trade-wishlist-filter check-label"><input id="trade-wishlist-only" type="checkbox" ${ui.tradeWishlistOnly ? "checked" : ""} ${!s.me ? "disabled" : ""}>My Wishlist Only</label><label class="trade-wishlist-filter check-label"><input id="trade-friends-only" type="checkbox" ${ui.tradeFriendsOnly ? "checked" : ""} ${!s.me ? "disabled" : ""}>Friends Only</label>${view === "listings" || view === "offers" ? `<label class="trade-wishlist-filter check-label"><input id="trade-hide-completed" type="checkbox" ${ui.tradeHideCompleted ? "checked" : ""} ${!s.me ? "disabled" : ""}>Hide Completed Trades</label>` : ""}</div></div>`;
+        .join("")}</div><input type="search" id="trade-search" class="search ${noResults ? "no-results" : ""}" maxlength="100" aria-label="Search Trades" aria-invalid="${noResults}" placeholder="${kind==='song'?'Search songs, artists or collectors…':'Search cards, anime or collectors…'}" value="${e(query)}">${query ? btn("Clear Search", "trade-search-clear", "", "secondary") : ""}<select ${kind==='song'?'hidden':''} id="trade-rarity" aria-label="Rarity"><option value="">All Rarities</option>${[...RARITIES, "Pending"].map((r) => `<option value="${r}" ${rarity === r ? "selected" : ""}>${r}</option>`).join("")}</select>${kind === "character" ? `<select id="trade-role" aria-label="Role">${[["", "All Roles"], ["main", "Main"], ["supporting", "Supporting"]].map(([v, l]) => `<option value="${v}" ${role === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : ""}<select ${kind==='song'?'hidden':''} id="trade-sort" aria-label="Sort by">${reverseCardSortOptions([["newest", "Newest"], ["rarity", "Highest Rarity"], ["level", "Highest Level"], ["name", "A → Z"]]).map(([v, l]) => `<option value="${v}" ${sort === v ? "selected" : ""}>Sort: ${l}</option>`).join("")}</select><div class="collection-checkboxes"><label ${kind==='song'?'hidden':''} class="trade-wishlist-filter check-label"><input id="trade-wishlist-only" type="checkbox" ${ui.tradeWishlistOnly ? "checked" : ""} ${!s.me ? "disabled" : ""}>My Wishlist Only</label><label class="trade-wishlist-filter check-label"><input id="trade-friends-only" type="checkbox" ${ui.tradeFriendsOnly ? "checked" : ""} ${!s.me ? "disabled" : ""}>Friends Only</label>${view === "listings" || view === "offers" ? `<label class="trade-wishlist-filter check-label"><input id="trade-hide-completed" type="checkbox" ${ui.tradeHideCompleted ? "checked" : ""} ${!s.me ? "disabled" : ""}>Hide Completed Trades</label>` : ""}</div></div>`;
     if (!s.me && view !== "browse")
       return (
         head +
@@ -100,11 +103,11 @@ export function createTradesUI(h, ui) {
       .map((l) => {
         const mine = s.me?.id === l.seller,
           open = l.status === "open",
-          listedCard = cardBy(l.card),
+          listedCard = l.song?null:cardBy(l.card),
           ownOffer = l.offers.find(
             (o) => o.proposer === s.me?.id && o.status === "open",
           );
-        return `<article class="trade-listing"><header><a href="${profileURL(l.seller)}">${e(l.seller_name)}</a><span class="pill">${e(open ? "Open" : l.status === "completed" ? "Traded" : "Cancelled")}</span></header>${card(l.card, l.level)}${l.extra_copies ? `<p class="form-hint">Includes ${n(l.extra_copies)} spare copies.</p>` : ""}<div class="trade-listing-actions"><span class="subtext">${n(l.offer_count)} ${l.offer_count === 1 ? "offer" : "offers"}</span>${listedCard ? collectorsButton(listedCard, e) + (s.me ? wishlistButton(listedCard, s.wishlist || [], e, s) : "") : ""}${open ? (mine ? btn("Cancel Listing", "trade-cancel", `data-id="${l.id}"`, "secondary") : ownOffer ? btn("Withdraw Offer", "trade-withdraw", `data-id="${ownOffer.id}"`, "secondary") : btn("Make an Offer", "trade-make", `data-id="${l.id}"`, "mint")) : ""}</div>${l.offers.length ? `<details class="trade-offers" ${mine ? "open" : ""}><summary>${mine ? "Review Offers" : "Your Offer History"}</summary>${l.offers.map((o) => `<div class="trade-offer"><div class="trade-offer-heading"><a href="${profileURL(o.proposer)}">${e(o.proposer_name)}</a><span>${e(o.status === "open" ? "Awaiting Decision" : o.status === "accepted" ? "Accepted" : o.status[0].toUpperCase() + o.status.slice(1))}</span></div>${offer(o)}${mine && open && o.status === "open" ? `<div class="trade-offer-actions">${btn("Accept Trade", "trade-accept", `data-id="${o.id}"`, "mint")}${btn("Decline", "trade-decline", `data-id="${o.id}"`, "secondary")}</div>` : ""}</div>`).join("")}</details>` : ""}</article>`;
+        return `<article class="trade-listing"><header><a href="${profileURL(l.seller)}">${e(l.seller_name)}</a><span class="pill">${e(open ? "Open" : l.status === "completed" ? "Traded" : "Cancelled")}</span></header>${listedItem(l)}${l.extra_copies ? `<p class="form-hint">Includes ${n(l.extra_copies)} spare copies.</p>` : ""}<div class="trade-listing-actions"><span class="subtext">${n(l.offer_count)} ${l.offer_count === 1 ? "offer" : "offers"}</span>${listedCard ? collectorsButton(listedCard, e) + (s.me ? wishlistButton(listedCard, s.wishlist || [], e, s) : "") : ""}${open ? (mine ? btn("Cancel Listing", "trade-cancel", `data-id="${l.id}"`, "secondary") : ownOffer ? btn("Withdraw Offer", "trade-withdraw", `data-id="${ownOffer.id}"`, "secondary") : btn("Make an Offer", "trade-make", `data-id="${l.id}"`, "mint")) : ""}</div>${l.offers.length ? `<details class="trade-offers" ${mine ? "open" : ""}><summary>${mine ? "Review Offers" : "Your Offer History"}</summary>${l.offers.map((o) => `<div class="trade-offer"><div class="trade-offer-heading"><a href="${profileURL(o.proposer)}">${e(o.proposer_name)}</a><span>${e(o.status === "open" ? "Awaiting Decision" : o.status === "accepted" ? "Accepted" : o.status[0].toUpperCase() + o.status.slice(1))}</span></div>${offer(o)}${mine && open && o.status === "open" ? `<div class="trade-offer-actions">${btn("Accept Trade", "trade-accept", `data-id="${o.id}"`, "mint")}${btn("Decline", "trade-decline", `data-id="${o.id}"`, "secondary")}</div>` : ""}</div>`).join("")}</details>` : ""}</article>`;
       })
       .join("");
     return (
@@ -272,7 +275,7 @@ export function createTradesUI(h, ui) {
   function renderPicker() {
     const s = getState(),
       selected = picker.selected;
-    const intro = `<h2>${picker.listing ? "Build Your Offer" : "List a Card for Trade"}</h2>${picker.listing ? `<p class="subtext">You want</p>${card(picker.listing.card, picker.listing.level)}` : ""}`;
+    const intro = `<h2>${picker.listing ? "Build Your Offer" : "List a Card for Trade"}</h2>${picker.listing ? `<p class="subtext">You want</p>${listedItem(picker.listing)}` : ""}`;
     if (selected && !picker.listing) {
       const item = s.inventory.find((i) => i.card === selected.card);
       return (
@@ -381,6 +384,7 @@ export function createTradesUI(h, ui) {
         ["", "All Cards"],
         ["character", "Characters"],
         ["seiyuu", "Seiyuus"],
+        ["song", "Songs"],
       ]
         .map(
           ([v, l]) =>
