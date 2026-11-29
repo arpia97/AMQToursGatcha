@@ -1,8 +1,12 @@
 # Shared Status and Handoff
 
-## Song listing preview (local only)
+## Patreon membership
 
-My Songs, Sell Cards and the owner's song collection offer a compact 100-credit sale and a three-venue listing dialog. Song trades use the card offer and optional credit flow, with a separate Songs tab and a saved item description for completed trades. All 727 tests passed locally. Desktop and mobile browser checks covered listing controls and form submissions. Held for design approval.
+Worker 1ecf2c3e-b38c-4b5c-9656-e2905e9fef32 (b274194) includes the Patreon account link. All 731 tests passed. Browser checks covered the callback and cancellation, and tests in the Workers runtime covered account grants and signed webhook delivery with a simulated provider. Both production shells and the callback assets were verified. Creator activation and a real member check are pending. See docs/patreon-membership.md. Any verified paid tier in the configured campaign unlocks Donator. Existing PayPal purchases continue to provide coverage.
+
+## Song listings
+
+My Songs, Sell Cards and the owner's song collection offer a compact 100-credit sale and a three-venue listing dialog. Song trades use the card offer and optional credit flow, with a separate Songs tab and a saved item description for completed trades. All 727 tests passed locally. Desktop and mobile browser checks covered listing controls and form submissions. Deployed as Worker 1f463fc0-59e7-4fcc-a7a0-87aba1babcf7 (903e1c4).
 
 ## Aoji Credit Mine collection and odds
 
