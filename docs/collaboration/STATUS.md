@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Quiz audio recovery
+
+Source cd6c0d2 deployed as Worker cf15452b-d110-4ff2-9d4b-cafe651f6172. Published and drawn quizzes try alternate AMQ regions on playback failure or a silent load stall. Quiz timer synchronization retries alongside the same loaded recording. The Noguchi, Ikuko pool returned audio for 20 of 21 files across all three regions. The unavailable `mdp2f8.mp3` recording is excluded from new draws and competitive downloads. A Song Type recording matching the reported round and score returned audio in every region and decoded locally. All 738 tests passed. Both production shells and their quiz modules matched the release. The originally reported browser sessions were unavailable for replay.
+
 ## Public Patreon membership page and gallery counts
 
 Production source cd00dc4 deployed as Worker f3ea27db-44e9-4263-b870-7fb39d66f292. Both profile menus and settings open the verified creator page at https://www.patreon.com/cw/arpia97 through Donator Membership. New live PayPal checkout is disabled. Existing payments and subscriptions continue to reconcile. Patreon OAuth activation still requires the creator credentials. The draft audit found 16,977 additional character gallery counts in eight generated files. Both production shells, their membership modules and all eight files matched the release. All 735 tests passed locally.
