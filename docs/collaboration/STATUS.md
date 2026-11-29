@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Chanting quiz and profile player alignment
+
+Source fcf08aa is live on Worker 8c001458-29bd-482f-9f7f-075df8645b2c. The production Song Type directory reports 100 songs for the Chanting variant. The local playable catalogue produced two different 100-recording draws from 891 eligible recordings. The full test suite passed. Browser fixtures verified the Inserts toggle, single divider, and seek rail alignment. Live Play and Gacha shells and styles matched the release.
+
 ## Ko-fi footer link
 
 Source d5bc893 removed the Ko-fi link from Gacha. Deployed as Worker 3fa2fee1-614b-4296-a174-a3d6fac3d0f3. The build dry run passed, and the live Gacha and Play footers contain no Ko-fi link.
