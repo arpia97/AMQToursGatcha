@@ -18,6 +18,10 @@ export async function playRuntimeFixture({groups=false,media,beforeAudio,songCou
     }
     export class Game extends OriginalGame{
       async handle(request){
+        if(new URL(request.url).pathname==='/api/__test-legacy-pass'){
+          const {cents}=await request.json();
+          return Response.json(await this.paypalDonator.startPass('11', cents, new URL(request.url).origin));
+        }
         if(new URL(request.url).pathname==='/api/__test-session'){
           const e=this.engine,params=new URL(request.url).searchParams,id=params.get('id');
           e.run('INSERT OR IGNORE INTO players(id,name) VALUES(?,?)',id,params.get('name')||'Local Player '+id);

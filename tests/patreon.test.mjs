@@ -196,3 +196,30 @@ test('Worker links a signed-in profile, switches new checkout and authenticates 
   assert.equal((await hook(signature)).status, 200);
   assert.equal((await hook('invalid')).status, 403);
 });
+
+
+test('membership uses the public Patreon page before account linking is configured', async t => {
+  const {createDonatorCheckout, membershipSettings} = await import('../public/donator-checkout.js');
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  Object.defineProperty(globalThis, 'location', {configurable:true, value:{origin:'https://amqtours.app'}});
+  t.after(() => original ? Object.defineProperty(globalThis,'location',original) : delete globalThis.location);
+  let dialog;
+  const checkout = createDonatorCheckout({
+    account: () => ({id:'1'}), modal: html => {dialog=html;}, api: () => assert.fail('unexpected checkout request'),
+  });
+  await checkout.open();
+  assert.match(dialog, /href="https:\/\/www\.patreon\.com\/cw\/arpia97"/);
+  assert.doesNotMatch(dialog, /PayPal|approval/i);
+  assert.match(membershipSettings(false,true), /on Patreon/);
+  const mf = await playRuntimeFixture();
+  t.after(() => mf.dispose());
+  const api = 'https://amqtours.app/api/';
+  const {cookie} = await (await mf.dispatchFetch(api+'__test-session?id=1')).json();
+  for (const path of ['play-state','state?view=compact']) {
+    const result=await (await mf.dispatchFetch(api+path,{headers:{Cookie:cookie}})).json();
+    assert.equal(result.donatorCheckout,true);
+    assert.equal(result.patreonEnabled,false);
+  }
+  const legacy = await mf.dispatchFetch(api+'paypal-donator-start', {method:'POST',headers:{Cookie:cookie,'Content-Type':'application/json'},body:'{}'});
+  assert.equal(legacy.status,409);
+});

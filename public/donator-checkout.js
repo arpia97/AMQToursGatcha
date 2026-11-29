@@ -1,5 +1,10 @@
-export function membershipSettings(enabled) {
-  return enabled ? '<button type="button" class="button secondary" data-action="donator-checkout">Connect Patreon</button>' : '';
+const creatorPage = 'https://www.patreon.com/cw/arpia97';
+const liveSite = () => location.origin === 'https://amqtours.app';
+
+export function membershipSettings(enabled, signedIn) {
+  if (!signedIn || (!enabled && !liveSite())) return '';
+  return '<button type="button" class="button secondary" data-action="donator-checkout">' +
+    (enabled ? 'Connect Patreon' : 'Donator Membership on Patreon') + '</button>';
 }
 
 export function createDonatorCheckout({api, modal, account, refresh, patreonEnabled = () => false}) {
@@ -21,7 +26,11 @@ export function createDonatorCheckout({api, modal, account, refresh, patreonEnab
   }
 
   async function openPatreon(player) {
-    modal('<h2>Donator Membership</h2><section id="patreon-panel" class="stack"><p role="status">Checking your membership…</p></section>');
+    const canLink = patreonEnabled();
+    modal('<h2>Donator Membership</h2><section id="patreon-panel" class="stack"><p role="status">' +
+      (canLink ? 'Checking your membership…' : 'You can join any paid AMQ Tours tier on Patreon. Automatic Donator perks will be available once account linking opens.') +
+      '</p><a class="button mint" href="' + creatorPage + '">View membership tiers on Patreon</a></section>');
+    if (!canLink) return;
     const panel = document.querySelector('#patreon-panel');
     const status = panel.querySelector('[role=status]');
     const current = () => panel.isConnected && account()?.id === player;
@@ -54,10 +63,8 @@ export function createDonatorCheckout({api, modal, account, refresh, patreonEnab
           connect.disabled = false;
         }
       };
-      const join = document.createElement('a');
+      const join = panel.querySelector('a');
       join.className = 'button secondary';
-      join.href = info.page;
-      join.textContent = 'View membership tiers on Patreon';
       panel.append(connect, join);
     } catch (error) {
       if (current()) status.textContent = error.message;
@@ -67,7 +74,7 @@ export function createDonatorCheckout({api, modal, account, refresh, patreonEnab
   function open() {
     const player = account()?.id;
     if (!player) return;
-    if (patreonEnabled()) return openPatreon(player);
+    if (liveSite() || patreonEnabled()) return openPatreon(player);
     modal(
       '<h2>Donator Membership</h2>' +
       '<form id="donator-checkout-form" class="stack">' +

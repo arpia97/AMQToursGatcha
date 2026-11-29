@@ -1397,7 +1397,7 @@ export class Game extends DurableObject {
       fail('Unknown Patreon action.',404);
     }
     if(paypalAction){
-      if(path==='paypal-donator-start'&&this.patreon)fail('New memberships are available through Patreon.',409);
+      if(path==='paypal-donator-start'&&url.origin==='https://amqtours.app')fail('New memberships are available through Patreon.',409);
       if(!post)fail('Method not allowed.',405);
       const webhook=path==='paypal-donator-webhook';
       if(!webhook&&!session)fail('Sign in to your AMQ Tours account first.',401);
@@ -1539,7 +1539,7 @@ export class Game extends DurableObject {
         if(overview&&session&&data.onlinePlayers)data.onlinePlayers=playOverviewPlayers(e,data.onlinePlayers);
         return json(data);
       }
-      return json({...playState(e,session?.player),patreonEnabled:!!session&&!!this.patreon,donatorCheckout:!!session&&(!!this.patreon||paypalEnabled(this.env,url.origin))});
+      return json({...playState(e,session?.player),patreonEnabled:!!session&&!!this.patreon,donatorCheckout:!!session&&(url.origin==='https://amqtours.app'||paypalEnabled(this.env,url.origin))});
     }
     if (path === "quiz-cover" && !post) {
       const cover = e.quiz.cover(
@@ -2055,7 +2055,7 @@ export class Game extends DurableObject {
       return json({
         ...e.state(session?.player, { includeRanks: url.searchParams.get("view") !== "compact" }),
         patreonEnabled:!!session&&!!this.patreon,
-        donatorCheckout: !!session && (!!this.patreon||paypalEnabled(this.env, url.origin)),
+        donatorCheckout: !!session && (url.origin==='https://amqtours.app'||paypalEnabled(this.env, url.origin)),
         betaRegistration: false,
         openRegistration: true,
       });

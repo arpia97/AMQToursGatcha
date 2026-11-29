@@ -1,6 +1,6 @@
 # Activate Patreon membership
 
-Use the Patreon account that owns the published AMQ Tours campaign. Players on any active paid tier can link their AMQ Tours profile to receive Donator.
+Use the Patreon account that owns the published AMQ Tours campaign. The membership button on both sites opens the public creator page immediately. Once the steps below are complete, players on any active paid tier can link their AMQ Tours profile to receive Donator. [AMQ Tours on Patreon](https://www.patreon.com/cw/arpia97)
 
 1. Create a v2 client under **Clients & API Keys**. Enter `https://amqtours.app/gacha/patreon-return` as the redirect URI. [Patreon clients](https://www.patreon.com/portal/registration/register-clients)
 2. Create a webhook for that same creator at `https://amqtours.app/gacha/api/patreon-webhook`. Select `members:create`, `members:update` and `members:delete`. Keep its signing secret. [Patreon webhooks](https://www.patreon.com/portal/registration/register-webhooks)

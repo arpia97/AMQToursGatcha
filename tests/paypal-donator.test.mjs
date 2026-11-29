@@ -241,13 +241,17 @@ for(const live of [false,true])test((live?'Live':'Sandbox')+' one-time PayPal or
   const event=(event_type,resource)=>send('webhook',{event_type,resource},Object.fromEntries(headers));
 
   const low=await send('start',{kind:'pass',amount:'0.99'},{Cookie:buyer});
-  assert.equal(low.status,400);
-  const original=await send('start',{kind:'pass',amount:'2.00'},{Cookie:buyer});
+  assert.equal(low.status,live?409:400);
+  // Existing live orders can still complete after new checkout moved to Patreon.
+  const startPass=(amount)=>live
+    ?runtime.dispatchFetch(endpoint('__test-legacy-pass'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cents:Math.round(Number(amount)*100)})})
+    :send('start',{kind:'pass',amount,player:'12'},{Cookie:buyer});
+  const original=await startPass('2.00');
   assert.equal(original.status,200);
-  const start=await send('start',{kind:'pass',amount:'6.25',player:'12'},{Cookie:buyer});
+  const start=await startPass('6.25');
   assert.equal(start.status,200,await start.clone().text());
   assert.equal((await start.json()).amount,'6.25');
-  const resume=await send('start',{kind:'pass',amount:'6.25'},{Cookie:buyer});
+  const resume=await startPass('6.25');
   assert.equal(resume.status,200);
   abandoned.status='APPROVED';
   assert.equal((await event('CHECKOUT.ORDER.APPROVED',{id:abandonedId})).status,200);
