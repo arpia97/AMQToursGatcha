@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Song marketplace pagination compatibility
+
+Worker 54ebfdfe-e17b-4f56-8a87-86760b7dd9a0 serves source 5a6b47d. Older listing responses omit total and maxPage. The marketplace now renders the listings, uses hasMore for navigation and displays exact totals when available. All 17 focused tests passed, including a regression check using both response formats. The live Gacha shell and all three updated script URLs matched the release.
+
 ## Song marketplace layout, filters and paging
 
 Source e446804 deployed as Worker 1910cf36-b058-4e31-880a-482f53046ea9. Player Listings and My Listings use responsive song tiles, catalogue filters, price sorting, page totals and direct page navigation. The shop retains the viewer’s applied filters and page across a wallet refresh. All 739 tests passed. A local Chromium fixture checked buying on page two and retaining the sort and expanded filters at desktop and compact widths. The production marketplace modules and stylesheet matched the release. No production song was purchased during verification.
