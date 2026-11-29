@@ -1,4 +1,4 @@
-import {watchLoginDay,checkLoginStreak,streakPanel} from '../weekly-streak.js';
+import {watchLoginDay,checkLoginStreak,streakPanel} from '../weekly-streak.js?v=catchup';
 import {donatorBadge} from '../role-label.js';
 import {createDonatorCheckout, membershipSettings} from '../donator-checkout.js?v=patreon';
 import { mountQuizHotkeys } from "../quiz-hotkey-settings.js";

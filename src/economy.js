@@ -1,4 +1,4 @@
-import {loginDay,streakReward,weeklySignInStarts} from "../public/weekly-streak.js";
+import {loginDay,streakReward,weeklyRewards,weeklySignInStarts} from "../public/weekly-streak.js";
 import {lockSongListing,releaseSongListing,listedSongName,checkSongBuyer} from './song-market.js';
 import {receiveArtwork} from './card-gallery.js';
 import {transferCardState} from './transfer-card-state.js';
@@ -107,6 +107,7 @@ export class Economy {
       ["starter_amount", "INTEGER NOT NULL DEFAULT 0"],
       ["daily_pack", "TEXT"],
       ["login_days","INTEGER NOT NULL DEFAULT 0"],
+      ["login_bonus_mask","INTEGER"],
       ["donator_until","INTEGER NOT NULL DEFAULT 0"],
     ])
       if (!e.all("PRAGMA table_info(players)").some((c) => c.name === name))
@@ -204,20 +205,71 @@ export class Economy {
     return {expires,message:"Donator membership extended by one month."};
   }
   checkIn(player) {
-    if (this.e.now()<weeklySignInStarts || this.e.one("SELECT daily FROM players WHERE id=?",player)?.daily===loginDay(this.e.now())) return null;
-    return this.e.tx(()=>this.streakLogin(player));
+    if (this.e.now() < weeklySignInStarts) return null;
+    return this.e.tx(() => this.streakLogin(player, true));
   }
-  streakLogin(player) {
-    const e=this.e, now=e.now(), today=loginDay(now), p=e.player(player);
-    if (p.daily===today) fail("You already claimed today’s credits. Come back after midnight KST.",409);
-    const consecutive=p.daily===loginDay(now-86400000) ? p.login_days+1 : 1;
-    const reward=streakReward(consecutive,p.donator);
-    if(reward.notes)e.run('INSERT INTO songbook_notes(player,balance) VALUES(?,1) ON CONFLICT(player) DO UPDATE SET balance=balance+1',player);
-    e.wallet(player,reward.credits,"Daily login",true);
-    e.run("UPDATE players SET daily=?,login_days=? WHERE id=?",today,consecutive,player);
-    if(reward.pack)e.run("INSERT INTO login_packs VALUES(?,?,?) ON CONFLICT(player,tier) DO UPDATE SET quantity=quantity+excluded.quantity",player,reward.pack,reward.packs);
-    return {...reward,date:today,balance:e.player(player).balance,message:reward.credits+" login credits added.",cards:[]};
+
+  // Pre-upgrade logins already paid some Donator extras. Their original wallet
+  // entries distinguish the regular and doubled payouts for each streak day.
+  previousBonusMask(player, firstDate, days) {
+    if (!days) return 0;
+    const dayMs = 86400000;
+    const start = Date.parse(firstDate + 'T00:00:00+09:00');
+    const receipts = this.e.all("SELECT at,delta FROM ledger WHERE player=? AND reason='Daily login' AND at>=? AND at<?", player, start, start + days * dayMs);
+    let mask = 0;
+    for (const receipt of receipts) {
+      const index = Math.floor((receipt.at - start) / dayMs);
+      if (receipt.delta === 2 * weeklyRewards[index].credits) mask |= 1 << index;
+    }
+    return mask;
   }
+
+  grantLoginReward(player, credits, packs, notes, reason) {
+    const e = this.e;
+    e.wallet(player, credits, reason, true);
+    if (notes) e.run('INSERT INTO songbook_notes(player,balance) VALUES(?,?) ON CONFLICT(player) DO UPDATE SET balance=balance+excluded.balance', player, notes);
+    for (const [tier, count] of Object.entries(packs)) {
+      e.run('INSERT INTO login_packs(player,tier,quantity) VALUES(?,?,?) ON CONFLICT(player,tier) DO UPDATE SET quantity=quantity+excluded.quantity', player, tier, count);
+    }
+  }
+
+  streakLogin(player, automatic = false) {
+    const e = this.e, now = e.now(), today = loginDay(now), p = e.player(player);
+    e.assertAccountUnlocked(player);
+    const alreadySignedIn = p.daily === today;
+    const consecutive = alreadySignedIn ? p.login_days : p.daily === loginDay(now - 86400000) ? p.login_days + 1 : 1;
+    const reward = streakReward(consecutive, p.donator);
+    const earlierDays = alreadySignedIn ? reward.day : reward.day - 1;
+    const firstDate = loginDay(now - (reward.day - 1) * 86400000);
+    let mask = earlierDays ? (p.login_bonus_mask ?? this.previousBonusMask(player, firstDate, earlierDays)) : 0;
+    const catchUp = {days: [], credits: 0, packs: {}, notes: 0};
+    if (p.donator) {
+      for (let index = 0; index < earlierDays; index++) {
+        if (mask & (1 << index)) continue;
+        const {credits, pack} = weeklyRewards[index];
+        catchUp.days.push(index + 1);
+        catchUp.credits += credits;
+        if (pack) catchUp.packs[pack] = (catchUp.packs[pack] || 0) + 1;
+        catchUp.notes++;
+        mask |= 1 << index;
+      }
+      if (catchUp.days.length) this.grantLoginReward(player, catchUp.credits, catchUp.packs, catchUp.notes, 'Donator sign-in catch-up');
+    }
+    if (!alreadySignedIn) {
+      this.grantLoginReward(player, reward.credits, reward.pack ? {[reward.pack]: reward.packs} : {}, reward.notes, 'Daily login');
+      if (p.donator) mask |= 1 << (reward.day - 1);
+    }
+    if (!alreadySignedIn || p.login_bonus_mask !== mask) {
+      e.run('UPDATE players SET daily=?,login_days=?,login_bonus_mask=? WHERE id=?', today, consecutive, mask, player);
+    }
+    if (alreadySignedIn && !catchUp.days.length) {
+      if (automatic) return null;
+      fail("You already claimed today’s credits. Come back after midnight KST.",409);
+    }
+    const message = alreadySignedIn ? catchUp.credits + ' Donator catch-up credits added.' : reward.credits + ' login credits added.';
+    return {...reward, date: today, catchUp: catchUp.days.length ? catchUp : null, balance: e.player(player).balance, message, cards: []};
+  }
+
   openStreakPack(player, kind, tier='normal') {
     if (!["character","seiyuu"].includes(kind)) fail("Choose a character or seiyuu daily pack.");
     const e=this.e;

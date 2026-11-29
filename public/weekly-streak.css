@@ -1,4 +1,10 @@
-dialog:has(.weekly-streak){width:850px;padding:0;background:#191b23}
+#modal:has(.weekly-streak), .play-site #modal:has(.weekly-streak){
+  box-sizing:border-box;width:min(850px,calc(100% - 24px));max-width:calc(100% - 24px);
+  padding:0;background:#191b23;max-height:90dvh;overflow:auto
+}
+.weekly-streak{container:streak / inline-size}
+.streak-day{flex-wrap:wrap;white-space:nowrap}
+.streak-extra .streak-catchup{margin-top:8px;color:var(--mint)}
 dialog:has(.weekly-streak) .dialog-close{z-index:1}
 .weekly-streak{--pad:clamp(14px,3vw,26px);color:var(--text);text-align:left}
 .streak-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:20px var(--pad) 17px;background:linear-gradient(110deg,#31302b 0%,#22262b 55%,#20222a);border-bottom:1px solid var(--border)}
@@ -29,7 +35,7 @@ dialog:has(.weekly-streak) .dialog-close{z-index:1}
 .streak-receipt{grid-column:2;grid-row:1/span 3;display:grid;gap:4px;max-width:345px;margin-right:26px;padding:5px 0 5px 15px;border-left:2px solid #879d8f}
 .streak-receipt span{color:#bbcabf}.streak-receipt strong{color:var(--mint);font-size:15px}
 .streak-note{white-space:nowrap}.streak-note i{font-style:normal;color:#dec2ed}.streak-extra[aria-disabled] .streak-note i{color:inherit}
-@media(max-width:700px){
+@container streak (max-width:700px){
   .streak-head{grid-template-columns:1fr}
   .streak-receipt{grid-column:1;grid-row:auto;max-width:none;margin:.65rem 0 0;padding:0;border:0;display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px}
   .streak-receipt strong{font-size:13px}
@@ -38,4 +44,12 @@ dialog:has(.weekly-streak) .dialog-close{z-index:1}
   .streak-art img,.streak-coins{height:43px;width:47px}.streak-card{padding:7px 5px 8px}.streak-day{font-size:11px}
   .streak-day em{font-size:9px}.streak-cards{margin-top:12px}.streak-extra{margin-bottom:12px}
 }
-@media(max-width:370px){.streak-cards{gap:4px}.streak-card[aria-current] .streak-day{flex-wrap:wrap}.streak-day{font-size:10px}.streak-extra{padding:9px}.streak-pack{font-size:10px}}
+@container streak (max-width:430px){
+  .streak-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .streak-card.finale{grid-column:1/-1;display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:0 6px;text-align:left}
+  .streak-card.finale .streak-art{grid-column:2;grid-row:1/4}
+  .streak-card.finale .streak-day{grid-column:1;grid-row:1}
+  .streak-card.finale strong,.streak-card.finale small{grid-column:3;text-align:center}
+  .streak-card.finale .streak-pack{grid-column:1;grid-row:2;margin:0}
+  .streak-extra{padding:9px}
+}

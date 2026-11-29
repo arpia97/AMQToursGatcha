@@ -1362,6 +1362,75 @@ test("weekly KST streak loops, resets and delivers earned packs once",()=>{
   assert.equal(e.economy.checkIn("buyer").consecutive,1);
 });
 
+test("late Donators collect only unpaid extras for signed-in days in this streak week",()=>{
+  const {e,tick}=fixture(), day=86400000;
+  tick(Date.parse('2026-12-01T08:00:00+09:00')-e.now());
+  const enable=() => e.run("UPDATE players SET donator_until=? WHERE id='buyer'",e.now()+day*20);
+  const check=() => e.economy.checkIn('buyer');
+  for(let i=1;i<=5;i++){ assert.equal(check().day,i); if(i<5)tick(day); }
+  const before=e.player('buyer').balance;
+  enable();
+  const topUp=check().catchUp;
+  assert.deepEqual(topUp,{days:[1,2,3,4,5],credits:2300,notes:5,packs:{normal:1,premium:1}});
+  assert.equal(e.player('buyer').balance-before,2300);
+  assert.equal(e.player('buyer').login_days,5);
+  assert.equal(e.one("SELECT balance FROM songbook_notes WHERE player='buyer'").balance,5);
+  assert.deepEqual(e.all("SELECT quantity FROM login_packs WHERE player='buyer' ORDER BY tier").map(r=>r.quantity),[2,2]);
+  assert.equal(check(),null);
+  tick(day);
+  assert.equal(check().credits,1400);
+  e.run("UPDATE players SET donator_until=0 WHERE id='buyer'");
+  tick(day);
+  assert.equal(check().day,7);
+  tick(day);
+  enable();
+  const newWeek=check();
+  assert.equal(newWeek.day,1);
+  assert.equal(newWeek.catchUp,null);
+  e.run("UPDATE players SET donator_until=0 WHERE id='buyer'");
+  tick(day);check();
+  tick(2*day);enable();
+  assert.equal(check().catchUp,null);
+});
+
+test("both sites request same-day catch-up only while a Donator bonus is outstanding",async t=>{
+  const original=Object.getOwnPropertyDescriptor(globalThis,'document');
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{hidden:false}});
+  t.after(()=>original?Object.defineProperty(globalThis,'document',original):delete globalThis.document);
+  const {checkLoginStreak}=await import('../public/weekly-streak.js');
+  const state={now:Date.parse('2026-12-03T12:00:00+09:00'),me:{id:'buyer',daily:'2026-12-03',login_days:3,donator:false,login_bonus_mask:0}};
+  let requests=0;
+  const api=async(path,b)=>{
+    assert.equal(path,'login-check-in');assert.equal(b.player,'buyer');
+    requests++;
+    return {...state.me,login_bonus_mask:7,balance:1000,earned:1000,reward:{catchUp:{days:[1,2,3]}}};
+  };
+  await checkLoginStreak(state,api);assert.equal(requests,0);
+  state.me.donator=true;
+  await checkLoginStreak(state,api);assert.equal(requests,1);
+  assert.deepEqual(state.streakAward.catchUp.days,[1,2,3]);
+  await checkLoginStreak(state,api);assert.equal(requests,1);
+});
+
+test("upgrading on a new day reconciles older regular and doubled login receipts",()=>{
+  const {e,tick}=fixture(),day=86400000;
+  tick(Date.parse('2026-12-01T23:59:59+09:00')-e.now());
+  const check=()=>e.economy.checkIn('buyer');
+  check();
+  tick(1000);
+  e.run("UPDATE players SET donator_until=? WHERE id='buyer'",e.now()+day);
+  // An existing paid Day 2 receipt from before catch-up was introduced.
+  e.wallet('buyer',600,'Daily login',true);
+  e.run("UPDATE players SET daily='2026-12-02',login_days=2,login_bonus_mask=NULL WHERE id='buyer'");
+  tick(day);
+  e.run("UPDATE players SET donator_until=? WHERE id='buyer'",e.now()+day);
+  const award=check();
+  assert.deepEqual(award.catchUp,{days:[1],credits:300,notes:1,packs:{}});
+  assert.equal(award.packs,2);
+  assert.equal(award.credits,1000);
+  assert.equal(check(),null);
+});
+
 test("Donator months enforce the minimum, deduplicate receipts and double earned credits and packs",()=>{
   const f=fixture(), e=f.e; f.tick(Math.max(0,Date.parse("2026-11-30T00:00:00+09:00")-e.now()));
   const grant=(receipt,cents=100,player="buyer")=>e.tx(()=>e.economy.recordDonatorMonth({player,receipt,cents}));

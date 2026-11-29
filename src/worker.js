@@ -2073,7 +2073,7 @@ export class Game extends DurableObject {
       if(b.player!==session.player)fail("Account changed.",409);
       const reward=e.economy.checkIn(session.player);
       const p=e.player(session.player);
-      return json({reward,daily:p.daily,login_days:p.login_days,balance:p.balance,earned:p.earned,
+      return json({reward,daily:p.daily,login_days:p.login_days,login_bonus_mask:p.login_bonus_mask,balance:p.balance,earned:p.earned,
         streakPacks:e.all("SELECT tier,quantity FROM login_packs WHERE player=? AND quantity>0",session.player)});
     }
     if(path==='card-gallery'){

@@ -27,6 +27,12 @@ export function streakPanel(reward,donator){
   const today=[reward.credits.toLocaleString('en-US')+' credits'];
   if(reward.pack)today.push((reward.packs>1?reward.packs+' × ':'')+packName(reward.pack));
   if(reward.notes)today.push('1 Note');
+  const extra = reward.catchUp;
+  const catchUpText = extra ? [
+    extra.credits.toLocaleString('en-US') + ' credits',
+    ...Object.entries(extra.packs).map(([tier,count]) => count + ' × ' + packName(tier)),
+    extra.notes + (extra.notes === 1 ? ' Note' : ' Notes'),
+  ].join(' · ') : '';
   const bonusIcon=donator?'<path d="m3 7 4 3 5-6 5 6 4-3-2 11H5Z"/>':'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>';
   return `<section class="weekly-streak" aria-label="Weekly login rewards">
     <header class="streak-head"><div class="streak-count">${reward.consecutive} consecutive ${reward.consecutive===1?'day':'days'}</div>
@@ -35,14 +41,19 @@ export function streakPanel(reward,donator){
     <div class="streak-receipt"><span>Today’s reward</span><strong>${today.join(' · ')}</strong></div></header>
     <ol class="streak-cards">${cards}</ol>
     <div class="streak-extra" ${donator?'':'aria-disabled="true"'}><svg viewBox="0 0 24 24" aria-hidden="true">${bonusIcon}</svg>
-    <div><strong>Donator bonus</strong><p>Double credits and packs, plus <span class="streak-note"><i aria-hidden="true">♫</i> 1 Note</span> each day.</p></div><b>${donator?'Active':'Locked'}</b></div>
+    <div><strong>Donator bonus</strong><p>Double credits and packs, plus <span class="streak-note"><i aria-hidden="true">♫</i> 1 Note</span> each day.</p>${extra ? `<p class="streak-catchup"><strong>Catch-up · ${extra.days.length === 1 ? 'Day' : 'Days'} ${extra.days.join(', ')}</strong><br>${catchUpText} added</p>` : ''}</div><b>${donator?'Active':'Locked'}</b></div>
     </section>`;
 }
 
 export async function checkLoginStreak(state,api){
-  if(state.now<weeklySignInStarts || !state.me || document.hidden || state.me.daily===loginDay(state.now))return;
+  if(state.now<weeklySignInStarts || !state.me || document.hidden)return;
+  const me = state.me;
+  if(me.daily === loginDay(state.now)){
+    const day = streakReward(me.login_days, false).day;
+    if(!me.donator || me.login_bonus_mask === (1 << day) - 1)return;
+  }
   const result=await api('login-check-in',{player:state.me.id});
-  for(const key of ['daily','login_days','balance','earned'])state.me[key]=result[key];
+  for(const key of ['daily','login_days','login_bonus_mask','balance','earned'])state.me[key]=result[key];
   state.streakPacks=result.streakPacks;
   state.streakAward=result.reward;
 }

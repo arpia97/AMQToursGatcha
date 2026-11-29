@@ -1,4 +1,4 @@
-import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,streakReward} from './weekly-streak.js';
+import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,streakReward} from './weekly-streak.js?v=catchup';
 import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v=patreon';
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';

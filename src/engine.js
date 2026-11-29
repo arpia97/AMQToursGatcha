@@ -239,7 +239,7 @@ export class Engine {
   }
   player(id) {
     const p = this.one(
-      "SELECT id,COALESCE(display_name,name) AS name,balance,earned,daily,daily_pack,login_days,max(donator_until,COALESCE((SELECT valid_until FROM patreon_links WHERE player=players.id),0),COALESCE((SELECT max(s.expires) FROM paypal_donator_links l JOIN paypal_donator_sales s ON s.link=l.ref WHERE l.player=players.id AND s.revoked=0),0)) AS donator_until,avatar_card,avatar_crop,account_locked,autosell_below,COALESCE(private_balance,0) AS private_balance,COALESCE(private_collection,0) AS private_collection,quiz_hotkeys,notice_preferences,notify_friends_quiz,COALESCE((SELECT slots FROM showcase_capacity WHERE player=players.id),30) AS showcase_slots,is_quiz_maker,CASE WHEN id='368' OR id IN (SELECT player FROM host_delegations) THEN is_admin ELSE 0 END AS is_admin FROM players WHERE id=?",
+      "SELECT id,COALESCE(display_name,name) AS name,balance,earned,daily,daily_pack,login_days,login_bonus_mask,max(donator_until,COALESCE((SELECT valid_until FROM patreon_links WHERE player=players.id),0),COALESCE((SELECT max(s.expires) FROM paypal_donator_links l JOIN paypal_donator_sales s ON s.link=l.ref WHERE l.player=players.id AND s.revoked=0),0)) AS donator_until,avatar_card,avatar_crop,account_locked,autosell_below,COALESCE(private_balance,0) AS private_balance,COALESCE(private_collection,0) AS private_collection,quiz_hotkeys,notice_preferences,notify_friends_quiz,COALESCE((SELECT slots FROM showcase_capacity WHERE player=players.id),30) AS showcase_slots,is_quiz_maker,CASE WHEN id='368' OR id IN (SELECT player FROM host_delegations) THEN is_admin ELSE 0 END AS is_admin FROM players WHERE id=?",
       id,
     );
     if (!p) fail("Unknown AMQ player ID.", 404);
@@ -1175,7 +1175,7 @@ export class Engine {
       ])
         this.run(`DELETE FROM ${table} WHERE player=?`, id);
       this.run(
-        "UPDATE players SET balance=5000,earned=5000,starter_granted=1,starter_amount=5000,daily=NULL,login_days=0,daily_pack=NULL,avatar_card=NULL,avatar_crop=NULL WHERE id=?",
+        "UPDATE players SET balance=5000,earned=5000,starter_granted=1,starter_amount=5000,daily=NULL,login_days=0,login_bonus_mask=NULL,daily_pack=NULL,avatar_card=NULL,avatar_crop=NULL WHERE id=?",
         id,
       );
       this.run(
@@ -1244,7 +1244,7 @@ export class Engine {
       ])
         this.run(`DELETE FROM ${table}`);
       this.run(
-        "UPDATE players SET balance=5000,earned=5000,starter_granted=1,starter_amount=5000,daily=NULL,login_days=0,daily_pack=NULL,avatar_card=NULL,avatar_crop=NULL",
+        "UPDATE players SET balance=5000,earned=5000,starter_granted=1,starter_amount=5000,daily=NULL,login_days=0,login_bonus_mask=NULL,daily_pack=NULL,avatar_card=NULL,avatar_crop=NULL",
       );
       if (!full)
         this.run(
