@@ -2,7 +2,7 @@
 
 ## Chanting quiz and profile player alignment
 
-Source fcf08aa is live on Worker 8c001458-29bd-482f-9f7f-075df8645b2c. The production Song Type directory reports 100 songs for the Chanting variant. The local playable catalogue produced two different 100-recording draws from 891 eligible recordings. The full test suite passed. Browser fixtures verified the Inserts toggle, single divider, and seek rail alignment. Live Play and Gacha shells and styles matched the release.
+Source fcf08aa is live on Worker 8c001458-29bd-482f-9f7f-075df8645b2c. The production Song Type directory reports 100 songs for the Chanting variant. The local playable catalogue produced two different 100-recording draws from 891 eligible recordings. The full test suite passed. Browser fixtures verified the Inserts toggle, single divider, and seek rail alignment. Live Play and Gacha shells and styles matched the release. A disposable database test confirmed Chanting credits reach the wallet at 50 credits per added personal-best point, up to 5,000 credits, with no additional payout for a repeated score.
 
 ## Ko-fi footer link
 

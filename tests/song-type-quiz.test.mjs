@@ -93,10 +93,13 @@ test('song type attempts pay improvements once per variant and boards rank tied 
     }
     return next.run.reward.total;
   }
-  const id='song-type-ed-hard';
+  const id='song-type-in-chanting';
+  const balance=e.player('a').balance;
   assert.equal(await complete('a',id,80,3100),4000);
+  assert.equal(e.player('a').balance,balance+4000);
   assert.equal(await complete('a',id,100,3100),1000);
   assert.equal(await complete('a',id,100,2900),0);
+  assert.equal(e.player('a').balance,balance+5000);
   assert.equal(await complete('b',id,100,2500),5000);
   assert.deepEqual(e.quiz.leaderboard(id).rows.map(p=>p.id),['b','a']);
   assert.equal(e.quiz.leaderboard('song-type-ed-easy').total,0);
