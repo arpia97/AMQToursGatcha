@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Weekly sign-in layout and Donator catch-up
+
+Gacha and Play share a responsive sign-in dialog. Desktop and mobile browser checks at 320, 390, 592, 768 and 1280 px showed all seven rewards without horizontal overflow. Active Donators automatically receive unpaid extras for signed-in days in the current seven-day streak on the next check-in, including same-day upgrades. Older doubled login receipts count toward the payout. All 734 tests passed locally. Production serves the verified frontend assets on both sites. Source 468b52f, Worker f9c4f30c-1839-4483-ba8f-b4e13cc1edf2.
+
 ## Patreon membership
 
 Worker 1ecf2c3e-b38c-4b5c-9656-e2905e9fef32 (b274194) includes the Patreon account link. All 731 tests passed. Browser checks covered the callback and cancellation, and tests in the Workers runtime covered account grants and signed webhook delivery with a simulated provider. Both production shells and the callback assets were verified. Creator activation and a real member check are pending. See docs/patreon-membership.md. Any verified paid tier in the configured campaign unlocks Donator. Existing PayPal purchases continue to provide coverage.
