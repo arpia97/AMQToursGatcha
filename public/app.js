@@ -2,7 +2,7 @@ import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,streakRewa
 import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v=patreon-page';
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
-import {featuredSongPanel} from './song-tiles.js';
+import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=market-controls';
 import {itemKinds,songPanel,mountSongPanel} from './song-category.js?v=market-controls';
 import {mountCreditMine} from './credit-mine-ui.js?v=crew-collection';
@@ -207,6 +207,7 @@ const escape = (s) =>
 const number = (n) => Number(n || 0).toLocaleString("en-US");
 const songbookUI=createSongbookUI({api,modal,escape,execute,balance:()=>state.me?.balance||0});
 const musicUI=createMusicUI({api,modal,escape,toast,avatar:avatarHTML,rememberCards,routeHref});
+const profilePlayer=createFeaturedPlayer();
 installSongPreviews(toast);
 const svg = (body) =>
   `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -2028,6 +2029,7 @@ function render() {
         ? profileTabs("profile") + profile()
         : profile(),
   }[route]();
+  profilePlayer.attach($("#main [data-featured-player]"),profileData?.id,profileData?.featuredSong?.audio);
   if (["packs","shop","auctions"].includes(route)) {
     const shopTabs=[["packs","Card Packs"],["shop","Marketplace"],["auctions","Auctions"]];
     $("#main").insertAdjacentHTML("afterbegin",`<header class="unified-shop"><h1>Shop</h1><nav aria-label="Shop sections">${shopTabs.map(([key,label])=>`<a href="${routeHref(key)}" ${key===route?'aria-current="page"':''}>${svg(icons[key])}${label}</a>`).join('')}</nav></header>`);
@@ -2502,7 +2504,7 @@ document.addEventListener("click", async (ev) => {
   if (a === "edit-profile") {
     const currentAutosell = state.me.autosell_below || "";
     modal(
-      `<h2>Settings</h2><form id="profile-form" class="stack">${membershipSettings(state.patreonEnabled, !!state.me)}<label>Username<input name="username" required maxlength="32" value="${escape(state.me.name)}" autocomplete="nickname"><span class="form-hint">Past usernames remain linked and searchable.</span></label><label>Profile picture<select name="avatar"><option value="">Use initials</option>${state.inventory.map((i) => `<option value="${escape(i.card)}" ${i.card === state.me.avatar_card ? "selected" : ""}>${escape(cardBy(i.card).name)} · ${levelLabel(i.level)}</option>`).join("")}</select></label><div data-avatar-editor></div><fieldset class="settings-section"><legend>Display</legend>${titleMotion.control()}${cardSizeControl(currentCardSize())}<label>Anime Titles<select id="settings-title-mode" aria-label="Anime Titles"><option value="romaji" ${titleMode === "romaji" ? "selected" : ""}>Romaji</option><option value="english" ${titleMode === "english" ? "selected" : ""}>English</option></select></label></fieldset><fieldset class="settings-section"><legend>Pack Auto-Sell</legend><label>Auto-sell cards strictly below tier<select name="autosellBelow"><option value="" ${!currentAutosell ? "selected" : ""}>Off · Keep all pulled cards</option>${AUTOSELL_TIERS.map((tier) => `<option value="${tier}" ${currentAutosell === tier ? "selected" : ""}>Below ${tier}</option>`).join("")}</select></label><p class="form-hint">Applies only to cards opened from card packs (including daily packs) for their Lv. 1 shop sell value. Never affects shop buys, auctions, or trades.</p></fieldset><fieldset class="settings-section"><legend>Privacy</legend><label class="check-label"><input type="checkbox" name="privateBalance" ${state.me.private_balance ? "checked" : ""}> Keep my credit balance and lifetime earnings private</label><label class="check-label"><input type="checkbox" name="privateCollection" ${state.me.private_collection ? "checked" : ""}> Keep my card collection private</label><p class="form-hint">Your avatar, showcase, wishlist and active listings remain public.</p></fieldset><div class="form-error" role="alert"></div><button type="submit" class="button full">Save settings →</button></form>`,
+      `<h2>Settings</h2><form id="profile-form" class="stack">${membershipSettings(state.patreonEnabled, !!state.me)}<label>Username<input name="username" required maxlength="32" value="${escape(state.me.name)}" autocomplete="nickname"><span class="form-hint">Past usernames remain linked and searchable.</span></label><label>Profile picture<select name="avatar"><option value="">Use initials</option>${state.inventory.map((i) => `<option value="${escape(i.card)}" ${i.card === state.me.avatar_card ? "selected" : ""}>${escape(cardBy(i.card).name)} · ${levelLabel(i.level)}</option>`).join("")}</select></label><div data-avatar-editor></div><fieldset class="settings-section"><legend>Display</legend>${titleMotion.control()}${cardSizeControl(currentCardSize())}<label>Anime Titles<select id="settings-title-mode" aria-label="Anime Titles"><option value="romaji" ${titleMode === "romaji" ? "selected" : ""}>Romaji</option><option value="english" ${titleMode === "english" ? "selected" : ""}>English</option></select></label></fieldset><fieldset class="settings-section"><legend>Audio</legend>${autoplayControl()}</fieldset><fieldset class="settings-section"><legend>Pack Auto-Sell</legend><label>Auto-sell cards strictly below tier<select name="autosellBelow"><option value="" ${!currentAutosell ? "selected" : ""}>Off · Keep all pulled cards</option>${AUTOSELL_TIERS.map((tier) => `<option value="${tier}" ${currentAutosell === tier ? "selected" : ""}>Below ${tier}</option>`).join("")}</select></label><p class="form-hint">Applies only to cards opened from card packs (including daily packs) for their Lv. 1 shop sell value. Never affects shop buys, auctions, or trades.</p></fieldset><fieldset class="settings-section"><legend>Privacy</legend><label class="check-label"><input type="checkbox" name="privateBalance" ${state.me.private_balance ? "checked" : ""}> Keep my credit balance and lifetime earnings private</label><label class="check-label"><input type="checkbox" name="privateCollection" ${state.me.private_collection ? "checked" : ""}> Keep my card collection private</label><p class="form-hint">Your avatar, showcase, wishlist and active listings remain public.</p></fieldset><div class="form-error" role="alert"></div><button type="submit" class="button full">Save settings →</button></form>`,
       false,
       "avatar-editor-modal settings-modal",
     );
@@ -3142,6 +3144,7 @@ installNavigation(async () => {
   ui.pickemDetail = null;
   ui.pickemData = null;
   ui.playerPage = 1;
+  profilePlayer.reset();
   profileData = null;
   ui.profileView = "overview";
   ui.profileCardsPage = 1;
@@ -4708,6 +4711,7 @@ document.addEventListener("change", (ev) => {
   if (ev.target.matches('[data-answer-autolock]'))quizUI.setAutolock(ev.target.checked);
   if (ev.target.matches('[data-fuzzy-anime]'))quizUI.setFuzzyAnime(ev.target.checked);
   if (ev.target.id === "settings-title-motion") titleMotion.set(ev.target.value);
+  if (ev.target.matches('[data-profile-autoplay]')) setProfileAutoplay(ev.target.checked);
   if (ev.target.id === "settings-title-mode") setAnimeTitleMode(ev.target.value);
   if (ev.target.id === "quiz-favorites-first") {
     quizUI.setFavoritesFirst(ev.target.checked);
