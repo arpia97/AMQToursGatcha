@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Featured song player
+
+Source 4d28d23 is live on Worker 71882e92-7958-468f-895c-c18a4183cb23. Gacha profile overviews reconnect their compact controls to a persistent audio element during redraws. Settings → General → Audio offers per-browser autoplay, initially off. Chromium verified playback continuity during a notification and repeated renders, manual pause, seek, mute, volume, stopping on exit and opt-in autoplay after reload. The layout fit 320, 390, 768 and 1440 pixels. All 17 focused tests passed, and the production shell, scripts and CSS matched the release.
+
 ## Song marketplace controls and horizontal pager
 
 Source 53f82f7 is live as Worker 522f6bc4-6635-4687-98b4-554615c9bc68. Fixed-price listings reuse Songbook preferences, the Owners and Wishlisted views, and playback and playlist controls for owned recordings. The pager keeps Previous, page entry, Go and Next on a single row at the tested widths. All 740 tests passed. Chromium fixtures exercised wishlist and Collection at widths from 320 to 1280 pixels. The production shell and seven updated assets matched the release. User actions were exercised on local fixtures.
