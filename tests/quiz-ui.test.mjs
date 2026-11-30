@@ -107,6 +107,11 @@ function fixture(
       readyFailures--;
       throw Object.assign(Error("Quiz server unavailable"), {status:503});
     }
+    if (gates.has(path+'-first')) {
+      const first = gates.get(path+'-first');
+      gates.delete(path+'-first');
+      await first;
+    }
     if (gates.has(path)) await gates.get(path);
     if (path.startsWith("quiz-session?")) path = b?.action || "quiz-run";
     if (path === 'quiz-song-types') return {counts:{'song-type-in-chanting':100},bests:{}};
@@ -1019,6 +1024,20 @@ test("Chanting opens while its leaderboard is pending and stays playable if it f
   assert.match(f.ui.render(),/Start Quiz/);
 });
 
+test("a lock stalled before delivery is resent with its original text and receipt", {timeout:5000}, async t=>{
+  const f=fixture(t,{transitions:true});
+  await f.start(); await f.advance(2000);
+  const gate=f.hold("quiz-answer-first");
+  try {
+    await f.ui.submit({elements:{answer:{value:"Bocchi the Rock!"}}});
+    const locks=f.calls.filter(c=>c.path==="quiz-answer");
+    assert.equal(locks.length,2);
+    assert.equal(locks[0].key,locks[1].key);
+    assert.deepEqual(locks[0].b,locks[1].b);
+    assert.match(f.node("question").outerHTML,/Correct!/);
+  } finally {gate.release();}
+});
+
 test("a delayed answer acknowledgement reveals the saved grade with one submission", {timeout:5000}, async t=>{
   const f=fixture(t,{transitions:true});
   await f.start();
@@ -1312,7 +1331,7 @@ test("quiz leaderboard highlights the viewer when in Top 20 and appends a highli
   );
 });
 
-test("answer reveal prebuffers and seeks the next song so Next Song plays immediately without a second quiz-ready round trip, while unbuffered transitions reuse the in-flight audio element", async (t) => {
+test("non-session transitions reuse buffered and in-flight audio and arm each song after the next-song reply", async (t) => {
   const f = fixture(t, { transitions: true, prefetch: true });
   await f.start();
   await f.advance(2000);
@@ -1339,11 +1358,11 @@ test("answer reveal prebuffers and seeks the next song so Next Song plays immedi
   await f.ui.click(f.button("data-quiz-action", "quiz-next"));
   await flush();
   const nextCall = f.calls.filter((c) => c.path === "quiz-next").at(-1);
-  assert.equal(nextCall.b.ready, true);
+  assert.equal(nextCall.b.ready, undefined);
   assert.equal(
     f.calls.filter((c) => c.path === "quiz-ready").length,
-    readyCallsBefore,
-    "skips extra quiz-ready round trip when prefetched audio is ready",
+    readyCallsBefore + 1,
+    "arms the server clock after the next-song reply when the client cannot play optimistically",
   );
   assert.equal(
     f.audios.length,
@@ -1373,7 +1392,7 @@ test("answer reveal prebuffers and seeks the next song so Next Song plays immedi
   await flush();
   assert.equal(
     f.calls.filter((c) => c.path === "quiz-ready").length,
-    readyCallsBefore + 1,
+    readyCallsBefore + 2,
   );
   assert.equal(inFlight.plays, 1);
 });
@@ -1428,7 +1447,7 @@ test("failed prebuffered/blob playback releases decoders, recovers once using th
  assert.equal(buffered.src,"");assert.equal(replacement.src,"https://example.com/song-1.mp3");
  await replacement.emit("loadedmetadata");assert.equal(replacement.currentTime,29,"retry seeks past the already elapsed sample time");
  await replacement.emit("canplay");await flush();assert.equal(replacement.plays,1);
- assert.equal(f.calls.filter(c=>c.path==="quiz-ready").length,before,"no clock reset or extra readiness write");
+ assert.equal(f.calls.filter(c=>c.path==="quiz-ready").length,before+1,"one readiness write for song two and no reset on decoder replacement");
  await buffered.emit("error");assert.equal(f.audios.length,3,"retired listeners cannot affect the new player");
  await replacement.emit("error");assert.equal(f.audios.length,3,"automatic recovery is bounded");assert.equal(f.node("quiz-audio-status").textContent,"Audio Could Not Load");
  await f.ui.click(f.button("data-quiz-play"));assert.equal(f.audios.length,4);assert.equal(replacement.src,"");

@@ -1192,7 +1192,7 @@ export function createQuizUI({
       ...(answer !== undefined ? { answer } : {}),
       ...(skip ? { skip: true } : {}),
       ...(action === "quiz-next" &&
-      run &&
+      run?.transport === "session" && run.index < roundCount()-1 &&
       upcoming?.key === run.id + ":" + (run.index + 1) &&
       prefetchReady()
         ? { ready: true }
@@ -1226,20 +1226,29 @@ export function createQuizUI({
     }
     tick();
     try {
-      let result, checkTimer;
+      let result, checkTimer, retry;
+      let checking = true;
+      const sameQuestion = saved => saved?.run?.id === body.run && saved.run.index === body.index && !saved.run.finished;
+      const resend = () => retry ||= call(action, body, move.key);
       const readSaved = () => call(previousRun?.transport === "session"
         ? "quiz-session?run=" + encodeURIComponent(body.run)
         : "quiz-run?quiz=" + encodeURIComponent(body.quiz)).catch(() => null);
       try {
         const submitted = call(action, body, move.key);
-        if (action === "quiz-answer") {
-          // A write can already be durable while its response is still in flight.
+        if (action === "quiz-answer" || instantNext) {
           const confirmed = new Promise(resolve => {
             checkTimer = setTimeout(async () => {
               const saved = await readSaved();
-              if (saved?.run?.id === body.run && saved.run.index === body.index && saved.run.answered)
-                resolve(saved);
-            }, 1800);
+              if (!checking || selected !== body.quiz || pendingMove !== move) return;
+              if (instantNext) {
+                if (saved?.run?.id === body.run && saved.run.index === body.index + 1) resolve(saved);
+              } else if (sameQuestion(saved)) {
+                if (saved.run.answered) resolve(saved);
+                // The POST may be stalled before ingress. Retry the exact lock once;
+                // either delivery uses the same durable receipt and the server's clock.
+                else resend().then(resolve, () => {});
+              }
+            }, action === "quiz-answer" && previousRun.endsAt - serverNow() < 3000 ? 250 : 1000);
           });
           result = await Promise.race([submitted, confirmed]);
         } else result = await submitted;
@@ -1251,17 +1260,22 @@ export function createQuizUI({
           (error.status && !error.retryable && error.status !== 409)
         )
           throw error;
+        checking = false;
         clearTimeout(checkTimer);
         const saved = await readSaved();
-        if (
+        if (action === "quiz-answer" && sameQuestion(saved) && !saved.run.answered &&
+            (retry || error.retryable || error instanceof TypeError) && selected === body.quiz && pendingMove === move) {
+          result = await resend();
+        } else if (
           !saved?.run ||
           saved.run.id !== body.run ||
           (instantNext ? saved.run.index !== body.index + 1
             : !saved.run.answered || saved.run.index !== body.index)
         )
           throw error;
-        result = saved;
+        else result = saved;
       } finally {
+        checking = false;
         clearTimeout(checkTimer);
       }
       if (pendingMove === move) pendingMove = null;
@@ -1451,7 +1465,7 @@ export function createQuizUI({
       bar = document.getElementById("quiz-time-progress");
     text(
       left,
-      lead
+      pendingAction === "quiz-answer" || queuedAnswer ? "Confirming…" : lead
         ? "Starts in " + lead + "s"
         : run.endsAt
           ? Math.ceil(remaining) + "s"

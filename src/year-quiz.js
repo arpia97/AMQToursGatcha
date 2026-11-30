@@ -29,7 +29,7 @@ export async function yearQuizMove(e,player,path,id,body,key,draw,check,arrival)
     const saved=e.one('SELECT input,result FROM receipts WHERE scope=? AND key=?',scope,key);
     if(saved){
       if(saved.input!==JSON.stringify(body))fail('This request ID was used for a different action.',409);
-      return withWallet(JSON.parse(saved.result));
+      return {...withWallet(JSON.parse(saved.result)),now:e.now()};
     }
     prior=current();
   }
@@ -79,10 +79,15 @@ export async function yearQuizMove(e,player,path,id,body,key,draw,check,arrival)
         const best=variant?reward.best:e.one('INSERT INTO year_quiz_bests(player,year,best) VALUES(?,?,?) ON CONFLICT(player,year) DO UPDATE SET best=MAX(best,excluded.best) RETURNING best',player,year,score).best;
         run.finished=true;
         run.reward={...reward,best,total};
-      }else advanceQuizRun(run,path,body,e.now(),arrival);
+      }else {
+        // Drawn quizzes wait for Next to return before adopting the buffered audio.
+        // Only the following quiz-ready may arm that question, including for older clients.
+        advanceQuizRun(run,path,path==='quiz-next'?{...body,ready:false}:body,e.now(),arrival);
+      }
     }
     e.quiz.persist(player,id,run);
     return view(run);
   });
-  return withWallet(result);
+  // A retried receipt contains the original move time. Clock sync needs the current time.
+  return {...withWallet(result),now:e.now()};
 }

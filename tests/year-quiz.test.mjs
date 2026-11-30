@@ -60,9 +60,16 @@ test('Year Quiz grades alternatives and pays only score improvements and the fir
       const reveal=await call('quiz-answer',{...ref,answer:correct?'Alt':'miss'});
       assert.equal(reveal.run.correct,correct);
       const key=crypto.randomUUID();
-      final=await call('quiz-next',ref,key);
+      const nextBody={...ref,ready:true};
+      final=await call('quiz-next',nextBody,key);
+      if(index===0){
+        now+=8000;
+        const replay=await call('quiz-next',nextBody,key);
+        assert.equal(replay.now,now);
+        assert.equal(replay.run.endsAt,null,'a delayed Next reply cannot consume the next answer window');
+      }
       if(index===19)assert.equal(final.run.finished,false);
-      if(index===29)assert.deepEqual(await call('quiz-next',ref,key),final);
+      if(index===29)assert.deepEqual(await call('quiz-next',nextBody,key),final);
     }
     assert.equal(final.run.history.length,30);
     return final;
