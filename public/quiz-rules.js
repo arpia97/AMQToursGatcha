@@ -32,6 +32,8 @@ export const quizAnswerKey = (s) =>
 // AMQ and AMQ+ spellings sharing an anime ID. Keep edition punctuation and
 // ambiguous pairs such as Candy Boy / Candy☆Boy distinct.
 const starAliases = new Map([
+  // Both star spellings have exactly the same owners (ANN 327, 492, 7163).
+  ["kimagure orange★road", "kimagure orange☆road"],
   ["kaminari boy pikkari★bee", "kaminari boy pikkaribee"],
   ["mad★bull 34", "mad bull 34"],
   ["magical☆shopping arcade abenobashi", "magical shopping arcade abenobashi"],
