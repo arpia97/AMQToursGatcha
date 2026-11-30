@@ -61,9 +61,9 @@ try { if (storage.getItem("amqtours-title-mode") === "english") titleMode = "eng
 const icon = (path) => '<svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
 const gachaHref = (path = "") => new URL(path, assets).pathname;
 const playerProfileHref = id => gachaHref("player/" + encodeURIComponent(id));
-async function api(path, body, key, { signal, headers = {} } = {}) {
+async function api(path, body, key, { signal, headers = {}, priority } = {}) {
   const response = await fetch(new URL(path, apiBase), {
-    method: body ? "POST" : "GET", credentials: "same-origin", signal: signal || AbortSignal.timeout(12000),
+    method: body ? "POST" : "GET", credentials: "same-origin", priority, signal: signal || AbortSignal.timeout(12000),
     headers: { ...headers, ...(body ? { "Content-Type": "application/json", "Idempotency-Key": key || crypto.randomUUID() } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -264,7 +264,7 @@ const loadOverview=loadOnce(async()=>{
   const [module]=await Promise.all([import('../play-overview.js?v=compact-overview-status'),loadStylesheet(new URL('../play-overview.css?v=centered-overview',import.meta.url))]);
   return module.mountPlayOverview;
 });
-const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=chanting"));
+const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=answer-lock"));
 const loadMultiplayerStyles = loadOnce(() => loadStylesheet(new URL("../play-song.css?v=stable-round", import.meta.url)));
 const loadMultiplayer = loadOnce(async () => {
   const [{ createSongArtistUI }] = await Promise.all([

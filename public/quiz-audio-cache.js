@@ -10,7 +10,7 @@ export function quizAudioMirrors(source, server) {
   return [...new Set([server, ...QUIZ_SERVERS].map(region => quizAudioUrl(source, region)))];
 }
 
-async function downloadAudio(url, server, fetcher, signal) {
+async function downloadAudio(url, server, fetcher, signal, priority) {
   let failure;
   for (const mirror of quizAudioMirrors(url, server)) {
     signal?.throwIfAborted();
@@ -18,7 +18,7 @@ async function downloadAudio(url, server, fetcher, signal) {
       const timeout = AbortSignal.timeout(30000);
       const response = await fetcher(mirror, {
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store",
+        priority, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store",
       });
       if (!response.ok) {
         await response.body?.cancel();
@@ -53,7 +53,7 @@ export function createQuizAudioCache({
       for (const f of files.values()) revokeUrl(f.url);
       files.clear();
     },
-    async prepare(sources, server, { signal, onProgress = () => {} } = {}) {
+    async prepare(sources, server, { signal, priority, onProgress = () => {} } = {}) {
       const urls = [...new Set(sources.map((s) => quizAudioUrl(s, server)))];
       let cursor = 0,
         loaded = urls.filter((u) => files.has(u)).length,
@@ -67,7 +67,7 @@ export function createQuizAudioCache({
           const url = urls[cursor++];
           if (files.has(url)) continue;
           try {
-            const blob = await downloadAudio(url, server, fetcher, signal);
+            const blob = await downloadAudio(url, server, fetcher, signal, priority);
             signal?.throwIfAborted();
             // These are validated MP3 sources. Generic/legacy MIME headers
             // must not become an unsupported blob source in Firefox.
@@ -105,7 +105,7 @@ export function createRollingQuizAudio(makeCache=createQuizAudioCache) {
       if(entry.controller.signal.aborted)continue;
       active++;
       const timeout=setTimeout(()=>entry.controller.abort(),15000);
-      entry.pending=entry.cache.prepare([entry.source],entry.server,{signal:entry.controller.signal})
+      entry.pending=entry.cache.prepare([entry.source],entry.server,{signal:entry.controller.signal,priority:'low'})
         .catch(()=>{}).finally(()=>{
           clearTimeout(timeout);
           active--;

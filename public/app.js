@@ -784,7 +784,7 @@ const workingTitlePopovers = installDetailPopovers(document);
 let quizUI, arcadePage;
 const quizPlaying = () => page() === "quiz" && quizUI?.active();
 const loadQuizUI = loadOnce(async () => {
-  const { createQuizUI } = await import("./quiz-ui.js?v=audio-recovery");
+  const { createQuizUI } = await import("./quiz-ui.js?v=answer-lock");
   return quizUI = createQuizUI({
     gachaLayout: true,
     api,
@@ -2152,7 +2152,7 @@ function ensureCollectorCounts() {
     });
 }
 const pendingReads = new Map();
-async function api(path, body, key, { signal, headers: extraHeaders = {} } = {}) {
+async function api(path, body, key, { signal, headers: extraHeaders = {}, priority } = {}) {
   if (demo && path === "quizzes") return { quizzes: [] };
   if (demo) return demo.request(path, body);
   if (!body && !signal && pendingReads.has(path)) return pendingReads.get(path);
@@ -2168,7 +2168,7 @@ async function api(path, body, key, { signal, headers: extraHeaders = {} } = {})
       },
       body: body ? JSON.stringify(body) : undefined,
       credentials: "same-origin",
-      signal,
+      signal, priority,
     });
     return readApiResponse(res);
   })();

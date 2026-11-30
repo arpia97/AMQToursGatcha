@@ -24,6 +24,7 @@ function fixture(
     transitions = false,
     prefetch = false,
     fastSession = false,
+    yearTab = false,
     history = [],
     hotkeys = {},
     responseLag = {},
@@ -108,6 +109,8 @@ function fixture(
     }
     if (gates.has(path)) await gates.get(path);
     if (path.startsWith("quiz-session?")) path = b?.action || "quiz-run";
+    if (path === 'quiz-song-types') return {counts:{'song-type-in-chanting':100},bests:{}};
+    if (path === 'play-catalog') return {anime:['Bocchi the Rock!']};
     if (path === "quizzes") return { quizzes: [quiz] };
     if (path.startsWith("quiz-leaderboard"))
       return {
@@ -230,6 +233,7 @@ function fixture(
       throw Object.assign(Error("The response was lost"), { retryable: true });
     }
     const response = { now, run };
+    if (gates.has(path+'-reply')) await gates.get(path+'-reply');
     now += responseLag[path] || 0;
     return response;
   };
@@ -237,6 +241,7 @@ function fixture(
     api,
     animeTitle,
     prepareTitles,
+    yearTab,
     audioCache,
     escape,
     getState: () => ({ me: { id: "host", quiz_hotkeys: hotkeys } }),
@@ -295,6 +300,7 @@ function fixture(
   const button = (name, value = "") => ({
     hasAttribute: (k) => k === name,
     dataset: {
+      quizCategory: value,
       quizOpen: value,
       quizAction: value,
       quizAnswerOption: value,
@@ -997,6 +1003,32 @@ test("Competitive loading completes before starting the scored clock and cancell
   await restart;
   assert.equal(signal.aborted, true);
   assert.equal(f.calls.filter((c) => c.path === "quiz-restart").length, 0);
+});
+
+test("Chanting opens while its leaderboard is pending and stays playable if it fails", {timeout:5000}, async t=>{
+  const f=fixture(t,{yearTab:true});
+  await f.ui.click(f.button('data-quiz-category','song-type'));
+  await f.ui.click(f.button('data-st-agony'));
+  const id='song-type-in-chanting';
+  const gate=f.hold('quiz-leaderboard?quiz='+id+'&page=1');
+  await f.ui.click(f.button('data-quiz-open',id));
+  assert.match(f.ui.render(),/Start Quiz/);
+  gate.reject(Error('That quiz is not available.'));
+  await flush();
+  assert.match(f.ui.render(),/Leaderboard temporarily unavailable/);
+  assert.match(f.ui.render(),/Start Quiz/);
+});
+
+test("a delayed answer acknowledgement reveals the saved grade with one submission", {timeout:5000}, async t=>{
+  const f=fixture(t,{transitions:true});
+  await f.start();
+  await f.advance(2000);
+  const gate=f.hold("quiz-answer-reply");
+  try{
+    await f.ui.submit({elements:{answer:{value:"Bocchi the Rock!"}}});
+    assert.match(f.node("question").outerHTML,/Correct!/);
+    assert.equal(f.calls.filter(c=>c.path==="quiz-answer").length,1);
+  }finally{gate.release();}
 });
 
 test("Quiz transitions patch only the question; readiness keeps the existing form and pending/failing actions unlock safely", async (t) => {

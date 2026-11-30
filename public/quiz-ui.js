@@ -11,7 +11,7 @@ import {
   quizAudioMirrors,
   createQuizAudioCache,
   createRollingQuizAudio,
-} from "./quiz-audio-cache.js?v=audio-recovery";
+} from "./quiz-audio-cache.js?v=answer-lock";
 import { quizDuration } from "./quiz-time.js";
 import { quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js?v=chanting";
 import { quizAnswerOptions } from "./quiz-autocomplete.js";
@@ -169,6 +169,7 @@ export function createQuizUI({
         "</strong></span>"
       : "";
   async function call(path, body, key) {
+    const priority = path === "quiz-answer" ? "high" : "auto";
     if (run?.transport === "session" && ["quiz-ready", "quiz-answer", "quiz-next"].includes(path)
         && !(path === "quiz-next" && body.index === roundCount()-1)) {
       body = { ...body, action: path };
@@ -180,7 +181,7 @@ export function createQuizUI({
       deadline = setTimeout(() => controller.abort(), ["quiz-years","quiz-song-types"].includes(path)||drawnQuiz()&&["play-catalog","quiz-start","quiz-restart"].includes(path)?60000:12000);
     try {
       const result = await api(path, body, key, {
-        signal: controller.signal,
+        signal: controller.signal, priority,
         ...(path.startsWith("quiz-session?") && run?.sessionTicket
           ? { headers: { "X-Quiz-Session": run.sessionTicket } } : {}),
       }),
@@ -407,9 +408,16 @@ export function createQuizUI({
       if(category==='year')await loadYears();else await loadSongTypes();
       if(isType()){
         const id=selected;
-        const board=await call('quiz-leaderboard?quiz='+id+'&page=1'+(friendsOnly?'&friends=1':''));
-        if(selected!==id)return;
-        leaderboardData=board;
+        const version=++leaderboardFilterVersion;
+        leaderboardData={loading:true};
+        void call('quiz-leaderboard?quiz='+id+'&page=1'+(friendsOnly?'&friends=1':''))
+          .catch(()=>({unavailable:true}))
+          .then(board=>{
+            if(selected!==id || version!==leaderboardFilterVersion)return;
+            leaderboardData=board;
+            const panel=document.querySelector('.quiz-play-layout > .quiz-leaderboard');
+            if(panel)panel.outerHTML=leaderboardHTML();
+          });
       }
       if(drawnQuiz()&&getState().me){
         const id=selected;
@@ -615,7 +623,8 @@ export function createQuizUI({
         ? '<div class="table-wrap"' + ((gachaLayout || run?.finished) ? ' tabindex="0" role="region" aria-label="Scroll leaderboard scores"' : '') + '><table><thead><tr><th>#</th><th>Player</th><th>Best Score</th><th>Time Taken</th></tr></thead><tbody>' +
           rows +
           "</tbody></table></div>"
-        : '<p class="notice">No completed scores yet.</p>') +
+        : data?.loading ? '<p class="notice">Loading scores…</p>'
+          : data?.unavailable ? '<p class="notice">Leaderboard temporarily unavailable.</p>' : '<p class="notice">No completed scores yet.</p>') +
       "</aside>"
     );
   }
@@ -1215,9 +1224,23 @@ export function createQuizUI({
     }
     tick();
     try {
-      let result;
+      let result, checkTimer;
+      const readSaved = () => call(previousRun?.transport === "session"
+        ? "quiz-session?run=" + encodeURIComponent(body.run)
+        : "quiz-run?quiz=" + encodeURIComponent(body.quiz)).catch(() => null);
       try {
-        result = await call(action, body, move.key);
+        const submitted = call(action, body, move.key);
+        if (action === "quiz-answer") {
+          // A write can already be durable while its response is still in flight.
+          const confirmed = new Promise(resolve => {
+            checkTimer = setTimeout(async () => {
+              const saved = await readSaved();
+              if (saved?.run?.id === body.run && saved.run.index === body.index && saved.run.answered)
+                resolve(saved);
+            }, 1800);
+          });
+          result = await Promise.race([submitted, confirmed]);
+        } else result = await submitted;
       } catch (error) {
         // A lost response does not mean the answer failed to save. Read the
         // authoritative reveal instead of posting another answer or guessing.
@@ -1226,11 +1249,8 @@ export function createQuizUI({
           (error.status && !error.retryable && error.status !== 409)
         )
           throw error;
-        const saved = await call(
-          previousRun?.transport === "session"
-            ? "quiz-session?run=" + encodeURIComponent(body.run)
-            : "quiz-run?quiz=" + encodeURIComponent(body.quiz),
-        ).catch(() => null);
+        clearTimeout(checkTimer);
+        const saved = await readSaved();
         if (
           !saved?.run ||
           saved.run.id !== body.run ||
@@ -1239,6 +1259,8 @@ export function createQuizUI({
         )
           throw error;
         result = saved;
+      } finally {
+        clearTimeout(checkTimer);
       }
       if (pendingMove === move) pendingMove = null;
       if (selected !== body.quiz) return;
