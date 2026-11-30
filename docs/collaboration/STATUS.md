@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Live Patreon fulfillment verified
+
+November 30, 2026 (KST). Production has 38 linked AMQ Tours accounts and 29 current paid Patreon entitlements. A read-only check found 27 accounts with no manual Donator grant or unrevoked PayPal sale. All 27 have a claimed weekly Donator bonus and a positive sign-in catch-up ledger entry on their linked account. A sample account from that group returned Donator on its live public profile and rendered the SSS badge using the profile title renderer. This supersedes the earlier pending activation and real-member checks. No new charge, OAuth authorization or provider webhook was initiated.
+
 ## Quiz lock delivery and drawn quiz deadlines
 
 Source 4fec506 deployed as Worker 7a9a5c26-62ad-40ca-878f-cbd264812e0d. Play serves the updated shell and quiz client. All 744 tests passed, including delayed transition, stalled upload, saved answer recovery and existing late-answer checks. Year and Song Type timers arm on audio readiness. Slow answer delivery can retry the exact request once with the same receipt key. No production quiz attempts were created.
