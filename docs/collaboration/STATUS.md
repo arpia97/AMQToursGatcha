@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Song list screenshots
+
+3b4ef44 deployed as Worker efc1c72d-b333-48d0-b6b3-1e1b555198ae. Both production shells and six song-list modules returned the release markers. 54 focused tests passed, source syntax and the Wrangler dry run passed. A local Chromium test with a clipboard adapter verified a 100-song PNG from the multiplayer dialog, phone-width Play History and an actual PNG download when clipboard access was denied. This update changes browser assets only.
+
 ## Quiz answer confirmation and Chanting entry
 
 Source 34cc51a is live on Worker 6475aec0-78d3-4111-94e9-4fcd319b4dee. Delayed answer replies can recover the saved result after 1.8 seconds without resubmission. Song Type entry loads independently of the leaderboard. All 55 targeted tests passed. Verified production serves both updated shells, the confirmation logic and background preload priorities. The live Chanting directory reports 100 songs and its leaderboard responded successfully.
