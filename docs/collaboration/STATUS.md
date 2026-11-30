@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Kimagure Orange Road grading
+
+Source de62194 is live on Worker 57de1d22-cb0c-4b1a-b650-bed8782c8683. The live shared rules asset contains the verified star alias. All 743 tests passed and all eight catalogued star-style pairs now agree in both Quiz and Play. Checked the upstream AMQ master list and the AMQ+ recording for Choose Me.
+
 ## Song list screenshots
 
 3b4ef44 deployed as Worker efc1c72d-b333-48d0-b6b3-1e1b555198ae. Both production shells and six song-list modules returned the release markers. 54 focused tests passed, source syntax and the Wrangler dry run passed. A local Chromium test with a clipboard adapter verified a 100-song PNG from the multiplayer dialog, phone-width Play History and an actual PNG download when clipboard access was denied. This update changes browser assets only.
