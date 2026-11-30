@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Quiz lock delivery and drawn quiz deadlines
+
+Source 4fec506 deployed as Worker 7a9a5c26-62ad-40ca-878f-cbd264812e0d. Play serves the updated shell and quiz client. All 744 tests passed, including delayed transition, stalled upload, saved answer recovery and existing late-answer checks. Year and Song Type timers arm on audio readiness. Slow answer delivery can retry the exact request once with the same receipt key. No production quiz attempts were created.
+
 ## Kimagure Orange Road grading
 
 Source de62194 is live on Worker 57de1d22-cb0c-4b1a-b650-bed8782c8683. The live shared rules asset contains the verified star alias. All 743 tests passed and all eight catalogued star-style pairs now agree in both Quiz and Play. Checked the upstream AMQ master list and the AMQ+ recording for Choose Me.
