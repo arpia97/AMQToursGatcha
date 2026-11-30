@@ -30,17 +30,18 @@ export function createTradesUI(h, ui) {
     return `<div class="collect-card trade-card-mini tier-${rarityClass(c.rarity)} ${cardFrameClass(level)}">${cardAura(level)}${image(c)}<div><strong>${e(c.name)}</strong><span>${e(c.kind === "seiyuu" ? "Seiyuu" : "Character")} · ${e(c.rarity || "Pending")} · ${enhancementBadge(level)}${extra ? ` · +${n(extra)} Spares` : ""}</span><small>${e(series(c))}</small>${showWishlist && s.me ? wishlistButton(c, s.wishlist || [], e, s) : ""}</div></div>`;
   };
   const listedItem=l=>l.song?`<div class="trade-song-mini">${songPoster(l.song)}<div><strong>${e(l.song.title)}</strong><small>${e(l.song.artist)} · ${e(l.song.anime?.[0]?.name||'')}</small></div></div>`:card(l.card,l.level);
+  const itemNoun = (items) => items.some(c => c.song) ? (items.length === 1 ? "Item" : "Items") : (items.length === 1 ? "Card" : "Cards");
   const offerCards = (o) =>
     o.cards?.length ? o.cards : [{ card: o.card, level: o.level }];
   const offer = (o) =>
     '<div class="trade-offer-cards"><p class="form-hint">' +
     offerCards(o).length +
     " " +
-    (offerCards(o).length === 1 ? "Card" : "Cards") +
+    itemNoun(offerCards(o)) +
     (Number(o.credits) > 0 ? " + ✦ " + n(o.credits) + " Credits" : "") +
     "</p>" +
     offerCards(o)
-      .map((c) => card(c.card, c.level, c.extra_copies, true))
+      .map((c) => c.song ? listedItem(c) : card(c.card, c.level, c.extra_copies, true))
       .join("") +
     (Number(o.credits) > 0
       ? '<div class="trade-offer-credits"><span class="money">+✦ ' +
@@ -58,7 +59,7 @@ export function createTradesUI(h, ui) {
       role = ui.tradeRole || "",
       sort = ui.tradeSort || "newest",
       noResults = !!query && data?.query === query.trim() && !data.items.length;
-    const head = `<div class="section-head"><h2>${kind==="song"?"Song Trades":"Card Trades"}</h2>${kind==="song"?btn("List a Song","songbook-owned",'data-venue="trade"',"mint"):btn("List a Card", "trade-new", "", "mint")}</div><p class="subtext">Offer up to 10 card copies alongside optional credits for one listed ${kind==="song"?"song":"card"}. The lister chooses an offer. All cards and offered credits are held until the trade ends; withdrawing returns them. No credit fee.</p><div class="tabs trade-views" role="group" aria-label="Trade views">${[
+    const head = `<div class="section-head"><h2>${kind==="song"?"Song Trades":"Card Trades"}</h2>${kind==="song"?btn("List a Song","songbook-owned",'data-venue="trade"',"mint"):btn("List a Card", "trade-new", "", "mint")}</div><p class="subtext">Offer up to 10 songs or card copies alongside optional credits for one listed ${kind==="song"?"song":"card"}. The lister chooses an offer. All offered items and credits are held until the trade ends; withdrawing returns them. No credit fee.</p><div class="tabs trade-views" role="group" aria-label="Trade views">${[
       ["browse", "Browse Trades"],
       ["listings", "Your Trade Listings"],
       ["offers", "Your Offers"],
@@ -144,6 +145,8 @@ export function createTradesUI(h, ui) {
       page: 1,
       selected: null,
       bundle: [],
+      songData: null,
+      songQuery: "",
       credits: 0,
     };
   }
@@ -154,7 +157,7 @@ export function createTradesUI(h, ui) {
     if (!item) throw Error("This card is no longer available to trade.");
     if (picker.listing) {
       if (picker.bundle.length >= 10)
-        throw Error("You can offer up to 10 card copies.");
+        throw Error("You can offer up to 10 items.");
       const used = picker.bundle.filter((c) => c.card === id),
         extra = used.filter((c) => c.variant === "extra").length;
       if (used.length >= item.copies)
@@ -172,6 +175,26 @@ export function createTradesUI(h, ui) {
       variant: item.copies > 1 ? "extra" : "card",
       expectedLevel: item.copies > 1 ? 1 : item.level,
     };
+  }
+  async function loadSongs(api) {
+    const current = picker;
+    if (current?.kind !== 'song') return;
+    const params = new URLSearchParams({owned:'1', q:current.songQuery, page:current.page});
+    const request = Symbol();
+    current.request = request;
+    const data = await api('songbook?' + params);
+    if (picker === current && current.request === request && current.kind === 'song') current.songData = data;
+  }
+  function chooseSong(id) {
+    const song = picker.songData?.rows.find(row => row.id === id);
+    if (!song || song.protected || song.listed) throw Error('This song is unavailable to trade.');
+    if (picker.bundle.some(row => row.song === id)) throw Error('This song is already in your offer.');
+    const item = {song:id, recording:song};
+    if (!picker.listing) picker.selected = item;
+    else {
+      if (picker.bundle.length >= 10) throw Error('You can offer up to 10 items.');
+      picker.bundle.push(item);
+    }
   }
   function variant(value, index = null) {
     if (index !== null) {
@@ -215,6 +238,7 @@ export function createTradesUI(h, ui) {
       picker &&
       [
         "query",
+        "songQuery",
         "kind",
         "rarity",
         "role",
@@ -225,6 +249,8 @@ export function createTradesUI(h, ui) {
       ].includes(key)
     ) {
       picker[key] = value;
+      picker.songData = null;
+      picker.request = null;
       if (key === "kind" && value !== "character") picker.role = "";
       if (key === "showProtected") ui.tradePickerShowProtected = !!value;
       if (key !== "page") picker.page = 1;
@@ -239,7 +265,7 @@ export function createTradesUI(h, ui) {
     "Send Offer · " +
     (picker?.bundle?.length || 0) +
     " " +
-    (picker?.bundle?.length === 1 ? "Card" : "Cards") +
+    itemNoun(picker?.bundle || []) +
     (picker?.credits > 0 ? " + ✦ " + n(picker.credits) : "");
   function payload() {
     if (
@@ -247,7 +273,7 @@ export function createTradesUI(h, ui) {
       picker.owner !== getState().me?.id ||
       (picker.listing ? !picker.bundle.length : !picker.selected)
     )
-      throw Error("Choose a card from your current account.");
+      throw Error("Choose an item from your current account.");
     let credits = picker.credits || 0;
     if (typeof document !== "undefined") {
       const input = document.getElementById("trade-offer-credits");
@@ -266,16 +292,22 @@ export function createTradesUI(h, ui) {
       body: picker.listing
         ? {
             listing: picker.listing.id,
-            cards: picker.bundle.map((c) => ({ ...c })),
+            cards: picker.bundle.map(c => c.song ? {song:c.song} : {...c}),
             ...(credits > 0 ? { credits } : {}),
           }
-        : { ...picker.selected },
+        : picker.selected.song ? {song:picker.selected.song} : { ...picker.selected },
     };
   }
   function renderPicker() {
     const s = getState(),
       selected = picker.selected;
     const intro = `<h2>${picker.listing ? "Build Your Offer" : "List a Card for Trade"}</h2>${picker.listing ? `<p class="subtext">You want</p>${listedItem(picker.listing)}` : ""}`;
+    if (selected?.song && !picker.listing) {
+      return '<h2>List a Song for Trade</h2>' + listedItem({song:selected.recording}) +
+        '<form id="trade-card-form" class="stack"><div class="form-error" role="alert"></div>' +
+        btn('Choose Another Song','trade-picker-back','type="button"','secondary') +
+        '<button class="button mint" type="submit">List for Trade</button></form>';
+    }
     if (selected && !picker.listing) {
       const item = s.inventory.find((i) => i.card === selected.card);
       return (
@@ -287,9 +319,10 @@ export function createTradesUI(h, ui) {
     const basket = picker.listing
       ? '<section class="trade-bundle" aria-label="Your Offer"><div class="section-head"><h3>Your Offer</h3><span class="subtext">' +
         bundle.length +
-        " / 10 Cards</span></div>" +
+        (bundle.some(c => c.song) ? " / 10 Items</span></div>" : " / 10 Cards</span></div>") +
         bundle
           .map((c, index) => {
+            if (c.song) return '<div class="trade-bundle-item">' + listedItem({song:c.recording}) + btn("Remove", "trade-remove", `type="button" data-index="${index}"`, "secondary") + "</div>";
             const item = s.inventory.find((i) => i.card === c.card),
               others = bundle.filter(
                 (other, i) => i !== index && other.card === c.card,
@@ -337,7 +370,7 @@ export function createTradesUI(h, ui) {
           .join("") +
         (bundle.length
           ? ""
-          : '<p class="subtext">Choose cards below. Click the same card again to add another available copy.</p>') +
+          : '<p class="subtext">Choose cards or songs below. Click the same card again to add another available copy.</p>') +
         '<form id="trade-card-form">' +
         '<div class="trade-credit-field">' +
         '<label for="trade-offer-credits"><strong>Offer Credits (Optional)</strong><span class="subtext">Available: ✦ ' +
@@ -358,6 +391,22 @@ export function createTradesUI(h, ui) {
         submitLabel() +
         "</button></form></section>"
       : "";
+    if (picker.kind === 'song') {
+      const data = picker.songData;
+      const options = [['','All Cards'],['character','Characters'],['seiyuu','Seiyuus'],['song','Songs']];
+      const filters = '<div class="trade-picker-filters"><select id="trade-picker-kind" aria-label="Item type">' +
+        options.map(([v,label]) => '<option value="'+v+'" '+(v==='song'?'selected':'')+'>'+label+'</option>').join('') +
+        '</select><form id="trade-song-search"><input name="q" class="search" aria-label="Search your songs" placeholder="Song, artist or anime" value="'+e(picker.songQuery)+'"><button class="button secondary">Search</button></form></div>';
+      if (!data) return intro + basket + filters + '<p data-trade-song-loading role="status">Loading songs…</p>';
+      const rows = data.rows.map(song => {
+        const reason = song.listed ? 'Already held' : song.protected ? 'Protected' : bundle.some(c => c.song === song.id) ? 'Added' : '';
+        return '<button type="button" class="trade-picker-card" data-action="trade-song" data-id="'+song.id+'" '+
+          (reason || bundle.length>=10 ? 'disabled':'')+'>'+listedItem({song})+(reason ? '<span>'+reason+'</span>' : '')+'</button>';
+      });
+      return intro + basket + filters + '<div class="trade-picker-grid">'+ (rows.join('') || '<p>No matching songs.</p>') +
+        '</div><div class="toolbar">'+btn('← Previous','trade-picker-prev',data.page<=1?'disabled':'','secondary')+
+        '<span>Page '+data.page+'</span>'+btn('Next →','trade-picker-next',data.hasMore?'':'disabled','secondary')+'</div>';
+    }
     const available = (i) =>
       i.copies -
       (picker.listing ? bundle.filter((c) => c.card === i.card).length : 0);
@@ -430,12 +479,16 @@ export function createTradesUI(h, ui) {
   };
   const turn = (delta) => {
     picker.page = Math.max(1, picker.page + delta);
+    picker.songData = null;
   };
   return {
     render,
     openPicker,
     renderPicker,
     choose,
+    chooseSong,
+    loadSongs,
+    listedItem,
     variant,
     filter,
     setCredits,

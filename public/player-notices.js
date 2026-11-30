@@ -44,7 +44,7 @@ export function noticeCopy(notice) {
           (notice.metadata?.name || "A collector") +
           " offered " +
           (notice.metadata?.count || 1) +
-          " card(s)" +
+          (notice.metadata?.songCount ? " item(s)" : " card(s)") +
           (Number(notice.credits) > 0
             ? " and " + Number(notice.credits).toLocaleString("en-US") + " credits"
             : "") +

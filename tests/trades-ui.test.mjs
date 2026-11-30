@@ -71,6 +71,27 @@ test("trade picker includes both types, excludes protection, searches and select
   c.back();
   assert.throws(() => c.payload(), /Choose/);
 });
+test("song picker uses the owned song page and keeps recording titles in the basket and confirmation", async () => {
+  const {component:c}=fixture();
+  c.openPicker({id:5, song:{title:"Listed track",artist:"Artist",anime:[]}});
+  c.filter("kind","song");
+  await c.loadSongs(async path=>{
+    assert.match(path,/owned=1/);
+    return {page:1, rows:[
+      {id:7,title:"Offered track",artist:"Artist",anime:[]},
+      {id:8,title:"Locked track",protected:true,artist:"Artist",anime:[]}
+    ]};
+  });
+  assert.match(c.renderPicker(),/Offered track/);
+  assert.throws(()=>c.chooseSong(8),/unavailable/);
+  c.chooseSong(7);
+  assert.throws(()=>c.chooseSong(7),/already/);
+  c.filter("kind","character");
+  assert.match(c.renderPicker(),/Offered track/);
+  assert.deepEqual(c.payload().body,{listing:5,cards:[{song:7}]});
+  assert.match(c.offer({cards:[{song:{title:"Offered track",artist:"Artist"}}]}),/Offered track/);
+  assert.match(c.listedItem({song:{title:"Listed track",artist:"Artist"}}),/Listed track/);
+});
 test("offer payload locks listing and player; rendered owner controls and statuses are contextual", () => {
   const { component: c, ui, s } = fixture(),
     listing = {

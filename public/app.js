@@ -54,7 +54,7 @@ import { createTitleOrderEditor } from "./title-order.js";
 import { loadOnce, loadStylesheet } from "./route-resources.js";
 import { loadQuizTitleDisplay, quizAnimeTitle } from "./quiz-title-display.js";
 import { pageErrorHTML } from "./page-error.js";
-import { createTradesUI } from "./trades-ui.js?v=song-list";
+import { createTradesUI } from "./trades-ui.js?v=song-offers";
 import { createShowcaseEditor } from "./showcase-order.js";
 import {
   createWishlistEditor,
@@ -846,6 +846,18 @@ const tradesUI = createTradesUI(
   },
   ui,
 );
+async function refreshTradePicker() {
+  const body = $("#modal-body");
+  body.innerHTML = tradesUI.renderPicker();
+  const loading = body.querySelector('[data-trade-song-loading]');
+  if (!loading) return;
+  try {
+    await tradesUI.loadSongs(api);
+    if (loading.isConnected) body.innerHTML = tradesUI.renderPicker();
+  } catch (error) {
+    if (loading.isConnected) loading.textContent = error.message;
+  }
+}
 installAnimeDetails(api,escape);
 const features = createFeatures(
   {
@@ -1113,7 +1125,7 @@ document.addEventListener("change", (event) => {
   }
   if (event.target.id === "trade-picker-kind") {
     tradesUI.filter("kind", event.target.value);
-    $("#modal-body").innerHTML = tradesUI.renderPicker();
+    void refreshTradePicker();
   }
   if (event.target.id === "trade-picker-rarity") {
     tradesUI.filter("rarity", event.target.value);
@@ -3384,6 +3396,7 @@ async function handleFeatureClick(a, t) {
       if (
         [
           "trade-card",
+          "trade-song",
           "trade-remove",
           "trade-picker-back",
           "trade-picker-prev",
@@ -3392,10 +3405,11 @@ async function handleFeatureClick(a, t) {
       ) {
         if (busy) return true;
         if (a === "trade-card") tradesUI.choose(t.dataset.id);
+        else if (a === "trade-song") tradesUI.chooseSong(Number(t.dataset.id));
         else if (a === "trade-remove") tradesUI.remove(Number(t.dataset.index));
         else if (a === "trade-picker-back") tradesUI.back();
         else tradesUI.turn(a === "trade-picker-next" ? 1 : -1);
-        $("#modal-body").innerHTML = tradesUI.renderPicker();
+        await refreshTradePicker();
         return true;
       }
       if (a === "trade-unprotect-offer" || a === "trade-unprotect-only") {
@@ -3448,14 +3462,14 @@ async function handleFeatureClick(a, t) {
         const detail =
           a === "trade-accept"
             ? '<p class="subtext">You give</p>' +
-              tradesUI.card(listing.card, listing.level) +
+              tradesUI.listedItem(listing) +
               '<p class="subtext">You receive</p>' +
               tradesUI.offer(offer) +
-              "<p>All cards" +
+              "<p>All items" +
               (Number(offer?.credits) > 0 ? " and offered credits" : "") +
               " transfer immediately. All other offers are returned. This trade is final.</p>"
             : "<p>The held " +
-              (a === "trade-cancel" ? "cards and all offered cards/credits are" : "cards and credits are") +
+              (a === "trade-cancel" ? "listing and all offers are" : "items and credits are") +
               " returned to their owners.</p>";
         modal(
           "<h2>" +
@@ -4288,6 +4302,11 @@ async function handleFeatureSubmit(f, b) {
     } catch (err) {
       f.querySelector(".form-error").textContent = err.message;
     }
+    return true;
+  }
+  if (formIdentifier(f) === "trade-song-search") {
+    tradesUI.filter("songQuery", b.q || "");
+    await refreshTradePicker();
     return true;
   }
   if (formIdentifier(f) === "trade-card-form") {

@@ -13,6 +13,8 @@ export class Trades {
     for (const sql of SCHEMA.split(";").filter((s) => s.trim())) e.run(sql);
     if(!e.all("PRAGMA table_info(trade_listings)").some(c=>c.name==='song_info'))
       e.run("ALTER TABLE trade_listings ADD COLUMN song_info TEXT");
+    if (!e.all('PRAGMA table_info(trade_offer_cards)').some(c => c.name === 'song_info'))
+      e.run('ALTER TABLE trade_offer_cards ADD COLUMN song_info TEXT');
     if (
       !e
         .all("PRAGMA table_info(trade_offers)")
@@ -61,18 +63,18 @@ export class Trades {
     if (!rows.length) return [];
     const bundles = new Map();
     for (const c of this.e.all(
-      `SELECT offer,card FROM trade_offer_cards WHERE offer IN (${rows.map(() => "?").join(",")}) ORDER BY offer,position`,
+      `SELECT offer,card,song_info FROM trade_offer_cards WHERE offer IN (${rows.map(() => "?").join(",")}) ORDER BY offer,position`,
       ...rows.map(r => r.offer_id),
     )) {
       if (!bundles.has(c.offer)) bundles.set(c.offer, []);
-      bundles.get(c.offer).push(c.card);
+      bundles.get(c.offer).push(c);
     }
-    const ids = [...new Set(rows.flatMap(r => [r.card, ...(bundles.get(r.offer_id) || [r.offered_card])]))];
+    const ids = [...new Set(rows.flatMap(r => [r.card, ...(bundles.get(r.offer_id)?.filter(c => !c.song_info).map(c => c.card) || [r.offered_card])]))];
     const names = new Map(this.e.catalogStore.cards(ids).map(c => [c.id, c.name]));
     return rows.map(r => {
       const seller = r.seller === player;
       const listed = [r.song_info?JSON.parse(r.song_info).title:names.get(r.card) || r.card];
-      const bundle = (bundles.get(r.offer_id) || [r.offered_card]).map(id => names.get(id) || id);
+      const bundle = (bundles.get(r.offer_id) || [{card:r.offered_card}]).map(c => c.song_info ? JSON.parse(c.song_info).title : names.get(c.card) || c.card);
       return {
         id: r.id, at: r.at, role: seller ? "seller" : "proposer",
         partnerId: seller ? r.proposer : r.seller,
@@ -99,15 +101,22 @@ export class Trades {
     const artwork=transferCardState(this.e,player,card,variant,item.copies);
     return { card, artwork, level: this.e.economy.take(player, card, variant, {escrow:true}) };
   }
+  takeSong(player, id) {
+    const card = lockSongListing(this.e, player, id);
+    const row = this.e.one('SELECT recording FROM songbook_owned WHERE id=? AND player=?', id, player);
+    const {title, artist, anime} = JSON.parse(row.recording);
+    return {card, level:1, artwork:null, song:{title, artist, anime}};
+  }
   offerCards(o) {
     const rows = this.e.all(
-      "SELECT card,level,extra_copies,artwork FROM trade_offer_cards WHERE offer=? ORDER BY position",
+      "SELECT card,level,extra_copies,artwork,song_info FROM trade_offer_cards WHERE offer=? ORDER BY position",
       o.id,
     );
     return rows.length
       ? rows.map((r) => ({
           card: r.card,
           level: r.level,
+          ...(r.song_info ? {song:JSON.parse(r.song_info)} : {}),
           ...(r.artwork ? {artwork:r.artwork} : {}),
           ...(r.extra_copies ? { extra_copies: r.extra_copies } : {}),
         }))
@@ -119,14 +128,18 @@ export class Trades {
           },
         ];
   }
-  takeBundle(player, b) {
+  takeBundle(player, b, recipient) {
     const rows = b.cards === undefined ? [b] : b.cards;
     if (!Array.isArray(rows) || rows.length < 1 || rows.length > 10)
-      fail("Offer between 1 and 10 card copies.");
+      fail("Offer between 1 and 10 card copies or songs.");
     const groups = new Map();
     for (const row of rows) {
       if (!row || typeof row !== "object" || Array.isArray(row))
         fail("Choose valid offer cards.");
+      if (row.song !== undefined) {
+        if (row.card !== undefined || row.variant !== undefined) fail('Choose a card or a song per item.');
+        continue;
+      }
       const id = text(row.card, 100);
       if (!["extra", "card"].includes(row.variant))
         fail("Choose a spare copy or your base card.");
@@ -162,6 +175,12 @@ export class Trades {
       rows.forEach((row, index) => {
         if (row.variant === variant) result[index] = this.take(player, row);
       });
+    rows.forEach((row, index) => {
+      if (row.song === undefined) return;
+      const song = this.takeSong(player, row.song);
+      checkSongBuyer(this.e, recipient, song.card);
+      result[index] = song;
+    });
     return result;
   }
   returnOffer(o, status = "returned") {
@@ -215,6 +234,9 @@ export class Trades {
       player,
     ))
       this.close(l, player);
+    for (const row of this.e.all(`SELECT c.card FROM trade_offers o JOIN trade_offer_cards c ON c.offer=o.id
+      WHERE o.proposer=? AND o.status='open' AND c.song_info IS NOT NULL`, player))
+      this.e.economy.acquire(player, row.card, 1);
     // A reset removes that player's offers while preserving everybody else's cards.
     this.e.run(
       "UPDATE trade_offers SET status='cancelled',updated_at=? WHERE proposer=? AND status='open'",
@@ -234,12 +256,8 @@ export class Trades {
       )
         fail("You can have up to 20 open trade listings.");
       const song=b.song!==undefined;
-      const c=song?{card:lockSongListing(e,player,b.song),artwork:null,level:1}:this.take(player,b);
-      let info=null;
-      if(song){
-        const {title,artist,anime}=JSON.parse(e.one('SELECT recording FROM songbook_owned WHERE id=? AND player=?',b.song,player).recording);
-        info=JSON.stringify({title,artist,anime});
-      }
+      const c = song ? this.takeSong(player, b.song) : this.take(player, b);
+      const info = song ? JSON.stringify(c.song) : null;
       e.run(
         "INSERT INTO trade_listings(seller,card,level,created_at,updated_at,artwork,song_info) VALUES(?,?,?,?,?,?,?)",
         player,
@@ -293,7 +311,7 @@ export class Trades {
             ?.name || l.seller;
         e.wallet(player, -credits, `Trade offer escrow: ${cardName} to ${sellerName}`);
       }
-      const cards = this.takeBundle(player, b),
+      const cards = this.takeBundle(player, b, l.seller),
         c = cards[0];
       e.run(
         "INSERT INTO trade_offers(listing,proposer,card,level,credits,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",
@@ -308,12 +326,13 @@ export class Trades {
       const offer = e.one("SELECT last_insert_rowid() id").id;
       cards.forEach((c, position) =>
         e.run(
-          "INSERT INTO trade_offer_cards(offer,position,card,level,artwork) VALUES(?,?,?,?,?)",
+          "INSERT INTO trade_offer_cards(offer,position,card,level,artwork,song_info) VALUES(?,?,?,?,?,?)",
           offer,
           position,
           c.card,
           c.level,
           c.artwork,
+          c.song ? JSON.stringify(c.song) : null,
         ),
       );
       e.economy.notices.add(
@@ -329,12 +348,14 @@ export class Trades {
           proposer: player,
           name: e.player(player).name,
           count: cards.length,
+          songCount: cards.filter(c => c.song).length,
+          ...(l.song_info ? {songName:JSON.parse(l.song_info).title} : {}),
           credits,
         },
       );
       return {
         message:
-          "Trade offer sent. Your cards" +
+          "Trade offer sent. Your items" +
           (credits > 0 ? " and credits are" : " are") +
           " held until accepted, declined or withdrawn.",
       };
@@ -344,7 +365,7 @@ export class Trades {
       if (l.seller !== player)
         fail("Only the listing owner can cancel this trade.", 403);
       this.close(l);
-      return { message: "Trade cancelled. All held cards were returned." };
+      return { message: "Trade cancelled. All held items were returned." };
     }
     if (["trade-withdraw", "trade-decline", "trade-accept"].includes(action)) {
       const o = this.offer(b.offer),
@@ -353,18 +374,19 @@ export class Trades {
         if (o.proposer !== player)
           fail("You can only withdraw your own offer.", 403);
         this.returnOffer(o, "withdrawn");
-        return { message: "Offer withdrawn. Your card was returned." };
+        return { message: "Offer withdrawn. Your items were returned." };
       }
       if (l.seller !== player)
         fail("Only the listing owner can choose an offer.", 403);
       if (action === "trade-decline") {
         this.returnOffer(o, "declined");
-        return { message: "Offer declined. The offered card was returned." };
+        return { message: "Offer declined. The offered items were returned." };
       }
       // Acceptance must also respect a locked proposer, including old offers.
       e.assertAccountUnlocked(o.proposer);
       if(l.song_info)checkSongBuyer(e,o.proposer,l.card);
       const offered = this.offerCards(o);
+      for (const c of offered) if (c.song) checkSongBuyer(e, l.seller, c.card);
       for (const c of offered)
         e.economy.acquire(l.seller, c.card, c.level, c.extra_copies,c.artwork);
       e.economy.acquire(o.proposer, l.card, l.level, l.extra_copies,l.artwork);
@@ -398,7 +420,7 @@ export class Trades {
       pruneFavorite(e,l.seller,l.card);
       for (const card of new Set(offered.map(item=>item.card))) pruneFavorite(e,o.proposer,card);
       return {
-        message: "Trade completed. All cards are now in their new collections.",
+        message: "Trade completed. All items are now in their new collections.",
       };
     }
     fail("Unknown trade action.", 404);

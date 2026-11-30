@@ -59,6 +59,53 @@ test('a listed song can be offered on, withdrawn and traded for a card and credi
   assert.equal(e.one('SELECT count(*) n FROM song_listed').n,0);
   assert.deepEqual(trades.recent('p')[0].givenCards,['Theme']);
 });
+test('songs on both sides of an offer stay locked or transfer together with credits and cards',async()=>{
+  const {e,call}=fixture();
+  e.host('players',{players:[{id:'q',name:'Buyer'}]});
+  e.wallet('q',100,'Fixture');
+  e.host('catalog',{cards:[{id:'community-offer',name:'Barter',kind:'character',fixedRarity:'S'}]});
+  e.addCard('q','community-offer');
+  const listed=(await call('songbook-pack',{},'pack')).pulls[0].id;
+  const addRecording=(owner,title)=>{
+    e.run('INSERT INTO songbook_owned(player,recording,acquired) VALUES(?,?,?)',owner,JSON.stringify({title,artist:'Singer',anime:[]}),1);
+    const id=e.one('SELECT last_insert_rowid() id').id;
+    e.run('INSERT INTO songbook_alias(player,alias,owned) VALUES(?,?,?)',owner,title,id);
+    return id;
+  };
+  const offered=addRecording('q','Second recording');
+  const act=(player,action,body)=>e.mutate(player+':'+action,crypto.randomUUID(),body,()=>e.action(player,action,body));
+  const {listing}=act('p','trade-list',{song:listed});
+  const body={listing,cards:[{song:offered},{card:'community-offer',variant:'card',expectedLevel:1}],credits:25};
+  assert.throws(()=>act('q','trade-offer',{...body,cards:[{song:offered},{song:offered}]}),/already listed/);
+  assert.equal(e.player('q').balance,100);
+  const send=()=>{
+    act('q','trade-offer',body);
+    const offer=e.economy.trades.page('p',{kind:'song'}).items[0].offers[0];
+    assert.equal(offer.cards[0].song.title,'Second recording');
+    return offer.id;
+  };
+  for(const [actor,decision] of [['q','trade-withdraw'],['p','trade-decline']]){
+    const offer=send();
+    assert.throws(()=>act('q','trade-list',{song:offered}),/already listed/);
+    act(actor,decision,{offer});
+    assert.equal(e.player('q').balance,100);
+    assert.equal(e.one('SELECT COUNT(*) n FROM song_listed WHERE owned=?',offered).n,0);
+  }
+  const offer=send();
+  const duplicate=addRecording('p','Second recording');
+  assert.throws(()=>act('p','trade-accept',{offer}),/already own/);
+  assert.equal(e.one('SELECT count(*) n FROM song_listed').n,2);
+  assert.equal(e.one('SELECT status FROM trade_offers WHERE id=?',offer).status,'open');
+  e.run('DELETE FROM songbook_alias WHERE owned=?',duplicate);
+  e.run('DELETE FROM songbook_owned WHERE id=?',duplicate);
+  act('p','trade-accept',{offer});
+  assert.throws(()=>act('p','trade-accept',{offer}),/no longer/);
+  assert.equal(e.one('SELECT player FROM songbook_owned WHERE id=?',listed).player,'q');
+  assert.equal(e.one('SELECT player FROM songbook_owned WHERE id=?',offered).player,'p');
+  assert.equal(e.one('SELECT count(*) n FROM song_listed').n,0);
+  assert.equal(e.player('q').balance,75);
+  assert.deepEqual(e.economy.trades.recent('p')[0].receivedCards,['Second recording','Barter']);
+});
 test('older saved songs use the anime identity even when an accepted answer names another show',async()=>{
   const {e}=fixture();
   e.run("DELETE FROM settings WHERE key='songbook-anime-labels-v1'");
