@@ -9,14 +9,14 @@ import {DUEL_FORMAT, duelRules, ONE_TEAM_FORMAT, ONE_TEAM_MODE, oneTeamRules, ma
 import {ARENA_FORMAT, arenaRules} from './play-arena-config.js';
 import {activeRankedGame,inactivityBanMessage,leaveWarning,RANKED_LEAVE_COST,songRatingPools} from './ngmc-leave-policy.js';
 import {readGuessFields,autoReadyHTML,lobbyDirectoryHTML,lobbyDialog,roomLobby,lobbyModeNames,pointsBoard,ballotHTML,updateMatchVoteDialog} from './play-lobby-ui.js?v=studio';
-import {broadcastResults,studioWinnerText} from './play-match-results.js';
+import {broadcastResults,studioWinnerText,copyRoundHistory} from './play-match-results.js?v=song-list-image';
 import {matchLeaderboard} from './play-rankings.js';
 import {songTeamsHTML,answerSideHTML,versusHTML,readyHTML,recapHTML,songBroadcastLayout,teamLivesHTML,updateRoundDial} from './play-round-ui.js?v=stable-round';
 import {roundAudio} from './play-round-audio.js';
 import {sampleStart} from './play-sample.js';
 import {createPlayActivity} from './play-activity.js';
 import {answerFieldsHTML,teamAnswerTilesHTML,updateTeamFields,updateArtistChips} from './play-team-ui.js';
-import {createSongListDialog} from './play-song-dialog.js';
+import {createSongListDialog} from './play-song-dialog.js?v=song-list-image';
 import {openMatchChat} from './play-match-chat.js';
 import {createPlaySoundCues,roundSoundCues} from './play-sound-cues.js?v=team-skip-audio';
 import {preparationLabel,percentDone} from './play-setup-progress.js';
@@ -1167,6 +1167,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
     if(row && !event.target.closest('input,button,[role=option]'))row.querySelector('input:enabled')?.focus();
     const button=event.target.closest('button');
     if(!button)return;
+    if(button.hasAttribute('data-copy-song-image') && button.closest('.broadcast-history')) { await copyRoundHistory(button,match,animeTitle); return; }
     if(button.hasAttribute('data-studio-settings')){
       const {mountStudio}=await import('./play-studio.js');
       const host=document.createElement('div'),isHost=queueStatus.host===getPlayer()?.id;

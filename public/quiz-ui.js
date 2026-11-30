@@ -1,6 +1,7 @@
 import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js?v=chanting';
 import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=eligible-decades';
-import {createEventQuiz} from './quiz-event-ui.js?v=event-field-results';
+import {imageControl, tableImageData, copySongImage} from './song-list-image.js';
+import {createEventQuiz} from './quiz-event-ui.js?v=song-list-image';
 import {amqAnimeOptions,autolockAnswer,answerSearchControls,answerAutolock,saveAnswerAutolock,fuzzyAnimeSearch,saveFuzzyAnimeSearch} from './amq-anime-search.js?v=quiz-controls';
 import {songLoadingBar,updateSongLoadingBar} from './song-loading.js';
 import {songProgressTrigger} from './detail-popover.js';
@@ -714,7 +715,8 @@ export function createQuizUI({
       " " +
       (count === 1 ? "Song" : "Songs") +
       (songListIsRecap ? ' · Elapsed from Quiz Start</p></div>' : " in Pool</p></div>") +
-      '<button type="button" class="button secondary" data-quiz-songs-close>Close</button></div>' +
+      '<div class="quiz-lobby-actions">' + (rows && !songListLoading && !songListError ? imageControl : '') +
+      '<button type="button" class="button secondary" data-quiz-songs-close>Close</button></div></div>' +
       (songListLoading
         ? '<p class="notice" role="status">Loading Song List…</p>'
         : songListError
@@ -1775,6 +1777,11 @@ export function createQuizUI({
     },
     closeSuggestions,
     async click(button) {
+      if (button.hasAttribute('data-copy-song-image') && button.closest('.quiz-songs-dialog')) {
+        const dialog = button.closest('.quiz-songs-dialog');
+        await copySongImage(button, tableImageData(dialog.querySelector('table'), dialog.querySelector('h2').textContent));
+        return true;
+      }
       if(button.hasAttribute('data-st-agony')){
         chanting=!chanting;
         onRender();

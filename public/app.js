@@ -784,7 +784,7 @@ const workingTitlePopovers = installDetailPopovers(document);
 let quizUI, arcadePage;
 const quizPlaying = () => page() === "quiz" && quizUI?.active();
 const loadQuizUI = loadOnce(async () => {
-  const { createQuizUI } = await import("./quiz-ui.js?v=answer-lock");
+  const { createQuizUI } = await import("./quiz-ui.js?v=song-list-image");
   return quizUI = createQuizUI({
     gachaLayout: true,
     api,
@@ -817,7 +817,7 @@ const arcadeStyles = ["mahjong.css", "pachinko.css", "adventure.css", "horse-rac
   loadOnce(() => loadStylesheet(new URL(name, import.meta.url), document.querySelector('link[href="card-frames.css"]'))),
 );
 const loadGachaPlayHistory = loadOnce(async () => {
-  const [history] = await Promise.all([import("./play-history.js?v=json-export"), loadStylesheet(new URL("play-history.css?v=json-export", import.meta.url))]);
+  const [history] = await Promise.all([import("./play-history.js?v=song-list-image"), loadStylesheet(new URL("play-history.css?v=song-list-image", import.meta.url))]);
   return history;
 });
 const loadArcadePage = loadOnce(async () => {

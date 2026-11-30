@@ -2,11 +2,11 @@ import {playSongProgressHTML} from './play-song-progress.js';
 import {potatoTeams} from './hot-potato-ui.js';
 import {openMatchChat} from './play-match-chat.js';
 import {poolName} from './play-pool.js';
-import {createSongListDialog} from './play-song-dialog.js';
+import {createSongListDialog} from './play-song-dialog.js?v=song-list-image';
 import {songBroadcastLayout,songTeamsHTML,recapHTML,teamLivesHTML,updateRoundDial,versusHTML} from './play-round-ui.js?v=stable-round-layout';
 import {ngmcArena,ngmcTeams,ngmcTrack} from './ngmc-ui.js?v=guesses-above-input';
 import {pointsBoard} from './play-lobby-ui.js?v=compact-team-guesses';
-import {broadcastResults} from './play-match-results.js';
+import {broadcastResults,copyRoundHistory} from './play-match-results.js?v=song-list-image';
 import {arenaBoard} from './play-arena-ui.js';
 import {createSealedAudioCache,silentPlayAudio} from './play-audio-cache.js';
 import {roundAudio} from './play-round-audio.js';
@@ -138,6 +138,8 @@ export function watchPlayMatch({root,api,apiBase,title,id,viewer,donator,esc,ani
     try{localStorage.setItem('amqtours-quiz-volume',slider.value);}catch{}
   },{signal:controller.signal});
   root.addEventListener('click',event=>{
+    const copy = event.target.closest('.broadcast-history [data-copy-song-image]');
+    if(copy && state){void copyRoundHistory(copy,state,animeTitle);return;}
     const action=event.target.closest('[data-watch-action]')?.dataset.watchAction;
     if(action==='leave')onLeave();
     if(action==='decline-rematch')rematchPrompt.close();

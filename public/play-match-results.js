@@ -1,3 +1,4 @@
+import {imageControl, copySongImage} from './song-list-image.js';
 import {ONE_TEAM_FORMAT,soloVersus,studioTeamsMatch,freeForAllMatch} from './play-mode-rules.js';
 import {songResultsHTML} from './play-round-ui.js';
 
@@ -44,6 +45,18 @@ function ngmcHistory(match,me,esc,animeTitle){
   }).join('')+'</div>';
 }
 
+export function copyRoundHistory(button, match, animeTitle) {
+  const section = button.closest('.broadcast-history');
+  const scores = Array.from(section.querySelectorAll('.sa-result-columns span')).slice(1).map(el => el.textContent);
+  const summaries = section.querySelectorAll('details > summary');
+  if (!scores.length && summaries[0]?.children.length > 1) scores.push('Team Result');
+  const rows = match.history.map((song, index) => [
+    String(song.index + 1), animeTitle({anime:song.anime}), song.song, song.artist,
+    ...Array.from(summaries[index]?.children ?? []).slice(1).map(el => el.textContent),
+  ]);
+  return copySongImage(button, {title:'Round History', headers:['#','Anime','Song','Artist', ...scores], rows});
+}
+
 export function broadcastResults(match,esc,animeTitle,winnerText){
   const finished=match.phase==='finished',me=match.players.find(p=>p.id===match.me);
   const count=match.history.length;
@@ -51,5 +64,5 @@ export function broadcastResults(match,esc,animeTitle,winnerText){
     esc(finished?winnerText():match.reason||'Match cancelled')+'</h2>'+
     (finished&&match.reason?'<p>'+esc(match.reason)+'</p>':'')+'</div>'+(finished?finalScores(match,me,esc):'')+'</section>';
   const history=count?(match.mode==='ngmc-ranked'?ngmcHistory(match,me,esc,animeTitle):songResultsHTML(match,esc,animeTitle)):'<p>No songs were scored.</p>';
-  return summary+'<div class="broadcast-results"><div class="sa-scoreboard"></div><section class="broadcast-history"><h2>Round History</h2>'+history+'</section></div>';
+  return summary+'<div class="broadcast-results"><div class="sa-scoreboard"></div><section class="broadcast-history"><header class="section-head"><h2>Round History</h2>'+(count?imageControl:'')+'</header>'+history+'</section></div>';
 }

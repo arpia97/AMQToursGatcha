@@ -1,3 +1,4 @@
+import {imageControl, copySongImage} from './song-list-image.js';
 import {songProgressTrigger} from './detail-popover.js';
 import {createEventAnswers} from './quiz-event-answers.js';
 import {autolockControl} from './amq-anime-search.js?v=event-autolock';
@@ -147,7 +148,7 @@ export function createEventQuiz({api, escape:e, sleeve, volumeControl, getVolume
       root.innerHTML='<section class="quiz-finish '+tier+'">'+cover(' · Quiz Complete')+'<div class="finish-line"><div><span class="finish-label">Final Score</span>'+
         '<div class="finish-score"><b class="quiz-rarity-ink">'+score+'</b> <small>/ '+maxScore+'</small></div></div><dl>'+
         stat('Song Names',outcomes.filter(r=>r.songCorrect).length)+stat('Artists',outcomes.filter(r=>r.artistCorrect).length)+
-        '</dl></div><div class="finish-track">'+progress()+'</div><div class="quiz-lobby-actions">'+button('start','Play Again','mint')+'</div>'+controls+'</section>';
+        '</dl></div><div class="finish-track">'+progress()+'</div><div class="quiz-lobby-actions">'+button('start','Play Again','mint')+imageControl+'</div>'+controls+'</section>';
       return;
     }
     let body='';
@@ -175,6 +176,17 @@ export function createEventQuiz({api, escape:e, sleeve, volumeControl, getVolume
       answers.bind(root);
       root.onsubmit=ev=>{ev.preventDefault();void grade();};
       root.onclick=ev=>{
+        const copy = ev.target.closest('[data-copy-song-image]');
+        if (copy && phase === 'done') {
+          const rows = order.map((_, i) => {
+            const r = outcomes[i];
+            return r ? [String(i+1), r.title, r.artist, r.submitted.song || 'No answer',
+              r.submitted.artists.join(', ') || 'No answer', Number(r.songCorrect)+Number(r.artistCorrect)+'/2']
+              : [String(i+1), '—', '—', '—', '—', 'Skipped'];
+          });
+          void copySongImage(copy, {title:event.name, headers:['#','Song','Artist','Your Song','Your Artist','Score'], rows});
+          return;
+        }
         const action=ev.target.closest('[data-event]')?.dataset.event;
         if(!action)return;
         if(action==='start')start();

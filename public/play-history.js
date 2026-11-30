@@ -1,3 +1,4 @@
+import {imageControl, copySongImage} from './song-list-image.js';
 import {loadQuizTitleDisplay, quizAnimeTitle} from './quiz-title-display.js';
 import {ONE_TEAM_FORMAT} from './play-mode-rules.js';
 
@@ -115,7 +116,7 @@ export function openPlayHistory({modal, api, escape, titleMode}) {
   function showExportButtons(detail) {
     if (!detail.songs?.length) return;
     filters.querySelector('.ph-exports').innerHTML = '<div role="group" aria-label="Export match"><button type="button" class="button secondary" data-history-export="amq">AMQ JSON</button>' +
-      '<button type="button" class="button secondary" data-history-export="gacha">Gacha JSON</button></div><small role="status"></small>';
+      '<button type="button" class="button secondary" data-history-export="gacha">Gacha JSON</button>' + imageControl + '</div><small role="status"></small>';
   }
 
   async function downloadMatch(button) {
@@ -123,7 +124,7 @@ export function openPlayHistory({modal, api, escape, titleMode}) {
     const id = results?.matches[selected]?.id;
     if (!id || button.disabled) return;
     const controls = button.closest('.ph-exports');
-    const status = controls.querySelector('[role="status"]');
+    const status = controls.lastElementChild;
     const buttons = controls.querySelectorAll('button');
     for (const item of buttons) item.disabled = true;
     status.textContent = 'Preparing download…';
@@ -167,6 +168,13 @@ export function openPlayHistory({modal, api, escape, titleMode}) {
   panel.addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button) return;
+    if (button.hasAttribute('data-copy-song-image')) {
+      const headers = Array.from(body.querySelector('.ph-song-labels').children, el => el.textContent);
+      const rows = Array.from(body.querySelectorAll('.ph-song summary'), summary =>
+        Array.from(summary.children).slice(0, -1).map(el => el.innerText.trim()));
+      void copySongImage(button, {title: filters.querySelector('select').selectedOptions[0].textContent, headers, rows});
+      return;
+    }
     if (button.dataset.historyExport) { void downloadMatch(button); return; }
     const {historyView, historyMatch, historyPage, historyRetry} = button.dataset;
     if (!historyView && historyMatch == null && !historyPage && !historyRetry) return;

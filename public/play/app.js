@@ -98,7 +98,7 @@ function account() {
 }
 const loadPlayHistory = loadOnce(async () => {
   const [history] = await Promise.all([
-    import("../play-history.js?v=json-export"), loadStylesheet(new URL("play-history.css?v=json-export", assets)),
+    import("../play-history.js?v=song-list-image"), loadStylesheet(new URL("play-history.css?v=song-list-image", assets)),
   ]);
   return history;
 });
@@ -202,7 +202,7 @@ async function watchMatch(id,title){
   if(!state.me){account();return;}
   if(songArtist?.inMatch()||(mode==='quiz'&&quiz?.active())){toast('Finish your current game before spectating.');return;}
   const viewer=state.me.id,version=viewVersion,request=watchRequest={},opener=document.activeElement;
-  const [{watchPlayMatch}]=await Promise.all([import('../play-spectator-ui.js?v=studio'),loadMultiplayerStyles()]);
+  const [{watchPlayMatch}]=await Promise.all([import('../play-spectator-ui.js?v=song-list-image'),loadMultiplayerStyles()]);
   if(watchRequest!==request||version!==viewVersion||state.me?.id!==viewer||songArtist?.inMatch())return;
   stopWatching();
   const root=$('#play-watch');
@@ -264,11 +264,11 @@ const loadOverview=loadOnce(async()=>{
   const [module]=await Promise.all([import('../play-overview.js?v=compact-overview-status'),loadStylesheet(new URL('../play-overview.css?v=centered-overview',import.meta.url))]);
   return module.mountPlayOverview;
 });
-const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=answer-lock"));
+const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=song-list-image"));
 const loadMultiplayerStyles = loadOnce(() => loadStylesheet(new URL("../play-song.css?v=stable-round", import.meta.url)));
 const loadMultiplayer = loadOnce(async () => {
   const [{ createSongArtistUI }] = await Promise.all([
-    import("../play-song-ui.js?v=custom-studio"), loadMultiplayerStyles(),
+    import("../play-song-ui.js?v=song-list-image"), loadMultiplayerStyles(),
   ]);
   return songArtist = createSongArtistUI({
     root: multiplayerRoot, apiBase, getPlayer: () => state.me, escape,
