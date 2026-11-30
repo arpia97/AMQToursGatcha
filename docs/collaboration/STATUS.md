@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Song trade offers
+
+November 30, 2026 (KST). Source c7c68fe deployed to amqtours-gatcha as Worker 05a1245c-3156-4aaf-bda8-feb1f7dd1bdd. The offer picker reads the player's Songbook, supports mixed song/card offers with optional credits, and shows the recording on both sides of the confirmation. Song metadata persists in offer history. Both recipients are checked for duplicate ownership again on acceptance. All 746 tests passed. Desktop and mobile Chromium fixtures submitted a song and reviewed both sides of the offer. Verified the deployed shell, client modules, and public song trade board. Production checks were read-only.
+
 ## Live Patreon fulfillment verified
 
 November 30, 2026 (KST). Production has 38 linked AMQ Tours accounts and 29 current paid Patreon entitlements. A read-only check found 27 accounts with no manual Donator grant or unrevoked PayPal sale. All 27 have a claimed weekly Donator bonus and a positive sign-in catch-up ledger entry on their linked account. A sample account from that group returned Donator on its live public profile and rendered the SSS badge using the profile title renderer. This supersedes the earlier pending activation and real-member checks. No new charge, OAuth authorization or provider webhook was initiated.
