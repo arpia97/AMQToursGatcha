@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Profile title settings and song collection
+
+Local commit `d416a09` compacts My Titles and uses marketplace-style song tiles in My Collection. Checked the two layouts at 320, 390, and 1050 pixels, category filtering, listing controls, syntax, and 39 focused tests. Ready for deployment alongside the song trade offer builder.
+
 ## Song trade offer builder
 
 Local commit `8e86db6` reorganizes the requested item, inventory search, and offer summary. Offers on song listings open the owned song picker directly. Checked desktop and mobile layouts, adding and removing songs, syntax, and 28 trade tests. Ready for deployment.
