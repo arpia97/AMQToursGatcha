@@ -24,7 +24,7 @@ import { Quiz } from "./quiz.js";
 import { installAnimeCompletion,noteCharacter } from './anime-completion.js';
 import { featuredSong,installSongbook } from "./songbook.js";
 import {addCollectionMineStatus,addListingMineStatus,enhanceMineCard,installMine} from './credit-mine.js';
-import {checkSongBuyer,listedSongName} from './song-market.js';
+import {checkSongBuyer,listedSongNotice} from './song-market.js';
 import {installMusic,clearPlayerMusic} from './music.js';
 import { Friends } from "./friends.js";
 import {
@@ -681,10 +681,10 @@ export class Engine {
       );
       if (!a || now < a.ends || a.winner !== player || a.claimed)
         fail("This auction cannot be claimed.", 409);
-      const songName=a.kind==='song'?listedSongName(this,a.card):null;
+      const song=a.kind==='song'?listedSongNotice(this,a.card):null;
       this.economy.acquire(player, a.card, a.level, a.extra_copies,a.artwork);
       if (a.seller && !a.paid) {
-        const cardName = songName || this.catalogStore.card(a.card)?.name || a.card;
+        const cardName = song?.songName || this.catalogStore.card(a.card)?.name || a.card;
         const winnerName = this.player(player).name;
         this.wallet(
           a.seller,
@@ -698,7 +698,7 @@ export class Engine {
           a.card,
           a.level,
           a.bid,
-          {buyerName: winnerName},
+          {...song,buyerName: winnerName},
         );
         this.run("UPDATE auctions SET paid=1 WHERE id=?", a.id);
         pruneFavorite(this,a.seller,a.card);

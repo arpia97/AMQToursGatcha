@@ -277,6 +277,16 @@ test("no-event visits render no popup, and event copy clearly distinguishes rece
   assert.match(html, /Lv. 3/);
   assert.equal(noticeCopy({ kind: "outbid" }).credit, "Refunded");
   assert.equal(noticeCopy({ kind: "auction-buyout" }).sign, "−");
+  const songOptions = {...options, cardBy: () => assert.fail("Songs use their own artwork")};
+  const song = {card:"song-listing:example",level:1,metadata:{songName:"Yokubou",songMal:22}};
+  const sale = noticePanel([{...song,kind:"market-sale",credits:200}],songOptions);
+  assert.match(sale,/data-mal="22"/);
+  assert.match(sale,/data-flow="received"/);
+  assert.doesNotMatch(sale,/enhancement-badge|Lv\. 1/);
+  const offer = noticePanel([{...song,kind:"trade-request",credits:0,
+    metadata:{songName:"Yokubou",name:"Collector",count:3,songCount:2}}],songOptions);
+  assert.match(offer,/Collector offered 1 card and 2 songs/);
+  assert.doesNotMatch(offer,/update-amount/);
   const quizHtml = noticePanel(
     [
       {

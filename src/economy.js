@@ -1,5 +1,5 @@
 import {loginDay,streakReward,weeklyRewards,weeklySignInStarts} from "../public/weekly-streak.js";
-import {lockSongListing,releaseSongListing,listedSongName,checkSongBuyer} from './song-market.js';
+import {lockSongListing,releaseSongListing,listedSongNotice,checkSongBuyer} from './song-market.js';
 import {findEnhancedCopy,saveEnhancedCopy} from './enhanced-copies.js';
 import {receiveArtwork} from './card-gallery.js';
 import {transferCardState} from './transfer-card-state.js';
@@ -357,7 +357,8 @@ export class Economy {
     if (a.seller === player) fail("You cannot buy your own auction.");
     e.assertAccountUnlocked(a.seller);
     if(a.kind==='song')checkSongBuyer(e,player,a.card);
-    const cardName = a.kind==='song'?listedSongName(e,a.card):e.catalogStore.card(a.card)?.name || a.card;
+    const song = a.kind === 'song' ? listedSongNotice(e,a.card) : null;
+    const cardName = song?.songName || e.catalogStore.card(a.card)?.name || a.card;
     const sellerName =
       e.one("SELECT COALESCE(display_name,name) AS name FROM players WHERE id=?", a.seller)
         ?.name || a.seller;
@@ -393,7 +394,7 @@ export class Economy {
       a.card,
       a.level,
       a.buyout,
-      {buyerName, buyout: true},
+      {...song,buyerName,buyout:true},
     );
     this.acquire(player, a.card, a.level, a.extra_copies,a.artwork);
     e.run(
@@ -411,6 +412,7 @@ export class Economy {
       a.card,
       a.level,
       a.buyout,
+      song || {},
     );
     return {
       message: "Auction bought out. Card added to your collection.",
@@ -531,7 +533,8 @@ export class Economy {
       now,
     )) {
       if (a.winner) {
-        const cardName = a.kind==='song'?listedSongName(e,a.card):e.catalogStore.card(a.card)?.name || a.card;
+        const song = a.kind === 'song' ? listedSongNotice(e,a.card) : null;
+        const cardName = song?.songName || e.catalogStore.card(a.card)?.name || a.card;
         const winnerName =
           e.one(
             "SELECT COALESCE(display_name,name) AS name FROM players WHERE id=?",
@@ -549,7 +552,7 @@ export class Economy {
           a.card,
           a.level,
           a.bid,
-          {buyerName: winnerName},
+          {...song,buyerName: winnerName},
         );
         e.run("UPDATE auctions SET paid=1,closed=1 WHERE id=?", a.id);
         pruneFavorite(e,a.seller,a.card);
@@ -984,7 +987,8 @@ export class Economy {
       if (l.seller === player) fail("You cannot buy your own listing.");
       e.assertAccountUnlocked(l.seller);
       if(l.kind==='song')checkSongBuyer(e,player,l.card);
-      const cardName = l.kind==='song'?listedSongName(e,l.card):e.catalogStore.card(l.card)?.name || l.card;
+      const song = l.kind === 'song' ? listedSongNotice(e,l.card) : null;
+      const cardName = song?.songName || e.catalogStore.card(l.card)?.name || l.card;
       const sellerName =
         e.one("SELECT COALESCE(display_name,name) AS name FROM players WHERE id=?", l.seller)
           ?.name || l.seller;
@@ -1000,7 +1004,7 @@ export class Economy {
         l.card,
         l.level,
         l.price,
-        {buyerName},
+        {...song,buyerName},
       );
       this.acquire(player, l.card, l.level, l.extra_copies,l.artwork);
       e.run(

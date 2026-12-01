@@ -20,8 +20,11 @@ export function lockSongListing(e,player,value,unprotect=false){
   e.run('INSERT INTO song_listed VALUES(?,?,?)',token,id,player);
   return token;
 }
-export function listedSongName(e,token){
-  return e.one("SELECT json_extract(s.recording,'$.title') AS title FROM song_listed l JOIN songbook_owned s ON s.id=l.owned WHERE l.token=?",token)?.title;
+export function listedSongNotice(e,token){
+  return e.one(`SELECT json_extract(s.recording,'$.title') AS songName,
+    json_extract(s.recording,'$.artist') AS songArtist,
+    json_extract(s.recording,'$.anime[0].mal') AS songMal
+    FROM song_listed l JOIN songbook_owned s ON s.id=l.owned WHERE l.token=?`,token);
 }
 export function marketSongAliases(e,listing){
   const rows=e.all(`SELECT a.alias FROM market_listings m JOIN song_listed l ON l.token=m.card AND l.seller=m.seller

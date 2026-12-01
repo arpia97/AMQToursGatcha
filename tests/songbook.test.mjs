@@ -426,6 +426,15 @@ test('song listings isolate card categories and transfer exactly once on purchas
   e.run("UPDATE players SET private_collection=1 WHERE id='r'");
   assert.equal((await profileSongPage(e,'p',params,library)).hidden,true);
   assert.equal((await profileSongPage(e,'r',params,library)).rows.length,1);
+  act('r','list-card',{song:id,venue:'auction',price:100,buyout:200,hours:1});
+  const buyoutLot=songListingPage(e,'q','auction',1).rows[0].listing;
+  act('q','buyout',{auction:buyoutLot});
+  for (const [owner,kind] of [['p','market-sale'],['p','outbid'],['r','auction-sale'],['q','auction-buyout']]) {
+    const event=e.economy.notices.pending(owner).find(row=>row.kind===kind);
+    assert.equal(event.metadata.songName,'Theme');
+    assert.equal(event.metadata.songArtist,'Singer');
+    assert.equal(event.metadata.songMal,22);
+  }
 });
 test('selling a song pays a flat 100 once, enforces ownership and removes it from playlists',async()=>{
   const {e,call}=fixture();

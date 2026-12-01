@@ -4,6 +4,15 @@ import { cardFrameClass, cardAura, enhancementBadge } from "./card-frames.js";
 import { quizDuration } from "./quiz-time.js";
 import { quizRarity } from "./quiz-rules.js";
 import { playQuizHref } from "./play-navigation.js";
+import { songPoster } from "./song-posters.js";
+
+const isSongNotice = notice => !!notice.metadata?.songName || notice.card?.startsWith("song-listing:");
+function offerItems(notice) {
+  const total = Number(notice.metadata?.count) || 1;
+  const songs = Math.min(total, Number(notice.metadata?.songCount) || 0);
+  return [[total - songs,"card"],[songs,"song"]].filter(([count]) => count > 0)
+    .map(([count,type]) => count + " " + type + (count === 1 ? "" : "s")).join(" and ");
+}
 function formatQuizAttempt(score, durationMs) {
   if (!Number.isInteger(score)) return "";
   const time =
@@ -43,8 +52,7 @@ export function noticeCopy(notice) {
         detail:
           (notice.metadata?.name || "A collector") +
           " offered " +
-          (notice.metadata?.count || 1) +
-          (notice.metadata?.songCount ? " item(s)" : " card(s)") +
+          offerItems(notice) +
           (Number(notice.credits) > 0
             ? " and " + Number(notice.credits).toLocaleString("en-US") + " credits"
             : "") +
@@ -54,7 +62,7 @@ export function noticeCopy(notice) {
       };
     case "market-sale":
       return {
-        title: notice.metadata?.buyerName ? `${notice.metadata.buyerName} bought your ${notice.metadata.songName?"song":"card"}` : "Your Marketplace Card Sold",
+        title: notice.metadata?.buyerName ? `${notice.metadata.buyerName} bought your ${isSongNotice(notice)?"song":"card"}` : isSongNotice(notice) ? "Your Marketplace Song Sold" : "Your Marketplace Card Sold",
         detail: "Credits have been added to your wallet.",
         credit: "Received",
         sign: "+",
@@ -63,7 +71,7 @@ export function noticeCopy(notice) {
       return {
         title: notice.metadata?.buyerName
           ? `${notice.metadata.buyerName} ${notice.metadata.buyout ? "bought out" : "won"} your auction`
-          : "Your Auction Card Sold",
+          : "Your Auction Sold",
         detail: "The winning bid has been paid to your wallet.",
         credit: "Received",
         sign: "+",
@@ -78,7 +86,7 @@ export function noticeCopy(notice) {
     case "auction-buyout":
       return {
         title: "You Won the Auction",
-        detail: "The card was added to your collection by buyout.",
+        detail: "The " + (isSongNotice(notice) ? "song" : "card") + " was added to your collection by buyout.",
         credit: "Paid",
         sign: "−",
       };
@@ -91,20 +99,28 @@ export function noticeCopy(notice) {
       };
   }
 }
+const venueLabels = {
+  "trade-request": "Trade offer",
+  "market-sale": "Marketplace",
+  "auction-sale": "Auction sale",
+  "outbid": "Auction",
+  "auction-buyout": "Auction buyout",
+};
+function isQuizNotice(notice) {
+  return ["quiz-leader-beaten","quiz-friend-beaten","quiz-personal-beaten"].includes(notice.kind);
+}
 export function noticePanel(
   notices,
   { escape: e, number: n, cardBy, image, rarityClass },
 ) {
   if (!notices.length) return "";
-  const heading = notices.every(
-    (notice) => ["quiz-leader-beaten","quiz-friend-beaten"].includes(notice.kind),
-  )
+  const heading = notices.every(isQuizNotice)
     ? "Your Quiz Updates"
     : "Your Collection Updates";
   return `<section class="trade-notices"><span class="eyebrow">SINCE YOUR LAST VISIT</span><h2>${heading}</h2><div class="trade-notice-list">${notices
     .map((notice) => {
       const copy = noticeCopy(notice);
-      if (["quiz-leader-beaten","quiz-friend-beaten"].includes(notice.kind)) {
+      if (isQuizNotice(notice)) {
         const tier = rarityClass(quizRarity(notice.metadata?.score ?? 0)),
           quizName = notice.metadata?.quizName || "Music Quiz",
           cover = notice.metadata?.cover
@@ -112,11 +128,25 @@ export function noticePanel(
             : `<div class="fallback-img" aria-label="Quiz">♪</div>`;
         return `<article class="trade-notice tier-${tier}"><div class="trade-notice-portrait tier-${tier}">${cover}</div><div><h3>${e(copy.title)}</h3><strong>${e(quizName)}</strong><p>${e(copy.detail)}</p><a class="button secondary" href="${e(playQuizHref(notice.metadata?.quiz))}">View Quiz Leaderboard →</a></div></article>`;
       }
-      const card = notice.metadata?.songName?{id:notice.card,name:notice.metadata.songName,kind:"song"}:cardBy(notice.card);
+      const meta = notice.metadata || {};
+      const song = isSongNotice(notice);
+      const card = song ? {name:meta.songName || "Song",kind:"song"} : cardBy(notice.card);
+      const tier = song ? "" : "tier-" + rarityClass(card.rarity);
+      const kind = song ? "Song" : card.kind === "seiyuu" ? "Seiyuu" : card.kind === "character" ? "Character" : "Card";
+      const portrait = song
+        ? `<div class="update-song-cover" aria-hidden="true"><span>♫</span>${songPoster({posterIds:[meta.songMal]})}</div>`
+        : `<div class="trade-notice-portrait ${tier} ${cardFrameClass(notice.level)}">${cardAura(notice.level)}${image(card)}</div>`;
       const href = marketNoticeHref(notice, card, routeHref);
       const linkText = notice.kind === "trade-request" ? "Review Trade Offers" : notice.kind === "market-sale" ? "View Your Listings" : "View Auctions";
-      const link = href ? `<a class="button secondary" data-inbox-link href="${e(href)}">${linkText} →</a>` : "";
-      return `<article class="trade-notice tier-${rarityClass(card.rarity)}"><div class="trade-notice-portrait tier-${rarityClass(card.rarity)} ${cardFrameClass(notice.level)}">${cardAura(notice.level)}${image(card)}</div><div><h3>${e(copy.title)}</h3><strong>${e(card.name)} ${enhancementBadge(notice.level)}</strong><p>${e(copy.detail)}</p>${link}${notice.kind === "trade-request" ? `${Number(notice.credits) > 0 ? `<span class="money">+✦ ${n(notice.credits)} · Offered</span>` : ""}` : `<span class="money">${copy.sign}✦ ${n(notice.credits)} · ${e(copy.credit)}</span>`}</div></article>`;
+      const link = href ? `<a class="update-link" data-inbox-link href="${e(href)}">${linkText} →</a>` : "";
+      const amount = Number(notice.credits) > 0 ? `<span class="update-amount" data-flow="${copy.credit.toLowerCase()}">${notice.kind === "trade-request" ? "" : copy.sign}✦ ${n(notice.credits)} <small>${e(copy.credit)}</small></span>` : "";
+      const event = notice.kind === "trade-request" ? (meta.name || "A collector") + " offered " + offerItems(notice) : copy.title;
+      return `<article class="collection-update ${tier}"><div class="update-track">${portrait}<div class="update-info">
+        <small>${e(venueLabels[notice.kind] || "Collection")} · ${kind}</small>
+        <h3>${e(card.name)} ${song ? "" : enhancementBadge(notice.level)}</h3>
+        ${song && meta.songArtist ? `<span class="update-artist">${e(meta.songArtist)}</span>` : ""}
+        <p>${e(event)}</p></div></div>
+        <footer>${amount}${link}</footer></article>`;
     })
     .join(
       "",

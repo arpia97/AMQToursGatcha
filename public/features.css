@@ -2335,11 +2335,56 @@ html[data-pack-motion="reduced"] .pack-results .portrait::after {
   font-size: 13px;
 }
 .trade-notice-list {
-  max-height: min(55dvh, 520px);
+  display: grid;
+  gap: 10px;
+  max-height: min(60dvh, 560px);
   overflow-y: auto;
-  margin: 20px -15px;
-  padding: 20px;
+  margin: 14px 0;
+  padding: 2px;
 }
+.collection-update {
+  min-width: 0;
+  background: var(--panel, #191c24);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.update-track {
+  display: grid;
+  grid-template-columns: 48px minmax(0,1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+.update-track .trade-notice-portrait, .update-song-cover { width: 48px; height: 64px; }
+.update-song-cover {
+  display: grid;
+  place-items: center;
+  position: relative;
+  background: #253436;
+  color: var(--mint);
+  border-radius: 5px;
+  overflow: hidden;
+  font-size: 20px;
+}
+.update-song-cover song-poster { position: absolute; inset: 0; }
+.update-song-cover img { width: 100%; height: 100%; object-fit: cover; }
+.update-info { overflow-wrap: anywhere; }
+.update-info small, .update-artist, .update-amount small { font-size: 11px; color: var(--muted); }
+.update-info h3 { margin: 3px 0; line-height: 1.25; font-size: 16px; }
+.update-info p { margin: 3px 0 0; font-size: 12px; }
+.collection-update footer {
+  display: flex;
+  align-items: center;
+  flex-flow: row wrap;
+  font-size: 13px;
+  gap: 4px 12px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+}
+.update-amount { font-weight: 700; color: var(--gold, #ebcb88); font-variant-numeric: tabular-nums; }
+.update-amount[data-flow="received"], .update-amount[data-flow="refunded"] { color: var(--mint); }
+.update-link { margin-left: auto; display: inline-flex; align-items: center; min-height: 30px; font-size: 12px; color: var(--text); }
+.trade-notices > .button { display: block; margin-left: auto; }
 .trade-notice {
   display: flex;
   gap: 18px;
