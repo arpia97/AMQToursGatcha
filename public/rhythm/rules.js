@@ -31,13 +31,17 @@ export function createRun(chart) {
     if (note.head===null || grade===5) run.last = {grade,time};
   }
   function advance(time) {
-    for (let lane=0;lane<4;lane++) {
-      let note;
-      while ((note=current(lane))) {
-        if (note.head !== null && time>=note.end) finish(note,note.head,time);
-        else if (note.head === null && time>note.start+hitWindow) finish(note,5,time);
-        else break;
+    // Resolve simultaneous lane activity in chart order, independent of frame rate or replay speed.
+    for (;;) {
+      let next, earliest=Infinity;
+      for(let lane=0;lane<4;lane++){
+        const note=current(lane);
+        if(!note)continue;
+        const due=note.head===null ? note.start+hitWindow+1 : note.end;
+        if(due<=time && due<earliest){next=note;earliest=due;}
       }
+      if(!next)return;
+      finish(next,next.head??5,time);
     }
   }
   run.advance = advance;

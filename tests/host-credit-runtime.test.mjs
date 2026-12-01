@@ -171,6 +171,12 @@ test("live Worker routes protect credit previews/deductions, preserve earned cre
   assert.deepEqual(await (await makerRead("console-access")).json(), {role:"Quiz Maker"});
   assert.equal((await read()).role, "Quiz Maker");
   assert.equal((await makerRead("rhythm")).status,403);
+  const boardPath='rhythm-leaderboard?song='+song.id+'&difficulty='+song.charts[0].difficulty;
+  assert.equal((await makerRead(boardPath)).status,403);
+  const boardRead=await mf.dispatchFetch('http://game/api/host/'+boardPath,{headers:{Cookie:hostCookie}});
+  assert.deepEqual(await boardRead.json(),{rows:[],mine:null});
+  const start=await post('host/rhythm-leaderboard',{action:'start',song:song.id,difficulty:song.charts[0].difficulty},{Cookie:hostCookie});
+  assert.equal(start.status,200);assert.ok((await start.json()).id);
   assert.equal((await makerRead("quizzes")).status, 200);
   const quizId = "attribution-test";
   const creatorHeaders = { Cookie: hostCookie, "Idempotency-Key": "quiz-attribution-create" };

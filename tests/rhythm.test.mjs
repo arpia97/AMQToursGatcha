@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createRun,judge} from '../public/rhythm/rules.js';
 import {rhythmLibrary,rhythmChart} from '../src/rhythm-charts.js';
+import {DatabaseSync} from 'node:sqlite';
+import {Engine} from '../src/engine.js';
+import {RhythmLeaderboard} from '../src/rhythm-leaderboard.js';
 import {playRuntimeFixture} from './play-runtime-fixture.mjs';
 
 test('both imported charts support full combos and handle missed long notes',()=>{
@@ -44,6 +47,41 @@ test('a held note keeps the head grade, except for an early release',()=>{
     assert.equal(run.counts[expected],1);
     assert.equal(run.last.time,expected===5?1000+release:1040);
   }
+});
+
+test('chart boards replay completed runs, keep best results and isolate difficulties and accounts',t=>{
+  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+  let now=1000000;
+  const e=new Engine((sql,...args)=>db.prepare(sql).all(...args),fn=>{
+    db.exec('BEGIN');try{const r=fn();db.exec('COMMIT');return r;}catch(err){db.exec('ROLLBACK');throw err;}
+  },()=>now);
+  e.host('players',{players:[{id:'p',name:'Host One'},{id:'q',name:'Host Two'}]});
+  const board=new RhythmLeaderboard(e),song='fuyu-biyori',notes=rhythmChart(song,'easy').notes;
+  const events=notes.flatMap(([lane,start,end])=>[[start,lane],[end??start+1,lane+4]]).sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
+  const endTime=100000;
+  const {id}=board.begin('p',song,'easy');
+  assert.throws(()=>board.finish('q',{id,events,endTime}),/expired/);
+  assert.throws(()=>board.finish('p',{id,events,endTime}),/completion time/);
+  now+=endTime;
+  assert.throws(()=>board.finish('p',{id,events:[],endTime:500}),/Finish the chart/);
+  const perfect=board.finish('p',{id,events,endTime});
+  assert.equal(perfect.mine.score,1000000);assert.equal(perfect.mine.combo,notes.length);
+  assert.deepEqual(board.finish('p',{id,events:[],endTime}),perfect);
+  const repeat=board.begin('p',song,'easy'),other=board.begin('q',song,'easy');
+  now+=endTime;
+  assert.deepEqual(board.finish('p',{...repeat,events:[],endTime}),perfect);
+  assert.deepEqual(board.finish('q',{...other,events,endTime}).rows.map(r=>r.rank),[1,1]);
+  assert.deepEqual(board.read('p',song,'hard'),{rows:[],mine:null});
+  assert.throws(()=>board.begin('q','missing','easy'),/Chart not found/);
+  // The owner should still see their rank below the visible top twenty.
+  const contestants=Array.from({length:21},(_,i)=>({id:'r'+i,name:'Ranked '+i}));
+  e.host('players',{players:contestants});
+  for(const {id} of contestants)e.run('INSERT INTO rhythm_bests VALUES(?,?,?,?,?)',song,'hard',id,500000,50);
+  e.run('INSERT INTO rhythm_bests VALUES(?,?,?,?,?)',song,'hard','p',500000,49);
+  const outside=board.read('p',song,'hard');
+  assert.equal(outside.rows.length,20);
+  assert.equal(outside.mine.rank,22);
+  assert.equal(outside.rows.at(-1).rank,1);
 });
 
 test('only hosts can retrieve the library or the chart notes',async t=>{

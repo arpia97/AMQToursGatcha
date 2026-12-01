@@ -2,7 +2,7 @@
 
 ## Winter Jam rhythm charts
 
-Hosts can open Winter Jam in Play. To add a finished four-key osu!mania difficulty, run `node tools/import-mania-chart.mjs "path/to/chart.osu" src/rhythm-charts/song-difficulty.json` and register it with its matching audio in `src/rhythm-charts.js`. Serve note data through the host endpoint. The player starts the audio three seconds after Ready and supports four rebindable keys (D/F/J/K by default) or four touch lanes.
+Hosts can open Winter Jam in Play. To add a finished four-key osu!mania difficulty, run `node tools/import-mania-chart.mjs "path/to/chart.osu" src/rhythm-charts/song-difficulty.json` and register it with its matching audio in `src/rhythm-charts.js`. Serve note data through the host endpoint. The player starts the audio three seconds after Ready and supports four rebindable keys (D/F/J/K by default) or four touch lanes. Each song and difficulty has its own top-20 leaderboard. Completed runs count toward a player’s personal best, ranked by score and then max combo.
 
 Play uses the existing Gacha login. 1v1 Ranked, Song/Artist, 1-Team, NGMC,
 and Hot Potato offer matchmaking and custom lobbies. 1v1 custom lobbies are

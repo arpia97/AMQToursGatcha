@@ -37,5 +37,16 @@
 .rhythm-result {max-width:480px;padding:24px}
 .rhythm-result h1 {margin:8px 0}
 .rhythm-result>strong {font-size:36px;color:var(--mint)}
+.rhythm-actions {display:flex;flex-wrap:wrap;gap:8px}
+.rhythm-leaderboard {box-sizing:border-box;width:min(480px,calc(100vw - 24px));max-height:80dvh;overflow:auto;padding:20px;color:inherit;background:var(--panel);border:1px solid var(--border);border-radius:12px}
+.rhythm-leaderboard header {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rhythm-leaderboard h2 {margin:2px 0 8px}
+.rhythm-leaderboard .rhythm-difficulties {margin:12px 0}
+.rhythm-leaderboard [data-board] {font-size:14px}
+.rhythm-leaderboard table {border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.rhythm-leaderboard caption {text-align:left;color:var(--muted);margin-bottom:6px}
+.rhythm-leaderboard th,.rhythm-leaderboard td {padding:7px 4px;text-align:right;border-bottom:1px solid var(--border)}
+.rhythm-leaderboard th:nth-child(2) {text-align:left;overflow-wrap:anywhere}
+.rhythm-leaderboard tr.is-you {color:var(--mint)}
 .rhythm-result dl {margin:14px 0 20px}
 .rhythm-result dl div {display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)}
