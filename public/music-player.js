@@ -18,7 +18,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
   const dock=document.createElement('aside');
   dock.className='music-dock';dock.hidden=true;dock.setAttribute('aria-label','Music player');
   dock.innerHTML=`<song-poster aria-hidden="true"></song-poster>
-    <div class="music-player-track"><small></small><strong></strong><span></span></div>
+    <div class="music-player-track"><small></small><strong class="music-title-window"><span class="music-title-text"></span></strong><span class="music-artist"></span></div>
     <div class="music-player-progress">
       <span aria-hidden="true" data-elapsed>0:00</span>
       <input type="range" data-control="seek" min="0" max="0" step="1" aria-label="Playback position">
@@ -32,6 +32,17 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
   document.body.append(dock);
   const control=id=>dock.querySelector('[data-control="'+id+'"]');
   const seek=control('seek');
+  const titleWindow=dock.querySelector('.music-title-window');
+  const titleText=dock.querySelector('.music-title-text');
+  const artist=dock.querySelector('.music-artist');
+  const titleSize=new ResizeObserver(()=>{
+    const overflow=Math.max(0,titleText.offsetWidth-titleWindow.clientWidth);
+    titleWindow.classList.toggle('overflows',overflow>0);
+    titleWindow.style.setProperty('--title-end',-overflow+'px');
+    titleWindow.style.setProperty('--title-duration',Math.max(10,Math.min(32,overflow/10+10))+'s');
+  });
+  titleSize.observe(titleWindow);
+  titleSize.observe(titleText);
   let queue=[],at=0,room=null,myId=null,key='',enabled=false,offset=0,wantsPlay=false,lastDuration='';
   let bookQueue=null;
   let slot=null,listId=null,scrubbing=false;
@@ -64,8 +75,15 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
     if(!s)return;
     const poster=dock.querySelector('song-poster'),ids=posterIds(s).join(',');
     if(poster.dataset.mal!==ids)poster.dataset.mal=ids;
-    dock.querySelector('strong').textContent=s.title;
-    dock.querySelector('.music-player-track span').textContent=s.artist;
+    if(titleText.textContent!==s.title){
+      titleText.textContent=s.title;
+      titleWindow.title=s.title;
+      for(const animation of titleText.getAnimations())animation.currentTime=0;
+    }
+    if(artist.textContent!==s.artist){
+      artist.textContent=s.artist||'';
+      artist.title=s.artist||'';
+    }
     dock.querySelector('small').textContent=inline?'Now Playing':room?'Jam Party · '+room.name:listId?'Playlist':'Songbook';
     control('listen').hidden=!!room;
     if(!room)setButton('listen',audio.paused?'play':'pause',audio.paused?'Play':'Pause');
