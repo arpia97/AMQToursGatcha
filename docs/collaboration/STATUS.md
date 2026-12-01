@@ -2,7 +2,7 @@
 
 ## Collection button and Gacha sidebar
 
-Removed the Collection arrow from initial and refreshed counts and the sidebar promotional text. Thirteen wishlist tests passed. Chromium verified the count label, hidden guest footer and host link visibility. Verified locally.
+Removed the Collection arrow from initial and refreshed counts and the sidebar promotional text. Thirteen wishlist tests passed. Chromium verified the count label, hidden guest footer and host link visibility. Deployed source a733e22 as Worker 354179f5-4098-4c28-82f0-569556d12a81. Verified the live Gacha shell and all three changed JS/CSS assets.
 
 ## Browser and Worker cleanup
 
