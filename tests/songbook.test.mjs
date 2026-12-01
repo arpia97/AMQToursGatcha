@@ -32,6 +32,31 @@ function fixture(){
   const call=(path,body=null,key=null,source=library)=>songbookRequest(e,'p',path.split('?')[0],new URL('https://local/'+path),!!body,body,key,source,()=>{});
   return {e,call,data};
 }
+test('unprotect and list is atomic for each venue and preserves other song flags',async()=>{
+  for(const venue of ['shop','auction','trade']){
+    const {e,call}=fixture();
+    const id=(await call('songbook-pack',{},'pack')).pulls[0].id;
+    await call('songbook-flag',{id,flag:'protected',enabled:true},'protect');
+    await call('songbook-flag',{id,flag:'favorite',enabled:true},'favorite');
+    const action=venue==='trade'?'trade-list':'list-card';
+    const body={venue,song:id,price:125};
+    const flags=()=>e.one('SELECT protected,favorite FROM songbook_flags WHERE player=? AND owned=?','p',id);
+    const list=(args, key=crypto.randomUUID())=>e.mutate('p:'+action,key,args,()=>e.action('p',action,args));
+    assert.throws(()=>list(body),/Unprotect/);
+    if(venue!=='trade'){
+      assert.throws(()=>list({...body,price:0,unprotect:true}));
+      assert.equal(flags().protected,1);
+      assert.equal(e.one('SELECT count(*) AS n FROM song_listed').n,0);
+    }
+    const reviewed={...body,unprotect:true};
+    const receipt=list(reviewed,'confirm');
+    assert.deepEqual(list(reviewed,'confirm'),receipt);
+    assert.equal(flags().protected,0);
+    assert.equal(flags().favorite,1);
+    assert.equal(e.one('SELECT count(*) AS n FROM song_listed').n,1);
+  }
+});
+
 test('a listed song can be offered on, withdrawn and traded for a card and credits',async()=>{
   const {e,call}=fixture();
   e.host('players',{players:[{id:'q',name:'Buyer'}]});

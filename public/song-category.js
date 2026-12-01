@@ -1,6 +1,6 @@
 import {mountSongMarketplace} from './song-marketplace.js?v=market-controls';
 import {songPoster} from './song-posters.js';
-import {songListButton,songSellButton,songCollectionButton} from './song-tiles.js';
+import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js';
 import {minimumBid} from './community-market-rules.js';
 
 export const itemKinds=[['character','Characters'],['seiyuu','Seiyuus'],['both','Both'],['song','Song']];
@@ -21,7 +21,13 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
   }
   function row(s,index){
     let controls='';
-    if(selling||(profile&&section!=='wishlist'&&owner===me))controls=s.protected?'Protected':s.listed?'Listed':songListButton(s,e)+songSellButton(s,e);
+    if(selling){
+      const unprotect=`<button type="button" class="text-button" data-action="songbook-flag" data-flag="protected" data-id="${Number(s.id)}" aria-pressed="true" aria-label="Unprotect ${e(s.title)}">Unprotect</button>`;
+      const actions=s.listed?'<span class="song-sale-status">Listed</span>':
+        (s.protected?unprotect:songSellButton(s,e))+songListButton(s,e,'shop',{allowUnprotect:true});
+      return `<li class="song-market-tile">${songMarketTrack(s,e)}<div class="song-sell-footer">${actions}</div></li>`;
+    }
+    if(profile&&section!=='wishlist'&&owner===me)controls=s.protected?'Protected':s.listed?'Listed':songListButton(s,e)+songSellButton(s,e);
     else if(profile&&section==='wishlist'&&me)controls=songCollectionButton(s,e,libraryVersion);
     else if(!profile){
       const name=e(s.sellerName);
@@ -46,11 +52,12 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
       items=data.rows||[];
       libraryVersion=data.version||'';
       results.innerHTML=data.hidden?'<p class="notice">This collection is private.</p>':
-        '<ul class="song-category-list">'+items.map(row).join('')+'</ul>'+
+        `<ul class="${selling?'song-market-grid':'song-category-list'}">`+items.map(row).join('')+'</ul>'+
         (items.length?'':'<p class="notice">No matching songs.</p>')+
         (page>1||data.hasMore?`<div class="toolbar"><button class="button" data-page="-1" ${page===1?'disabled':''}>Previous</button><span>Page ${page}</span><button class="button" data-page="1" ${data.hasMore?'':'disabled'}>Next</button></div>`:'');
     }catch(err){if(root.isConnected&&seq===version)results.textContent=err.message;}
   }
+  if(selling)results.addEventListener('song-preference-saved',()=>void draw());
   let timer;
   root.oninput=event=>{query=event.target.value;page=1;++version;clearTimeout(timer);timer=setTimeout(draw,160);};
   root.onclick=event=>{

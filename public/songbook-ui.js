@@ -64,12 +64,14 @@ export function createSongbookUI({api,modal,escape:e,execute,balance,rememberCar
   async function click(action,t){
     if(action==='songbook-list'){
       const {title,artist='',id,venue='shop'}=t.dataset;
-      modal(songListingForm({id:Number(id),title,artist},venue,e));
+      const unprotect=t.dataset.unprotect==='1';
+      modal(songListingForm({id:Number(id),title,artist},venue,e,unprotect));
       const form=document.querySelector('[data-song-listing-form]');
       form.onsubmit=async event=>{
         event.preventDefault();event.stopPropagation();
         const fields=new FormData(form),song=Number(id);
         const body=venue==='trade'?{song}:{song,venue,price:Number(fields.get('price'))};
+        if(unprotect)body.unprotect=true;
         if(venue==='auction'){body.hours=Number(fields.get('hours'));body.buyout=fields.get('buyout');}
         const result=await execute(venue==='trade'?'trade-list':'list-card',body,null,form);
         if(result)document.dispatchEvent(new Event('songbook-changed'));

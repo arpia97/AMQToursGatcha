@@ -3,9 +3,16 @@ import {SONG_EXCHANGE_COST,SONG_SELL_PRICE} from './song-pack-rules.js';
 import {songPoster} from './song-posters.js';
 import {cardActionIcon} from './card-quick-actions.js';
 
-export function songListButton(song,e,venue='shop'){
-  const reason=song.protected?'Unprotect this song to list it':song.listed?'This song is already listed':'';
-  return `<button type="button" class="button secondary song-list-button" data-action="songbook-list" data-venue="${venue}" data-id="${song.id}" data-title="${e(song.title)}" data-artist="${e(song.artist||'')}" ${reason?'disabled title="'+reason+'"':''}>List song</button>`;
+export function songMarketTrack(song,e){
+  const anime=song.anime?.[0]?.name||'';
+  return `<div class="song-market-track"><div class="song-market-cover"><span aria-hidden="true">♫</span>${songPoster(song)}</div>
+    <div class="song-market-info"><strong title="${e(song.title)}">${e(song.title)}</strong>
+    <span title="${e(song.artist)}">${e(song.artist)}</span><small title="${e(anime)}">${e(anime)}</small></div></div>`;
+}
+export function songListButton(song,e,venue='shop',{allowUnprotect=false}={}){
+  const unprotect=allowUnprotect && song.protected && !song.listed;
+  const reason=song.protected&&!unprotect?'Unprotect this song to list it':song.listed?'This song is already listed':'';
+  return `<button type="button" class="button secondary song-list-button" data-action="songbook-list" ${unprotect?'data-unprotect="1"':''} data-venue="${venue}" data-id="${song.id}" data-title="${e(song.title)}" data-artist="${e(song.artist||'')}" ${reason?'disabled title="'+reason+'"':''}>${unprotect?'Unprotect &amp; list…':'List song'}</button>`;
 }
 export function songSellButton(song,e){
   const reason=song.protected?'Unprotect to sell':song.listed?'Withdraw listing to sell':'';

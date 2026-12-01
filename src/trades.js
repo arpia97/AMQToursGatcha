@@ -103,8 +103,8 @@ export class Trades {
     const artwork=transferCardState(this.e,player,card,variant,item.copies);
     return { card, artwork, level: this.e.economy.take(player, card, variant, {escrow:true,expectedCompanion:b.expectedCompanion}) };
   }
-  takeSong(player, id) {
-    const card = lockSongListing(this.e, player, id);
+  takeSong(player, id, unprotect=false) {
+    const card = lockSongListing(this.e, player, id, unprotect);
     const row = this.e.one('SELECT recording FROM songbook_owned WHERE id=? AND player=?', id, player);
     const {title, artist, anime} = JSON.parse(row.recording);
     return {card, level:1, artwork:null, song:{title, artist, anime}};
@@ -258,7 +258,7 @@ export class Trades {
       )
         fail("You can have up to 20 open trade listings.");
       const song=b.song!==undefined;
-      const c = song ? this.takeSong(player, b.song) : this.take(player, b);
+      const c = song ? this.takeSong(player, b.song, b.unprotect) : this.take(player, b);
       const info = song ? JSON.stringify(c.song) : null;
       e.run(
         "INSERT INTO trade_listings(seller,card,level,created_at,updated_at,artwork,song_info) VALUES(?,?,?,?,?,?,?)",

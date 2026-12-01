@@ -9,12 +9,13 @@ import {DUPLICATE_NOTES,SONG_SELL_PRICE} from '../public/song-pack-rules.js';
 export function installSongMarket(e){
   e.run('CREATE TABLE IF NOT EXISTS song_listed(token TEXT PRIMARY KEY,owned INTEGER NOT NULL UNIQUE,seller TEXT NOT NULL)');
 }
-export function lockSongListing(e,player,value){
+export function lockSongListing(e,player,value,unprotect=false){
   const id=integer(value,1);
   const row=e.one('SELECT s.id,f.protected FROM songbook_owned s LEFT JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id WHERE s.id=? AND s.player=?',id,player);
   if(!row)fail('Choose a song you own.',404);
-  if(row.protected)fail('Unprotect the song before listing it.');
+  if(row.protected && unprotect!==true)fail('Unprotect the song before listing it.');
   if(e.one('SELECT 1 FROM song_listed WHERE owned=?',id))fail('This song is already listed.',409);
+  if(row.protected)e.run('UPDATE songbook_flags SET protected=0 WHERE player=? AND owned=?',player,id);
   const token='song-listing:'+crypto.randomUUID();
   e.run('INSERT INTO song_listed VALUES(?,?,?)',token,id,player);
   return token;

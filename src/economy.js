@@ -896,7 +896,7 @@ export class Economy {
       ).n;
       if (active >= 20 && !e.player(player).donator) fail("You can have up to 20 open listings.");
       const song=b.song!==undefined;
-      const id=song?lockSongListing(e,player,b.song):text(b.card,100);
+      const id=song?lockSongListing(e,player,b.song,b.unprotect):text(b.card,100);
       const c=song?{kind:'song'}:e.catalogStore.card(id);
       if (!c) fail("Unknown card.");
       const price = integer(b.price, 1, 1000000);
