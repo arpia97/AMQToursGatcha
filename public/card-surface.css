@@ -530,8 +530,7 @@ html[data-card-size="large"]
 .card-quick-button:focus-visible { outline: 2px solid var(--mint); outline-offset: 1px; }
 .card-quick-button:disabled { opacity: .45; cursor: default; }
 .card-surface .owned-card-grid .collector-button {
-  grid-column: 1 / -1;
-  min-height: 32px;
+  overflow-wrap: anywhere;
   background: #293531;
   border-color: #597767;
   color: #dcf0e3;
