@@ -91,7 +91,7 @@ export function createQuizUI({
     recoverAudio = null,
     retryReady = null,
     generation = 0,
-    leaderboardOnly = false,
+    boardQuiz = null,
     leaderboardData = null,
     friendsOnly = false,
     leaderboardFilterVersion = 0,
@@ -407,19 +407,6 @@ export function createQuizUI({
   async function load() {
     if(yearTab&&["year","song-type"].includes(category)){
       if(category==='year')await loadYears();else await loadSongTypes();
-      if(isType()){
-        const id=selected;
-        const version=++leaderboardFilterVersion;
-        leaderboardData={loading:true};
-        void call('quiz-leaderboard?quiz='+id+'&page=1'+(friendsOnly?'&friends=1':''))
-          .catch(()=>({unavailable:true}))
-          .then(board=>{
-            if(selected!==id || version!==leaderboardFilterVersion)return;
-            leaderboardData=board;
-            const panel=document.querySelector('.quiz-play-layout > .quiz-leaderboard');
-            if(panel)panel.outerHTML=leaderboardHTML();
-          });
-      }
       if(drawnQuiz()&&getState().me){
         const id=selected;
         const [saved]=await Promise.all([call('quiz-run?quiz='+id),loadBank(activeQuiz()),prepareTitles()]);
@@ -436,23 +423,12 @@ export function createQuizUI({
       stop();
     }
     if (selected) {
-      if (!leaderboardOnly) {
-        if (getState().me) {
-          const [saved] = await Promise.all([
-            call("quiz-run?quiz=" + encodeURIComponent(selected)), prepareTitles(),
-          ]);
-          useRun(saved.run);
-          if (missedSuddenDeath()) await mutate("quiz-restart");
-        }
-        else useRun(null);
-        await loadBank(activeQuiz());
-      } else {
-        useRun(null);
-        stop();
-      }
-      leaderboardData = await call(
-        "quiz-leaderboard?quiz=" + encodeURIComponent(selected) + "&page=1" + (friendsOnly ? "&friends=1" : ""),
-      );
+      if (getState().me) {
+        const [saved] = await Promise.all([call("quiz-run?quiz=" + encodeURIComponent(selected)), prepareTitles()]);
+        useRun(saved.run);
+        if (missedSuddenDeath()) await mutate("quiz-restart");
+      } else useRun(null);
+      await loadBank(activeQuiz());
     }
   }
 
@@ -618,7 +594,7 @@ export function createQuizUI({
           })
         : "");
     return (
-      '<aside class="quiz-leaderboard' + (gachaLayout || run?.finished ? ' quiz-scroll-leaderboard' : '') + '" aria-label="Quiz Leaderboard"><div class="section-head">' + (popup?'':'<h2>Leaderboard</h2>') + '<span class="subtext">Top 20</span></div>' +
+      '<aside class="quiz-leaderboard' + (gachaLayout || run?.finished ? ' quiz-scroll-leaderboard' : '') + '" aria-label="Quiz Leaderboard"><div class="section-head">' + (popup||boardQuiz?'':'<h2>Leaderboard</h2>') + '<span class="subtext">Top 20</span></div>' +
       (popup?'':'<label class="check-label quiz-friends-filter"><input type="checkbox" id="quiz-friends-only" ' + (friendsOnly ? 'checked' : '') + ' ' + (!getState().me ? 'disabled' : '') + '> Friends Only</label>') +
       (rows
         ? '<div class="table-wrap"' + ((gachaLayout || run?.finished) ? ' tabindex="0" role="region" aria-label="Scroll leaderboard scores"' : '') + '><table><thead><tr><th>#</th><th>Player</th><th>Best Score</th><th>Time Taken</th></tr></thead><tbody>' +
@@ -736,7 +712,52 @@ export function createQuizUI({
       e(q.name) + '</h2><div class="quiz-disc" aria-hidden="true"></div>' +
       (q.cover ? '<img class="quiz-artist-cover" alt="" src="' + e(q.cover) + '">' : '') + '</header>';
   }
+  function boardHTML(){
+    if(!boardQuiz)return '';
+    const q=quizzes.find(q=>q.id===boardQuiz)||typeQuizzes.find(q=>q.id===boardQuiz);
+    return '<dialog class="st-board-dialog" data-quiz-board-dialog aria-labelledby="quiz-board-heading"><header><h2 id="quiz-board-heading">'+e(q?.name||'Quiz')+' leaderboard</h2><button type="button" data-close data-quiz-board-close aria-label="Close leaderboard">×</button></header><div data-quiz-board-content>'+leaderboardHTML(leaderboardData,q?.category==='song-type'||boardQuiz.startsWith('song-type-')?(q?.songs||100):20)+'</div></dialog>';
+  }
+  function mountBoard(){
+    const dialog=document.querySelector('[data-quiz-board-dialog]');
+    if(!dialog||dialog.open)return;
+    dialog.addEventListener('close',()=>{if(dialog.isConnected)closeBoard();},{once:true});
+    dialog.querySelector('[data-quiz-board-close]').onclick=()=>dialog.close();
+    dialog.addEventListener('click',event=>{
+      if(event.target!==dialog)return;
+      const rect=dialog.getBoundingClientRect();
+      if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close();
+    });
+    dialog.showModal();
+  }
+  function closeBoard(){
+    boardQuiz=null;
+    ++leaderboardFilterVersion;
+    document.querySelector('[data-quiz-board-dialog]')?.remove();
+  }
+  async function showBoard(id){
+    boardQuiz=id;
+    const request=++leaderboardFilterVersion;
+    leaderboardData={loading:true};
+    const existing=document.querySelector('[data-quiz-board-dialog]');
+    if(existing)existing.remove();
+    // Attach independently so opening a leaderboard never remounts the active audio.
+    document.body?.insertAdjacentHTML('beforeend',boardHTML());
+    mountBoard();
+    try{
+      const data=await call('quiz-leaderboard?quiz='+encodeURIComponent(id)+'&page=1'+(friendsOnly?'&friends=1':''));
+      if(request===leaderboardFilterVersion)leaderboardData=data;
+    }catch{
+      if(request===leaderboardFilterVersion)leaderboardData={unavailable:true};
+    }
+    if(request===leaderboardFilterVersion){
+      const panel=document.querySelector('[data-quiz-board-content]');
+      if(panel)panel.innerHTML=leaderboardHTML(leaderboardData,id.startsWith('song-type-')?(typeQuizzes.find(q=>q.id===id)?.songs||100):20);
+    }
+  }
   function render() {
+    return renderPage()+(boardQuiz&&!document.querySelector('[data-quiz-board-dialog]')?boardHTML():'');
+  }
+  function renderPage() {
     if (!selected) {
       stop();
       if(category==='song-type')return '<div class="page-intro quiz-list-header"><h1>Quiz</h1>'+serverControl()+'</div><div class="quiz-toolbar">'+categoryTabs()+'</div>'+
@@ -909,8 +930,8 @@ export function createQuizUI({
     const q = activeQuiz();
     if (!q) return "";
     const preview = !q.published || run?.preview;
-    const lobby = gachaLayout && !leaderboardOnly && !run;
-    const finished = !leaderboardOnly && run?.finished;
+    const lobby = gachaLayout && !run;
+    const finished = run?.finished;
     let top =
       '<div class="section-head"><div><h1>' +
       (finished ? "Quiz Results" : lobby ? "Quiz Lobby" : e(q.name)) +
@@ -919,30 +940,21 @@ export function createQuizUI({
         ? '<p class="quiz-preview-note">Host Preview · No Rewards or Personal-Best Changes</p>'
         : "") +
       '</div><div class="quiz-top-controls">' +
-      (!leaderboardOnly && !finished
+      (!finished
         ? (gachaLayout && (lobby || (run && !run.finished)) ? (lobby ? "" : elapsedControl()) : elapsedControl() + serverControl() + volumeControl())
         : "") +
-      (!leaderboardOnly && run && !run.finished
+      (run && !run.finished
         ? '<button type="button" class="button secondary" data-quiz-action="quiz-restart" title="Restart this quiz from Song 1">Restart Quiz ↻</button><button type="button" class="button secondary" data-quiz-action="quiz-stop" title="' + (drawnQuiz() ? "Finish with your current score" : "End this attempt and return to all quizzes") + '">Stop Quiz</button>'
         : "") +
+      (!isYear() && q.published!==false ? '<button class="button secondary" data-quiz-leaderboard="'+e(q.id)+'">Leaderboard</button>' : '') +
       '<button class="button secondary" data-quiz-back>All Quizzes ←</button></div></div>';
     if (preparing && run && !run.finished) top += downloadHTML();
-    if (leaderboardOnly)
-      return (
-        top +
-        leaderboardHTML() +
-        '<div class="quiz-tile-actions space-top"><button class="button mint" data-quiz-enter>Play Quiz →</button><button type="button" class="button secondary" data-quiz-songs="' +
-        e(q.id) +
-        '">Song List</button></div>' +
-        songListModalHTML()
-      );
     const withLeaderboard = (content) =>
       top +
-      '<div class="quiz-play-layout' + (isYear()?' year-layout':finished ? ' quiz-results-layout' : '') + '"><div class="quiz-play-main">' +
+      '<div class="quiz-play-layout' + (' quiz-board-layout'+(finished?' quiz-results-layout':'')) + '"><div class="quiz-play-main">' +
       content +
       (gachaLayout && run && !run.finished ? audioFooter() : "") +
       "</div>" +
-      (isYear()?'':leaderboardHTML()) +
       "</div>" + songListModalHTML();
     if(drawnQuiz()&&!run)return withLeaderboard('<section class="quiz-lobby '+(isType()?'st-lobby st-'+q.type:'year-lobby')+'">'+quizSleeve(q)+'<dl class="quiz-lobby-stats"><div><dt>Songs</dt><dd>'+roundCount()+'</dd></div><div><dt>Guess time</dt><dd>20s</dd></div><div><dt>Personal best</dt><dd>'+ (q.played?q.best+' / '+roundCount():'—')+'</dd></div></dl><div class="quiz-lobby-actions">'+
       (getState().me?startControls('Start Quiz →'):'<button class="button mint" data-action="account">Sign In to Play</button>')+'</div>'+audioFooter()+'</section>');
@@ -1091,7 +1103,7 @@ export function createQuizUI({
   function updateQuestion() {
     const section = document.querySelector(".quiz-play-main > .quiz-question");
     const q = activeQuiz();
-    if (!section || !q || !run || run.finished || leaderboardOnly) return false;
+    if (!section || !q || !run || run.finished) return false;
     section.outerHTML = questionHTML(q);
     mount();
     return true;
@@ -1285,7 +1297,7 @@ export function createQuizUI({
       if (missedSong && run) restartedAfter = {id:run.id, song:missedSong};
       if (action === "quiz-stop" && !result.run?.finished) {
         selected = null;
-        leaderboardOnly = false;
+        closeBoard();
       }
       if (result.me) onWallet(result.me);
       if(run?.finished&&drawnQuiz()){
@@ -1305,18 +1317,9 @@ export function createQuizUI({
           });
         // The scored result is already durable. Optional list/ranking refreshes
         // must not keep the result screen locked or hide it on a read failure.
-        const filterVersion=leaderboardFilterVersion;
-        Promise.allSettled([
-          isType()?Promise.resolve(null):call("quizzes"),
-          call("quiz-leaderboard?quiz=" + encodeURIComponent(quiz) + "&page=1" + (friendsOnly ? "&friends=1" : "")),
-        ])
-          .then(([list, ranks]) => {
-            if (selected !== quiz || run?.id !== completed || !run.finished)
-              return;
-            if (list.status === "fulfilled" && list.value) quizzes = list.value.quizzes;
-            if (ranks.status === "fulfilled" && filterVersion===leaderboardFilterVersion) leaderboardData = ranks.value;
-            onRender();
-          })
+        if(!isType())call("quizzes").then(list=>{
+          if(selected===quiz&&run?.id===completed&&run.finished){quizzes=list.quizzes;onRender();}
+        })
           .catch(() => {});
       }
       if (action === "quiz-answer" && missedSuddenDeath()) restartMissedRun = run.id;
@@ -1516,6 +1519,7 @@ export function createQuizUI({
       attemptPlay();
   }
   function mount({ direct = false, sources } = {}) {
+    mountBoard();
     if (category === "event" && !selected) {eventQuiz.mount(document.querySelector("[data-event-holder]"));return;}
     const cover = (gachaLayout || run?.finished) && document.querySelector(".quiz-artist-cover");
     if (cover) {
@@ -1704,6 +1708,7 @@ export function createQuizUI({
     },
     leave() {
       rolling.clear();
+      closeBoard();
       typeBoard?.close();
       eventQuiz.leave();
       preparing?.abort();
@@ -1721,11 +1726,7 @@ export function createQuizUI({
     active: () => eventQuiz.active() || !!preparing || !!(selected && run && !run.finished),
     openLeaderboard(id) {
       if (!id || working || preparing) return;
-      closeSongList();
-      selected = id;
-      leaderboardOnly = true;
-      useRun(null);
-      stop();
+      void showBoard(id);
     },
     setServer(value) {
       if (!QUIZ_SERVERS.includes(value) || working || preparing) return;
@@ -1738,22 +1739,10 @@ export function createQuizUI({
       onRender();
     },
     async setFriendsOnly(value) {
-      if (!selected || !getState().me) return;
-      const previous = friendsOnly, version = ++leaderboardFilterVersion, quiz = selected, player = getState().me.id;
-      friendsOnly = !!value;
-      const update = () => {
-        const panel = document.querySelector('.quiz-leaderboard');
-        if (panel) panel.outerHTML = leaderboardHTML(); else onRender();
-        document.getElementById('quiz-friends-only')?.focus({preventScroll:true});
-      };
-      try {
-        const data = await call('quiz-leaderboard?quiz=' + encodeURIComponent(quiz) + '&page=1' + (friendsOnly ? '&friends=1' : ''));
-        if (version !== leaderboardFilterVersion || selected !== quiz || getState().me?.id !== player) return;
-        leaderboardData = data;update();
-      } catch(error) {
-        if (version === leaderboardFilterVersion && selected === quiz && getState().me?.id === player) {friendsOnly = previous;update();}
-        throw error;
-      }
+      if(!boardQuiz||!getState().me)return;
+      friendsOnly=!!value;
+      await showBoard(boardQuiz);
+      document.getElementById('quiz-friends-only')?.focus({preventScroll:true});
     },
     setFavoritesFirst(value) {
       favoritesFirst = !!value;
@@ -1893,20 +1882,14 @@ export function createQuizUI({
       if (button.hasAttribute("data-quiz-songs")) {
         return openSongListModal(button.dataset.quizSongs);
       }
+      if (button.hasAttribute("data-quiz-board-close")) {closeBoard();return true;}
       if (button.hasAttribute("data-quiz-leaderboard")) {
-        if (working) return true;
-        closeSongList();
-        selected = button.dataset.quizLeaderboard;
-        leaderboardOnly = true;
-        useRun(null);
-        stop();
-        await load();
-        onRender();
+        await showBoard(button.dataset.quizLeaderboard);
         return true;
       }
       if (button.hasAttribute("data-quiz-enter")) {
         closeSongList();
-        leaderboardOnly = false;
+        closeBoard();
         await load();
         onRender();
         return true;
@@ -1920,7 +1903,7 @@ export function createQuizUI({
       if (button.hasAttribute("data-quiz-open")) {
         closeSongList();
         selected = button.dataset.quizOpen;
-        leaderboardOnly = false;
+        closeBoard();
         useRun(null);
         await load();
         onRender();
@@ -1972,7 +1955,7 @@ export function createQuizUI({
       if (!input.disabled) updateInput(input);
     },
     key(event) {
-      if(typeBoard?.open)return;
+      if(typeBoard?.open||boardQuiz)return;
       if(category==="event" && eventQuiz.current()){eventQuiz.key(event);return;}
       if (event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey)
         answerFocusPaused = true;
@@ -2017,8 +2000,7 @@ export function createQuizUI({
           run &&
           !run.finished &&
           !run.answered &&
-          !answerPending() &&
-          !leaderboardOnly
+          !answerPending()
         ) {
           event.preventDefault?.();
           mutate("quiz-answer", "", true).catch(showError);
@@ -2029,8 +2011,7 @@ export function createQuizUI({
           selected &&
           run &&
           !run.finished &&
-          !working &&
-          !leaderboardOnly
+          !working
         ) {
           event.preventDefault?.();
           start("quiz-restart").catch(showError);
@@ -2041,8 +2022,7 @@ export function createQuizUI({
           selected &&
           run &&
           !run.finished &&
-          !working &&
-          !leaderboardOnly
+          !working
         ) {
           event.preventDefault?.();
           mutate("quiz-stop").catch(showError);
@@ -2053,8 +2033,7 @@ export function createQuizUI({
           selected &&
           run &&
           !run.finished &&
-          !run.answered &&
-          !leaderboardOnly
+          !run.answered
         ) {
           event.preventDefault?.();
           retryPlayback();
@@ -2065,8 +2044,7 @@ export function createQuizUI({
           selected &&
           run &&
           !run.finished &&
-          !run.answered &&
-          !leaderboardOnly
+          !run.answered
         ) {
           const input = document.getElementById("quiz-answer");
           if (input && !input.disabled) {
@@ -2078,7 +2056,7 @@ export function createQuizUI({
         if (
           hotkeyAction === "songs" &&
           selected &&
-          (!run || run.finished || leaderboardOnly) && (!drawnQuiz()||run?.finished)
+          (!run || run.finished) && (!drawnQuiz()||run?.finished)
         ) {
           event.preventDefault?.();
           if (songListQuiz === selected) {

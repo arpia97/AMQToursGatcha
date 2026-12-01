@@ -198,7 +198,7 @@
 .year-card:enabled:is(:hover,:focus-visible){background:#222d29;color:var(--mint)}.year-card strong{font-size:1.08rem}
 .year-track{appearance:none;width:100%;background:#32383d;border:0;height:4px;border-radius:4px;overflow:hidden}.year-track::-webkit-progress-bar{background:#32383d}.year-track::-webkit-progress-value{background:#abd6bf}.year-track::-moz-progress-bar{background:#abd6bf}
 .year-best{text-align:right}.year-best b{color:var(--text,#eee)}.year-arrow{color:var(--mint,#afe0cc);font-size:1.1rem}
-.quiz-play-layout.year-layout,.year-lobby {display:block;max-width:850px;margin-inline:auto}
+.quiz-play-layout.quiz-board-layout,.quiz-play-layout.year-layout,.year-lobby {display:block;max-width:850px;margin-inline:auto}
 .quiz-song-progress.year-progress {width:min(100%,290px);margin-inline:auto;display:grid;gap:6px}
 .year-progress>div {display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:7px}
 .year-progress b,.year-song-type {font:600 11px/1.25 monospace;color:var(--muted,#aab0bc);letter-spacing:.07em}

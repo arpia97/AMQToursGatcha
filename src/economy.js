@@ -842,6 +842,18 @@ export class Economy {
       );
       return { message: "Profile showcase updated." };
     }
+    if (action === "reprice-listing") {
+      const listing = e.one("SELECT * FROM market_listings WHERE id=? AND seller=? AND status='open'", integer(b.listing,1), player);
+      if (!listing || listing.price !== b.expectedPrice) fail('The listing changed. Refresh and try again.',409);
+      const price = integer(b.price,1,1000000);
+      if (price === listing.price) fail('Choose a different price.');
+      this.consumeRelist(player,this.listingKey(listing),false);
+      // Rotate the listing ID so even an older client cannot buy at a stale quote.
+      e.run("UPDATE market_listings SET status='cancelled' WHERE id=?",listing.id);
+      e.run('INSERT INTO market_listings(seller,card,kind,level,price,created,extra_copies,artwork) VALUES(?,?,?,?,?,?,?,?)',
+        player,listing.card,listing.kind,listing.level,price,now,listing.extra_copies,listing.artwork);
+      return {message:'Listing price updated.'};
+    }
     if (action === "list-card") {
       const venue = b.venue;
       if (!["auction", "shop"].includes(venue))
@@ -864,6 +876,7 @@ export class Economy {
           ? null
           : integer(b.buyout, price, 1000000);
       const variant = b.variant || "extra";
+      this.consumeRelist(player,this.listingKey({kind:c.kind,card:id}),true);
       const artwork = song?null:transferCardState(e,player,id,variant);
       const level = song?1:this.take(player,id,variant,{escrow:true});
       if (venue === "shop")
@@ -906,6 +919,7 @@ export class Economy {
           player,
         );
         if (!l) fail("This listing cannot be withdrawn.", 409);
+        this.noteWithdrawal(player,l);
         this.acquire(player, l.card, l.level, l.extra_copies,l.artwork);
         e.run("UPDATE market_listings SET status='cancelled' WHERE id=?", id);
       } else if (b.venue === "auction") {
@@ -917,6 +931,7 @@ export class Economy {
         );
         if (!a || a.winner)
           fail("An auction can only be withdrawn before its first bid.", 409);
+        this.noteWithdrawal(player,a);
         this.acquire(player, a.card, a.level, a.extra_copies,a.artwork);
         e.run(
           "UPDATE auctions SET closed=1,claimed=1,paid=1,ends=? WHERE id=?",
@@ -934,6 +949,7 @@ export class Economy {
         integer(b.listing, 1),
       );
       if (!l) fail("This card has already sold or been withdrawn.", 409);
+      if (b.expectedPrice != null && b.expectedPrice !== l.price) fail("The price changed. Refresh the listing before buying.",409);
       if (l.seller === player) fail("You cannot buy your own listing.");
       e.assertAccountUnlocked(l.seller);
       if(l.kind==='song')checkSongBuyer(e,player,l.card);
@@ -996,6 +1012,23 @@ export class Economy {
     if (action === "gamble")
       fail("Coin Flip has been replaced by Roulette.", 410);
     return null;
+  }
+  listingKey(listing) {
+    if (listing.kind !== 'song') return listing.card;
+    const row = this.e.one('SELECT min(a.alias) AS alias FROM song_listed l JOIN songbook_alias a ON a.player=l.seller AND a.owned=l.owned WHERE l.token=?', listing.card);
+    if (!row?.alias) fail('This song listing has changed.', 409);
+    return 'song:' + row.alias;
+  }
+  consumeRelist(seller, card, withdrawn) {
+    const e = this.e, now = e.now();
+    const row = e.one('SELECT pending,last FROM market_relist WHERE seller=? AND card=?', seller, card);
+    if (withdrawn && !row?.pending) return;
+    if (row?.last != null && now < row.last + 86400000)
+      fail('You can relist this title again at ' + new Date(row.last + 86400000).toISOString() + '.', 409);
+    e.run('INSERT INTO market_relist(seller,card,last) VALUES(?,?,?) ON CONFLICT(seller,card) DO UPDATE SET last=excluded.last,pending=pending-?', seller,card,now,Number(withdrawn));
+  }
+  noteWithdrawal(seller, listing) {
+    this.e.run('INSERT INTO market_relist(seller,card,pending) VALUES(?,?,1) ON CONFLICT(seller,card) DO UPDATE SET pending=pending+1',seller,this.listingKey(listing));
   }
   market(
     venue = "shop",
@@ -1222,6 +1255,7 @@ CREATE TABLE IF NOT EXISTS pack_auto_sales(id TEXT PRIMARY KEY,player TEXT NOT N
 CREATE INDEX IF NOT EXISTS pack_auto_sales_player ON pack_auto_sales(player);
 CREATE TABLE IF NOT EXISTS market_listings(id INTEGER PRIMARY KEY AUTOINCREMENT,seller TEXT NOT NULL,card TEXT NOT NULL,kind TEXT NOT NULL,level INTEGER NOT NULL,price INTEGER NOT NULL,created INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'open',buyer TEXT,sold_at INTEGER);
 CREATE INDEX IF NOT EXISTS listings_open ON market_listings(status,kind,id);
+CREATE TABLE IF NOT EXISTS market_relist(seller TEXT NOT NULL,card TEXT NOT NULL,pending INTEGER NOT NULL DEFAULT 0,last INTEGER,PRIMARY KEY(seller,card));
 CREATE INDEX IF NOT EXISTS listings_seller ON market_listings(seller,status);
 CREATE TABLE IF NOT EXISTS songbook_notes(player TEXT PRIMARY KEY,balance INTEGER NOT NULL CHECK(balance>=0));
 CREATE TABLE IF NOT EXISTS weekly_shop(id INTEGER PRIMARY KEY AUTOINCREMENT,card TEXT NOT NULL,kind TEXT NOT NULL,price INTEGER NOT NULL,starts INTEGER NOT NULL,ends INTEGER NOT NULL,buyer TEXT,base_price INTEGER,discount_percent INTEGER NOT NULL DEFAULT 0);

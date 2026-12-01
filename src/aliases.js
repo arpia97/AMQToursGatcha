@@ -255,6 +255,7 @@ export class AliasSync {
     this.e.run("UPDATE auctions SET winner=? WHERE winner=?", id, old);
     this.e.run("UPDATE song_listed SET seller=? WHERE seller=?",id,old);
     this.e.run("UPDATE auctions SET seller=? WHERE seller=?", id, old);
+    this.e.run("UPDATE market_relist SET seller=? WHERE seller=?", id, old);
     this.e.run("UPDATE market_listings SET seller=? WHERE seller=?", id, old);
     this.e.run("UPDATE market_listings SET buyer=? WHERE buyer=?", id, old);
     this.e.run("UPDATE weekly_shop SET buyer=? WHERE buyer=?", id, old);

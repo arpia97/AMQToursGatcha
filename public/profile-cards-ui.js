@@ -13,7 +13,7 @@ function listingRow(row, cards, escape, number, wishlist, state){
   if(row.extra_copies)detail.push('+'+number(row.extra_copies)+' spares');
   const portrait=row.portrait||card?.image;
   const cover=song?songPoster(song):portrait?`<img alt="" src="${escape(portrait)}" loading="lazy" referrerpolicy="no-referrer">`:'';
-  return `<article class="profile-listing-row"><div class="profile-listing-cover">${cover}</div>
+  return `<article class="profile-listing-row"${row.listedAt ? ' title="Listed '+escape(new Date(row.listedAt).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"}))+'"' : ''}><div class="profile-listing-cover">${cover}</div>
     <div class="profile-listing-detail"><small>${venue} · ${({song:'Song',character:'Character',seiyuu:'Seiyuu'})[kind]||'Card'}</small>
     <strong>${escape(name)}</strong><span>${detail.filter(Boolean).map(escape).join(' · ')}</span></div>
     <div class="profile-listing-terms">${row.venue==='trade'?'Open to offers':number(row.price)+' credits'}</div>
@@ -178,6 +178,7 @@ export function profileCardPanel(
           level: row.level,
           portrait: row.portrait,
           mineStatus: row.mineStatus,
+          unlockedImages: row.unlockedImages,
           ownerFlags: {
             protectedCard: !!row.protected,
             wishlisted: data.view === "wishlist" || !!row.wishlisted,

@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Marketplace, songbook, mine and Quiz leaderboard release
+
+Seller/title relist cooldown, listing timestamps, remembered shop tabs, alternate artwork counts, bilingual song lookup, official recording reconciliation, wishlist owner counts, bulk mine controls and quiz leaderboard dialogs. Disposable economy regressions cover the rolling 24-hour boundary, stale price quotes and repeat recalls. A catalogue rebuild with the bundled sources reconciled 28 additional entries. The regular leaderboard dialog passed desktop and mobile browser checks. Release evidence follows after publication.
+
 ## Featured song timestamps
 
 Source 26a2911 deployed to amqtours-gatcha as Worker fe482c73-e7aa-4641-baaa-8c09ced20492. Live stylesheet verified. Moved both timestamps down 4px. Verified the seek bar and play button remain centered at 375px and 1280px.

@@ -18,7 +18,10 @@ export async function writeSongAnimeLabels(master){
   const labels={};
   for(const [ann,anime] of Object.entries(master.animeMap)){
     const name=anime.mainNames?.EN||anime.mainNames?.JA;
-    if(name)labels[ann]=[name,links.get(Number(ann))||0];
+    if(name){
+      const other=[...new Set([anime.mainNames?.JA,anime.mainNames?.EN])].filter(n=>n&&n!==name);
+      labels[ann]=[name,links.get(Number(ann))||0,...other];
+    }
   }
   await writeFile(new URL('../src/song-anime-labels.json',import.meta.url),JSON.stringify(labels)+'\n');
 }

@@ -163,6 +163,7 @@ test("Worker alchemy endpoints protect one-card refinements, preserve XP and rej
           "protected",
           "wishlisted",
           "for_trade",
+          "unlockedImages",
         ].includes(key),
       ),
     ),

@@ -1,6 +1,6 @@
 import {mountSongMarketplace} from './song-marketplace.js?v=market-controls';
 import {songPoster} from './song-posters.js';
-import {songListButton,songSellButton} from './song-tiles.js?v=song-list';
+import {songListButton,songSellButton,songCollectionButton} from './song-tiles.js?v=song-list';
 import {minimumBid} from './community-market-rules.js';
 
 export const itemKinds=[['character','Characters'],['seiyuu','Seiyuus'],['both','Both'],['song','Song']];
@@ -13,7 +13,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
   const selling=section==='sell',shop=['listings','market'].includes(section);
   if(!me&&!profile){root.innerHTML='<p class="notice">Sign in to browse song listings.</p>';return;}
   if(shop)return mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSong});
-  let page=1,query='',version=0,items=[];
+  let page=1,query='',version=0,items=[],libraryVersion='';
   root.innerHTML=(profile||selling?'<label class="song-category-search"><input class="search" type="search" placeholder="Search song, artist or anime…" aria-label="Search songs"></label>':'')+'<div data-song-page aria-live="polite"></div>';
   const results=root.querySelector('[data-song-page]');
   function action(op,label,index){
@@ -22,6 +22,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
   function row(s,index){
     let controls='';
     if(selling||(profile&&section!=='wishlist'&&owner===me))controls=s.protected?'Protected':s.listed?'Listed':songListButton(s,e)+songSellButton(s,e);
+    else if(profile&&section==='wishlist'&&me)controls=songCollectionButton(s,e,libraryVersion);
     else if(!profile){
       const name=e(s.sellerName);
       controls=`<small>${name} · ${Number(s.bid||s.reserve).toLocaleString()} credits</small>`;
@@ -30,7 +31,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
       else controls+=action('bid','Bid',index);
       if(s.ends)controls+=`<small>${e(new Date(s.ends).toLocaleString())}</small>`;
     }
-    return `<li>${songPoster(s)}<div><strong>${e(s.title)}</strong><small>${e(s.artist)} · ${e(s.anime?.[0]?.name||'')}</small></div><div class="song-row-controls">${controls}</div></li>`;
+    return `<li ${s.created?'title="Listed '+e(new Date(s.created).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"}))+'"':''}>${songPoster(s)}<div><strong>${e(s.title)}</strong><small>${e(s.artist)} · ${e(s.anime?.[0]?.name||'')}</small></div><div class="song-row-controls">${controls}</div></li>`;
   }
   async function draw(){
     const seq=++version;
@@ -43,6 +44,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
       const data=await api(path+'?'+params);
       if(!root.isConnected||seq!==version)return;
       items=data.rows||[];
+      libraryVersion=data.version||'';
       results.innerHTML=data.hidden?'<p class="notice">This collection is private.</p>':
         '<ul class="song-category-list">'+items.map(row).join('')+'</ul>'+
         (items.length?'':'<p class="notice">No matching songs.</p>')+

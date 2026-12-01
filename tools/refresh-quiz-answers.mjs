@@ -37,6 +37,7 @@ const {writeOfficialCoverage}=await import('./build-official-coverage.mjs');
 await writeOfficialCoverage(data);
 const {writeSongAnimeLabels}=await import('./build-song-anime-labels.mjs');
 await writeSongAnimeLabels(data);
+await import('./build-songbook-identities.mjs');
 console.log(
   JSON.stringify({
     masterListId: compact.masterListId,

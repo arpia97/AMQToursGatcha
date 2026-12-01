@@ -1,3 +1,4 @@
+import {matchingAnimeIds,equivalentAliases} from './songbook-identities.js';
 import {songFilters} from '../public/song-filters.js';
 import {fail,integer} from './engine.js';
 import {noteSongs} from './anime-completion.js';
@@ -25,11 +26,11 @@ export function marketSongAliases(e,listing){
   const rows=e.all(`SELECT a.alias FROM market_listings m JOIN song_listed l ON l.token=m.card AND l.seller=m.seller
     JOIN songbook_alias a ON a.player=l.seller AND a.owned=l.owned WHERE m.id=? AND m.kind='song' AND m.status='open'`,integer(listing,1));
   if(!rows.length)fail('This song listing is no longer available.',404);
-  return rows.map(row=>row.alias);
+  return equivalentAliases(rows.map(row=>row.alias));
 }
 export function checkSongBuyer(e,player,token){
-  if(e.one(`SELECT 1 FROM song_listed l JOIN songbook_alias seller ON seller.player=l.seller AND seller.owned=l.owned
-    JOIN songbook_alias buyer ON buyer.player=? AND buyer.alias=seller.alias WHERE l.token=? LIMIT 1`,player,token))
+  const aliases=e.all('SELECT a.alias FROM song_listed l JOIN songbook_alias a ON a.player=l.seller AND a.owned=l.owned WHERE l.token=?',token).map(r=>r.alias);
+  if(e.one('SELECT 1 FROM songbook_alias WHERE player=? AND alias IN (SELECT value FROM json_each(?)) LIMIT 1',player,JSON.stringify(equivalentAliases(aliases))))
     fail('You already own this song.',409);
 }
 function removeSongReferences(e,player,owned){
@@ -60,7 +61,7 @@ export function releaseSongListing(e,player,token){
   if(player===row.seller)return;
   const args=[row.seller,row.owned];
   const aliases=e.all('SELECT alias FROM songbook_alias WHERE player=? AND owned=?',...args).map(r=>r.alias);
-  const encoded=JSON.stringify(aliases);
+  const encoded=JSON.stringify(equivalentAliases(aliases));
   const duplicate=e.one('SELECT owned FROM songbook_alias WHERE player=? AND alias IN (SELECT value FROM json_each(?)) LIMIT 1',player,encoded);
   removeSongReferences(e,row.seller,row.owned);
   if(duplicate){
@@ -81,8 +82,8 @@ function fixedPricePage(e,player,section,page,params){
   if(filters.q){
     const cmp=x=>filters.exact?`lower(${x})=lower(?)`:`instr(lower(${x}),lower(?))>0`;
     conditions.push(`(${cmp(title)} OR ${cmp(artist)} OR ${cmp(seller)} OR EXISTS (
-      SELECT 1 FROM json_each(s.recording,'$.anime') a WHERE ${cmp("json_extract(a.value,'$.name')")}))`);
-    args.push(filters.q,filters.q,filters.q,filters.q);
+      SELECT 1 FROM json_each(s.recording,'$.anime') a WHERE ${cmp("json_extract(a.value,'$.name')")} OR json_extract(a.value,'$.mal') IN (SELECT value FROM json_each(?))))`);
+    args.push(filters.q,filters.q,filters.q,filters.q,JSON.stringify(matchingAnimeIds(filters.q,filters.exact)));
   }
   if(filters.type){
     conditions.push("EXISTS (SELECT 1 FROM json_each(s.recording,'$.anime') a JOIN json_each(a.value,'$.types') t WHERE t.value=?)");
@@ -111,9 +112,9 @@ function fixedPricePage(e,player,section,page,params){
     difficulty:"json_extract(s.recording,'$.difficulty') ASC NULLS LAST",popularity:"json_extract(s.recording,'$.popularity') ASC NULLS LAST",
     'price-low':'m.price ASC','price-high':'m.price DESC'};
   const order=Object.hasOwn(orders,params.get('order'))?orders[params.get('order')]+', ':'';
-  const rows=e.all(`SELECT m.id AS listing,m.price,m.seller,${seller} AS sellerName,s.recording,${wished} AS wishlist,
+  const rows=e.all(`SELECT m.id AS listing,m.created,m.price,m.seller,${seller} AS sellerName,s.recording,${wished} AS wishlist,
     (SELECT b.owned ${aliases} JOIN songbook_alias b ON b.player=? AND b.alias=a.alias WHERE ${same} ORDER BY b.owned LIMIT 1) AS id
-    ${clause} ORDER BY ${order}m.id DESC LIMIT 20 OFFSET ?`,player,player,...args,(page-1)*20);
+    ${clause} ORDER BY ${order}m.created DESC,m.id DESC LIMIT 20 OFFSET ?`,player,player,...args,(page-1)*20);
   const ids=[...new Set(rows.map(row=>row.id).filter(Boolean))];
   const details=ids.length?e.all(`SELECT s.id,json_extract(s.recording,'$.audio') AS audio,f.favorite,f.protected,
     EXISTS(SELECT 1 FROM songbook_featured sf WHERE sf.player=s.player AND sf.owned=s.id) AS showcased
@@ -137,7 +138,7 @@ export function songListingPage(e,player,section,page,params=new URLSearchParams
   const args=section==='claims'?[e.now(),player]:[e.now()];
   const mine=section==='mine';
   if(mine)args.push(player);
-  const columns='m.bid,m.reserve,m.winner,m.ends';
+  const columns='m.bid,m.reserve,m.winner,m.ends,m.starts AS created';
   const rows=e.all(`SELECT m.id AS listing,m.seller,${columns},coalesce(p.display_name,p.name) AS sellerName,s.recording
     FROM ${table} m JOIN song_listed l ON l.token=m.card JOIN songbook_owned s ON s.id=l.owned JOIN players p ON p.id=m.seller
     WHERE m.kind='song' AND ${where} ${mine?' AND m.seller=?':''} ORDER BY m.id DESC LIMIT 21 OFFSET ?`,

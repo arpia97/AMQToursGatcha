@@ -182,10 +182,31 @@ function settleShift(e,row,now,recall){
 export function changeMine(e,player,b){
   e.assertAccountUnlocked(player);
   const now=e.now();
-  if(b.op==='collect-all'){
+  if (b.op === 'auto-assign') {
+    const crew = mineView(e, player);
+    const free = crew.slots - crew.shifts.length;
+    if (free <= 0) fail('Your mining slots are full.', 409);
+    const occupied = new Set(crew.shifts.map(s => s.card));
+    const resting = new Map(crew.resting.map(s => [s.card, s]));
+    const stock = e.all('SELECT card,level FROM inventory WHERE player=? AND copies>0', player)
+      .filter(item => !occupied.has(item.card));
+    const cards = new Map(e.catalogStore.cards(stock.map(i => i.card)).map(c => [c.id, c]));
+    const ranked = stock.flatMap(({card, level}) => {
+      const rarity = cards.get(card)?.rarity;
+      if (!Object.hasOwn(finds, rarity)) return [];
+      const debt = resting.get(card)?.debt || 0;
+      const chance = hitThreshold({level, debt, segment:now, ends:OPEN}, now + STEP / 2);
+      return [{card, yield: prizeFor(rarity, level) * chance}];
+    }).sort((a,b) => b.yield - a.yield || a.card.localeCompare(b.card));
+    const picks = ranked.slice(0, free);
+    if (!picks.length) fail('No available cards to assign.');
+    for (const {card} of picks) changeMine(e, player, {op:'assign',card});
+    return {message: picks.length + ' mining slots filled.'};
+  }
+  if(b.op==='collect-all'||b.op==='recall-all'){
     const shifts=e.all('SELECT * FROM mine_shifts WHERE player=? AND retired=0',player);
     let credits=0;
-    for(const shift of shifts)credits+=settleShift(e,shift,now,shift.ends!==OPEN);
+    for(const shift of shifts)credits+=settleShift(e,shift,now,b.op==='recall-all'||shift.ends!==OPEN);
     if(credits)e.wallet(player,credits,'Aoji Credit Mine',true);
     return {credits,message:credits.toLocaleString()+' credits collected.'};
   }

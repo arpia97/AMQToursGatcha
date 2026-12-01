@@ -302,9 +302,9 @@ const ui = {
   marketQuery: "",
   marketRarity: "",
   marketWishlistOnly: false,
-  shopSection: "buy",
-  auctionPane: "community",
-  tradeView: "browse",
+  shopSection: lastShopChoice("section",["buy","sell","market","listings","trades"]),
+  auctionPane: lastShopChoice("auction",["community","user","mine","claims","all"]),
+  tradeView: lastShopChoice("trade",["browse","listings","offers"]),
   tradeQuery: "",
   tradeKind: "both",
   tradeRarity: "",
@@ -736,7 +736,7 @@ function cardHTML(c, a = null, item = null, extraActions = "", { packResult = fa
     selling = a?.seller === state.me?.id,
     level = item?.level || a?.level;
   const auction = a
-    ? `${a.seller || a.rolling ? `<p class="form-hint user-auction-timer">${countdown(a.ends, "Ends in ", true, "Ended", true)}</p>` : ""}<p class="form-hint">${a.seller ? 'By <a href="' + profileURL(a.seller) + '">' + escape(a.seller_name || a.seller) + "</a> " + roleBadge(state.roles?.[a.seller]) : "Community auction"}</p><div class="bid-label"><span>${a.bid ? "Highest bid" : "Opening bid"}</span></div><div class="card-price"><span class="coin">✦</span> ${number(a.bid || a.reserve || 1)} <span class="subtext">credits</span></div>${a.winner && a.bid ? `<p class="form-hint auction-leader">Highest bidder: <a href="${profileURL(a.winner)}">${escape(a.winner_name || a.winner)}</a> ${roleBadge(state.roles?.[a.winner])}${mine ? " · You" : ""}</p>` : '<p class="form-hint auction-leader">No bids yet</p>'}${selling ? `<p class="form-hint">Your listing</p>${!a.bid ? btn("Withdraw listing", "cancel-listing", `data-id="${a.id}" data-venue="auction"`, "secondary") : ""}` : btn(a.ends <= state.now ? "Claim your card" : mine ? "↑ Your bid leads" : "Place a bid ↗", a.ends <= state.now ? "claim" : "bid", `data-id="${a.id}"`, "secondary")}${a.buyout && !selling && a.ends > state.now ? btn("Buyout · ✦ " + number(a.buyout), "buyout", `data-id="${a.id}"`, "mint") : ""}`
+    ? `${a.seller || a.rolling ? `<p class="form-hint user-auction-timer">${countdown(a.ends, "Ends in ", true, "Ended", true)}</p>` : ""}<p class="form-hint">${a.seller ? 'By <a href="' + profileURL(a.seller) + '">' + escape(a.seller_name || a.seller) + "</a> " + roleBadge(state.roles?.[a.seller]) + (a.starts ? " · Listed " + escape(new Date(a.starts).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"})) : "") : "Community auction"}</p><div class="bid-label"><span>${a.bid ? "Highest bid" : "Opening bid"}</span></div><div class="card-price"><span class="coin">✦</span> ${number(a.bid || a.reserve || 1)} <span class="subtext">credits</span></div>${a.winner && a.bid ? `<p class="form-hint auction-leader">Highest bidder: <a href="${profileURL(a.winner)}">${escape(a.winner_name || a.winner)}</a> ${roleBadge(state.roles?.[a.winner])}${mine ? " · You" : ""}</p>` : '<p class="form-hint auction-leader">No bids yet</p>'}${selling ? `<p class="form-hint">Your listing</p>${!a.bid ? btn("Withdraw listing", "cancel-listing", `data-id="${a.id}" data-venue="auction"`, "secondary") : ""}` : btn(a.ends <= state.now ? "Claim your card" : mine ? "↑ Your bid leads" : "Place a bid ↗", a.ends <= state.now ? "claim" : "bid", `data-id="${a.id}"`, "secondary")}${a.buyout && !selling && a.ends > state.now ? btn("Buyout · ✦ " + number(a.buyout), "buyout", `data-id="${a.id}"`, "mint") : ""}`
     : "";
   const owned = item && !item.preview ? ownedCardActions(c, item) : "";
   const actions =
@@ -756,6 +756,7 @@ function cardHTML(c, a = null, item = null, extraActions = "", { packResult = fa
     {
       level: level || 1,
       showLevel: !!level,
+      unlockedImages: item?.unlockedImages,
       mineStatus: a?.mineStatus ?? item?.mineStatus,
       ...(item?.ownerFlags || cardFlags(c)),
       forTrade: !!(item?.ownerFlags?.forTrade ?? item?.for_trade ?? cardFlags(c).forTrade),
@@ -779,7 +780,7 @@ const workingTitlePopovers = installDetailPopovers(document);
 let quizUI, arcadePage;
 const quizPlaying = () => page() === "quiz" && quizUI?.active();
 const loadQuizUI = loadOnce(async () => {
-  const { createQuizUI } = await import("./quiz-ui.js?v=quiz-lock-delivery");
+  const { createQuizUI } = await import("./quiz-ui.js?v=quiz-board");
   return quizUI = createQuizUI({
     gachaLayout: true,
     api,
@@ -1991,7 +1992,7 @@ function render() {
         return `<a class="nav-link" href="${href}" data-mobile-key="play">${svg(icons.play)}<span>Play</span></a>`;
       }
       const active = id === activeSection;
-      return `<a class="nav-link ${active ? "active" : ""}" href="${routeHref(id === "shop" ? "packs" : id)}" data-mobile-key="${id}" aria-label="${name}" ${active ? 'aria-current="page"' : ""}>${svg(icons[id])}<span>${name}</span></a>`;
+      return `<a class="nav-link ${active ? "active" : ""}" href="${routeHref(id === "shop" ? lastShopChoice("route",["packs","shop","auctions"]) : id)}" data-mobile-key="${id}" aria-label="${name}" ${active ? 'aria-current="page"' : ""}>${svg(icons[id])}<span>${name}</span></a>`;
     })
     .join("");
   updateInboxBadge();
@@ -2377,6 +2378,7 @@ document.addEventListener("click", async (ev) => {
   if (!t || busy) return;
   if (t.dataset.tab) {
     tab = t.dataset.tab;
+    if(["packs","shop","auctions"].includes(page()))saveShopChoice(page()+"-kind",tab);
     if(page()==='catalog'){
       const dest=new URL(location.href);
       if(tab==='song')dest.searchParams.set('section','songs');else dest.searchParams.delete('section');
@@ -3109,12 +3111,27 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#view-pulls,[data-close-dialog]"))
     $("#modal").close();
 });
+function lastShopChoice(key, allowed) {
+  try {
+    const value=localStorage.getItem('amqtours-shop-'+key);
+    if(allowed.includes(value))return value;
+  } catch {}
+  return allowed[0];
+}
+function saveShopChoice(key,value) {
+  try {localStorage.setItem('amqtours-shop-'+key,value);} catch {}
+}
 function applyNoticeDestination() {
+  const route=page();
+  if (['packs','shop','auctions'].includes(route)) {
+    saveShopChoice('route',route);
+    tab=lastShopChoice(route+'-kind',route==='packs'?['character','seiyuu']:['character','seiyuu','both','song']);
+  }
   const destination = applyMarketNotice(page(), new URLSearchParams(location.search), ui);
   if (destination) tab = destination.kind;
   if (page()==="auctions") {
     const requested=new URLSearchParams(location.search).get("section");
-    ui.auctionPane=destination?.auctionSection || (requested==="all"?"all":"community");
+    ui.auctionPane=destination?.auctionSection || (requested==="all"?"all":lastShopChoice("auction",["community","user","mine","claims","all"]));
   }
   if(page()==="catalog" && new URLSearchParams(location.search).get("section")==="songs")tab="song";
   if (page()==="packs"&&["both","song"].includes(tab)) tab="character";
@@ -3300,7 +3317,7 @@ async function handleFeatureClick(a, t) {
       await refresh();
       return true;
     }
-    if (a === "auction-pane") { ui.auctionPane=t.dataset.section; render(); return true; }
+    if (a === "auction-pane") { ui.auctionPane=t.dataset.section; saveShopChoice("auction",ui.auctionPane); await loadDynamic(); render(); return true; }
     if (a === "shop-section") {
       if (
         !["buy", "sell", "market", "listings", "trades"].includes(
@@ -3309,6 +3326,7 @@ async function handleFeatureClick(a, t) {
       )
         return true;
       ui.shopSection = t.dataset.section;
+      saveShopChoice("section",ui.shopSection);
       ui.marketPage = 1;
       await loadDynamic();
       render();
@@ -3356,6 +3374,7 @@ async function handleFeatureClick(a, t) {
           if (!["browse", "listings", "offers"].includes(t.dataset.view))
             return true;
           ui.tradeView = t.dataset.view;
+          saveShopChoice("trade",ui.tradeView);
           ui.tradePage = 1;
         } else if (a !== "trade-refresh")
           ui.tradePage = Math.max(
@@ -3996,6 +4015,7 @@ async function handleFeatureClick(a, t) {
         "shop-buy",
         "buy-listing",
         "cancel-listing",
+        "reprice-listing",
         "buyout",
       ].includes(a)
     )
@@ -4223,6 +4243,10 @@ async function handleFeatureClick(a, t) {
       });
       return true;
     }
+    if (a === "reprice-listing") {
+      modal(`<h2>Change listing price</h2><p>Price edits and listing a withdrawn title again share one relist every 24 hours.</p><form id="reprice-form"><input type="hidden" name="listing" value="${Number(t.dataset.id)}"><input type="hidden" name="expectedPrice" value="${Number(t.dataset.price)}"><label>Price in credits<input type="number" name="price" min="1" max="1000000" required value="${Number(t.dataset.price)}"></label><div class="form-error" role="alert"></div><button class="button" type="submit">Relist at new price</button></form>`);
+      return true;
+    }
     if (a === "cancel-listing") {
       modal(
         `<h2>Withdraw This Listing?</h2><p>Your card returns with its enhancement level. ${t.dataset.venue === "auction" ? "Only auctions without bids can be withdrawn." : "It will no longer be available to buy."}</p><form id="withdraw-form"><input name="listing" type="hidden" value="${Number(t.dataset.id)}"><input name="venue" type="hidden" value="${escape(t.dataset.venue)}"><div class="form-error" role="alert"></div><button class="button full" type="submit">Withdraw & return card</button></form>`,
@@ -4343,6 +4367,10 @@ async function handleFeatureSubmit(f, b) {
     return true;
   }
 
+  if (formIdentifier(f) === "reprice-form") {
+    await execute("reprice-listing",{listing:Number(b.listing),price:Number(b.price),expectedPrice:Number(b.expectedPrice)},null,f);
+    return true;
+  }
   if (formIdentifier(f) === "withdraw-form") {
     await execute("cancel-listing", {
       listing: Number(b.listing),

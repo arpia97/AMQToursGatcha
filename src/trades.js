@@ -1,3 +1,4 @@
+import {matchingAnimeIds} from './songbook-identities.js';
 import {lockSongListing,checkSongBuyer} from './song-market.js';
 import {transferCardState} from './transfer-card-state.js';
 import { pruneFavorite } from "./card-ownership.js";
@@ -483,8 +484,8 @@ export class Trades {
       .trim()
       .slice(0, 100);
     if(songs&&query){
-      where+=" AND (instr(lower(l.song_info),lower(?))>0 OR instr(lower(coalesce(p.display_name,p.name,l.seller)),lower(?))>0)";
-      args.push(query,query);
+      where+=" AND (instr(lower(l.song_info),lower(?))>0 OR instr(lower(coalesce(p.display_name,p.name,l.seller)),lower(?))>0 OR EXISTS (SELECT 1 FROM json_each(l.song_info,'$.anime') a WHERE json_extract(a.value,'$.mal') IN (SELECT value FROM json_each(?))))";
+      args.push(query,query,JSON.stringify(matchingAnimeIds(query)));
     }
     const select = `SELECT l.*,COALESCE(p.display_name,p.name,l.seller) seller_name,(SELECT count(*) FROM trade_offers o WHERE o.listing=l.id AND o.status='open') offer_count FROM trade_listings l LEFT JOIN players p ON p.id=l.seller WHERE ${where}`;
     const hasFilter =

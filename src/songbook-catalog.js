@@ -1,4 +1,5 @@
 import {songTypeKey,audioFilename} from './play-watched-selection.js';
+import {sharedRecordingId,recordingAliases,songAnimeNames} from './songbook-identities.js';
 import {randomInt,integer} from './engine.js';
 import {SONG_PACK_SIZE} from '../public/song-pack-rules.js';
 import {compareSongValues,matchesSong,matchesSongFlags,SONG_FILTER_DEFAULTS} from '../public/song-filters.js';
@@ -10,6 +11,8 @@ export class SongbookCatalog {
     this.metrics=metrics;
     this.data=data;
     this.version=data.version;
+    this.members=new Map();
+    this.sharedIds=new Map();
     this.placements=new Map();
     this.groupsByMal=new Map();
     this.malByTitle=new Map();
@@ -29,7 +32,34 @@ export class SongbookCatalog {
       else if(Array.isArray(old))old.push(row);
       else this.placements.set(group,[old,row]);
     }
+    const representatives=new Map();
+    for(const [group,placement] of this.placements){
+      const id=sharedRecordingId(this.sourceAliases(group));
+      if(!id)continue;
+      const first=representatives.get(id);
+      if(first===undefined){
+        representatives.set(id,group);
+        this.sharedIds.set(group,id);
+        this.members.set(group,[group]);
+      }else{
+        this.members.get(first).push(group);
+        this.placements.set(first,[].concat(this.placements.get(first),placement));
+        this.placements.delete(group);
+        for(const row of [].concat(placement)){
+          const mal=Number(data.linkedAnime.get(row.annId).myanimelist),groups=this.groupsByMal.get(mal);
+          groups.delete(group);groups.add(first);
+        }
+      }
+    }
+    if(this.sharedIds.size)this.version+='+songbook-identity-2';
     this.groups=[...this.placements.keys()];
+  }
+  sourceAliases(group){
+    const data=this.data,p=data.preferred[group],ids=new Set();
+    for(const n of [p.amqId,...(p.quiz?.sourceIds?.amqSongIds||[])])if(n>0)ids.add('amq:'+n);
+    for(const n of [...data.groups[group],...(p.quiz?.sourceIds?.annSongIds||[])])if(n>0)ids.add('ann:'+n);
+    for(const url of [data.sources[group],...data.alternates[group]])ids.add('audio:'+audioFilename(url));
+    return [...ids];
   }
   recording(group){
     const data=this.data,p=data.preferred[group],anime=new Map(),ids=new Set();
@@ -40,11 +70,11 @@ export class SongbookCatalog {
       const entry=anime.get(mal);
       if(!entry.types.includes(type))entry.types.push(type);
     }
-    for(const n of [p.amqId,...(p.quiz?.sourceIds?.amqSongIds||[])])if(n>0)ids.add('amq:'+n);
-    for(const n of [...data.groups[group],...(p.quiz?.sourceIds?.annSongIds||[])])if(n>0)ids.add('ann:'+n);
-    for(const url of [data.sources[group],...data.alternates[group]])ids.add('audio:'+audioFilename(url));
+    for(const member of this.members.get(group)||[group])for(const alias of this.sourceAliases(member))ids.add(alias);
+    const identity=this.sharedIds.get(group);
+    if(identity)for(const alias of recordingAliases(identity))ids.add(alias);
     return {title:p.quiz?.title||p.sheet?.title||p.amqTitle,artist:p.quiz?.artist||p.sheet?.artist||p.amqArtist,
-      ...this.songMetrics(group),anime:[...anime.values()],aliases:[...ids].sort(),audio:data.sources[group]};
+      ...this.songMetrics(group),anime:songAnimeNames([...anime.values()],identity),aliases:[...ids].sort(),audio:data.sources[group]};
   }
   collectionSongs(series){
     return series.map(({key,ids})=>{
@@ -61,7 +91,7 @@ export class SongbookCatalog {
       if(!this.metricsByAudio){
         this.metricsByAudio=new Map();
         for(const group of this.groups){
-          for(const url of [this.data.sources[group],...this.data.alternates[group]]){
+          for(const member of this.members.get(group)||[group])for(const url of [this.data.sources[member],...this.data.alternates[member]]){
             this.metricsByAudio.set(audioFilename(url),group);
           }
         }
@@ -93,8 +123,12 @@ export class SongbookCatalog {
         !malIds.length||animeIds.has(Number(this.data.linkedAnime.get(row.annId).myanimelist)));
       if(!relevant.length)continue;
       const metadata=this.metadata(index);
-      const filterSong={...metadata,anime:relevant.map(row=>({name:this.data.animeLabels.get(row.annId)||this.data.preferred[index].titles[0],types:[songTypeKey(row.type)]}))};
-      const matched=matchesSong(filterSong,filters);
+      const anime=relevant.map(row=>({
+        mal:Number(this.data.linkedAnime.get(row.annId).myanimelist),
+        name:this.data.animeLabels.get(row.annId)||this.data.preferred[index].titles[0],
+        types:[songTypeKey(row.type)]
+      }));
+      const matched=matchesSong({...metadata,anime:filters.q||filters.type?songAnimeNames(anime,this.sharedIds.get(index)):anime},filters);
       if(!matched&&!malIds.length)continue;
       const song=useFlags||malIds.length||total>=offset&&total<offset+20?this.recording(index):null;
       if(malIds.length){

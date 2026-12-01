@@ -43,6 +43,8 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
       }
       body.innerHTML=`<header class="mine-roster"><h2>Mining crew <small>${workers} / ${data.slots}</small></h2>
         <div class="mine-roster-actions"><button class="button secondary" data-op="collect-all" ${available?'':'disabled'}>Collect All${available?' · ✦ '+available.toLocaleString():''}</button>
+        <button class="button secondary" data-op="recall-all" ${workers?'':'disabled'}>Recall All</button>
+        <button class="button secondary" data-op="auto-assign" title="Fill empty slots by expected credits per roll" ${workers>=data.slots?'disabled':''}>Auto-assign</button>
         <button class="button" data-op="pick" ${workers>=data.slots?'disabled':''}>Assign card</button></div></header>
         ${data.shifts.length?`<div class="mine-grid" data-slots="${data.slots}">${data.shifts.map(worker).join('')}</div>`:'<p class="subtext">Your crew is off duty.</p>'}
         <details class="mine-guide"><summary>Shift details</summary>
@@ -58,8 +60,8 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
       body.onclick=async event=>{
         const button=event.target.closest('[data-op]');
         if(!button)return;
-        if(button.dataset.op==='collect-all'){
-          await execute('credit-mine',{op:'collect-all'});
+        if(['collect-all','recall-all','auto-assign'].includes(button.dataset.op)){
+          await execute('credit-mine',{op:button.dataset.op});
           return;
         }
         if(button.dataset.op==='pick'){
@@ -69,7 +71,7 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
             <input type="search" class="search" placeholder="Search cards or anime…" aria-label="Search cards or anime">
             <label>Type<select name="kind"><option value="">Characters + Seiyuus</option><option value="character">Characters</option><option value="seiyuu">Seiyuus</option></select></label>
             <label>Rarity<select name="rarity"><option value="">All rarities</option>${rarityOrder.map(r=>`<option>${e(r)}</option>`).join('')}</select></label>
-            <label>Sort by<select name="sort"><option value="rarity">Highest rarity</option><option value="rarity-low">Lowest rarity</option><option value="level">Highest level</option><option value="name">Name</option></select></label>
+            <label>Sort by<select name="sort"><option value="rarity">Highest rarity</option><option value="rarity-low">Lowest rarity</option><option value="mood">Mood · highest to lowest</option><option value="level">Highest level</option><option value="name">Name</option></select></label>
             <label><input type="checkbox" name="favorite"> Favorites only</label></div><div data-mine-results></div>`,true);
           const dialog=document.querySelector('#modal'),filters=dialog.querySelector('[data-mine-filters]'),results=dialog.querySelector('[data-mine-results]');
           let page=1;
@@ -77,10 +79,10 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
             const value=name=>filters.querySelector('[name="'+name+'"]').value;
             const matches=cardMatcher(filters.querySelector('input.search').value),sort=value('sort');
             const favorites=filters.querySelector('[name="favorite"]').checked?new Set(state.cardFavorites):null;
-            const compare=cardComparator(sort==='level'?'rarity':sort);
+            const compare=cardComparator(['level','mood'].includes(sort)?'rarity':sort);
             const rows=inventory.filter(({item,card})=>(!value('kind')||card.kind===value('kind'))&&
               (!value('rarity')||card.rarity===value('rarity'))&&(!favorites||favorites.has(item.card))&&matches(card))
-              .sort((a,b)=>(sort==='level'?b.item.level-a.item.level:0)||compare(a.card,b.card));
+              .sort((a,b)=>(sort==='mood'?(resting.get(b.item.card)?.efficiency??100)-(resting.get(a.item.card)?.efficiency??100):sort==='level'?b.item.level-a.item.level:0)||compare(a.card,b.card));
             const pages=Math.max(1,Math.ceil(rows.length/24));
             page=Math.min(pages,Math.max(1,page));
             const tiles=rows.slice((page-1)*24,page*24).map(({item,card})=>{

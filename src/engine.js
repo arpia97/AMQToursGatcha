@@ -1337,7 +1337,7 @@ export class Engine {
     const specialPack = id ? this.economy.specialPack.pendingPopup(id) : null;
     const inventory = id
       ? this.all(
-          "SELECT i.*,v.image AS portrait FROM inventory i LEFT JOIN portrait_choice v ON v.player=i.player AND v.card=i.card WHERE i.player=? ORDER BY position IS NULL,position",
+          "SELECT i.*,v.image AS portrait,(SELECT count(*) FROM player_portraits pp WHERE pp.player=i.player AND pp.card=i.card) AS unlockedImages FROM inventory i LEFT JOIN portrait_choice v ON v.player=i.player AND v.card=i.card WHERE i.player=? ORDER BY position IS NULL,position",
           id,
         )
       : [];
@@ -1517,7 +1517,7 @@ export class Engine {
     const inventory = hideCollection
       ? []
       : this.all(
-          "SELECT i.*,v.image AS portrait FROM inventory i LEFT JOIN portrait_choice v ON v.player=i.player AND v.card=i.card WHERE i.player=? ORDER BY position IS NULL,position",
+          "SELECT i.*,v.image AS portrait,(SELECT count(*) FROM player_portraits pp WHERE pp.player=i.player AND pp.card=i.card) AS unlockedImages FROM inventory i LEFT JOIN portrait_choice v ON v.player=i.player AND v.card=i.card WHERE i.player=? ORDER BY position IS NULL,position",
           id,
         );
     const collectionCount = hideCollection

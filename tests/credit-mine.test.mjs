@@ -256,3 +256,20 @@ test('collection badges follow the working base, its recovery, and the new owner
   advance(5*hour);
   assert.equal(status('b'),undefined);
 });
+
+test('auto-assign ranks available cards by earning rate and recall-all pays only once',()=>{
+  const {e,act,advance,view}=fixture();
+  act('assign',0);advance(48*hour);act('recall',0,{start:view().shifts[0].start});
+  e.run("UPDATE inventory SET level=3 WHERE player='a' AND card='community-mine5'");
+  act('assign',4);
+  act('auto-assign',0);
+  assert.deepEqual(view().shifts.map(s=>s.card).sort(),['community-mine1','community-mine4','community-mine5']);
+  advance(hour);
+  const amount=view().shifts.reduce((n,s)=>n+s.available,0),before=e.player('a').balance;
+  assert.ok(amount>0);
+  assert.equal(act('recall-all',0,{},'all').credits,amount);
+  assert.equal(act('recall-all',0,{},'all').credits,amount);
+  assert.equal(act('recall-all',0).credits,0);
+  assert.equal(e.player('a').balance,before+amount);
+  assert.equal(view().shifts.length,0);
+});

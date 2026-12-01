@@ -21,7 +21,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
   }
   function listingTile(s){
     const own=s.seller===me;
-    return `<li class="song-market-tile">
+    return `<li class="song-market-tile" ${s.created?`title="Listed ${e(new Date(s.created).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'long'}))}"`: ''}>
       <div class="song-market-track"><div class="song-market-cover"><span aria-hidden="true">♫</span>${songPoster(s)}</div>
       <div class="song-market-info"><strong title="${e(s.title)}">${e(s.title)}</strong>
       <span title="${e(s.artist)}">${e(s.artist)}</span>
@@ -30,6 +30,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
       ${s.id?`<div class="song-market-playback">${s.audio?`<button type="button" class="song-dock-play" data-market-play="${Number(s.listing)}">▶ Play</button>`:''}${songAddButton(s,e)}</div>`:''}
       <div class="song-market-sale"><div><span class="song-market-seller" title="${e(s.sellerName)}">${e(s.sellerName)}</span>
       <strong>${Number(s.price).toLocaleString()} <small>credits</small></strong></div>
+      ${own?`<button class="button secondary" data-action="reprice-listing" data-id="${s.listing}" data-price="${s.price}">Change price</button>`:''}
       <button type="button" class="button ${own?'secondary':'mint'}" data-market-listing="${Number(s.listing)}" ${!own&&s.owned?'disabled':''}>${own?'Withdraw':s.owned?'Owned':'Buy'}</button></div></li>`;
   }
   function pager(total){

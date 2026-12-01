@@ -386,3 +386,25 @@ test("market searches card names in either order, anime and sellers before sorti
     /&lt;b&gt;&quot;/,
   );
 });
+
+test('price edits and withdrawn copies share one rolling relist per seller and title',t=>{
+  const {e,now}=fixture(t);
+  let time=now;e.now=()=>time;
+  const card='community-s';
+  const act=(seller,action,body)=>e.mutate(seller+':'+action,crypto.randomUUID(),body,()=>e.action(seller,action,body));
+  const list=(seller)=>{act(seller,'list-card',{venue:'shop',card,price:100,variant:'extra'});return e.one("SELECT max(id) AS id FROM market_listings WHERE seller=? AND status='open'",seller).id;};
+  const edit=(seller,id,price)=>act(seller,'reprice-listing',{listing:id,price,expectedPrice:100});
+  for(const seller of ['p','q'])for(let i=0;i<4;i++)e.addCard(seller,card);
+  const a=list('p'),b=list('p'),other=list('q');
+  edit('p',a,110);
+  assert.throws(()=>act('q','buy-listing',{listing:a}),/available|changed|sold/i);
+  assert.throws(()=>edit('p',b,120),/relist/);
+  edit('q',other,120);
+  act('p','cancel-listing',{listing:b,venue:'shop'});
+  time+=86400000-1;
+  assert.throws(()=>list('p'),/relist/);
+  time++;
+  const relisted=list('p');
+  assert.throws(()=>edit('p',relisted,160),/relist/);
+  assert.equal(e.one("SELECT COUNT(*) AS n FROM market_listings WHERE seller='p' AND status='open'").n,2);
+});

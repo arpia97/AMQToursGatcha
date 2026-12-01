@@ -68,7 +68,7 @@ function fixture(
   globalThis.document = {
     getElementById: node,
     querySelector: (selector) =>
-      transitions
+      selector.startsWith("[data-quiz-board-") ? null : transitions
         ? selector === ".quiz-play-main > .quiz-question"
           ? node("question")
           : selector === '[data-quiz-action="quiz-next"]'
@@ -1015,12 +1015,10 @@ test("Chanting opens while its leaderboard is pending and stays playable if it f
   await f.ui.click(f.button('data-quiz-category','song-type'));
   await f.ui.click(f.button('data-st-agony'));
   const id='song-type-in-chanting';
-  const gate=f.hold('quiz-leaderboard?quiz='+id+'&page=1');
+  const endpoint='quiz-leaderboard?quiz='+id+'&page=1';
   await f.ui.click(f.button('data-quiz-open',id));
   assert.match(f.ui.render(),/Start Quiz/);
-  gate.reject(Error('That quiz is not available.'));
-  await flush();
-  assert.match(f.ui.render(),/Leaderboard temporarily unavailable/);
+  assert.equal(f.calls.some(c=>c.path===endpoint),false);
   assert.match(f.ui.render(),/Start Quiz/);
 });
 
@@ -1128,12 +1126,10 @@ test("answer response loss recovers the saved reveal and unsaved retries retain 
   assert.notEqual(attempts[0].key, attempts[1].key);
   assert.match(f.node("question").outerHTML, /Correct!/);
   f.finishNext();
-  const list = f.hold("quizzes"),
-    ranks = f.hold("quiz-leaderboard?quiz=q&page=1");
+  const list = f.hold("quizzes");
   await f.ui.click(f.button("data-quiz-action", "quiz-next"));
   assert.match(f.ui.render(), /<h1>Quiz Results<\/h1>/);
   list.reject(Error("List temporarily unavailable"));
-  ranks.reject(Error("Leaderboard temporarily unavailable"));
   await flush();
   assert.match(f.ui.render(), /<h1>Quiz Results<\/h1>/);
 });
@@ -1217,6 +1213,7 @@ test("Song List button next to Play Quiz opens a cached song-list popup and clos
   assert.doesNotMatch(f.ui.render(), /quiz-songs-dialog/);
   await f.ui.click(f.button("data-quiz-leaderboard", "q"));
   assert.match(f.ui.render(), /data-quiz-songs="q">Song List<\/button>/);
+  await f.ui.click(f.button("data-quiz-board-close"));
   await f.ui.click(f.button("data-quiz-songs", "q"));
   assert.match(f.ui.render(), /quiz-songs-dialog/);
   assert.match(f.ui.render(), /aria-sort="ascending"><button[^>]+data-quiz-song-sort="index"/);

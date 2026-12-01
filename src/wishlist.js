@@ -373,9 +373,9 @@ export class Wishlist {
     } else if (view === "listings")
       rows = e.all(
         `SELECT * FROM (
- SELECT id,card,level,extra_copies,price,'sale' AS venue,created AS at,json_extract(artwork,'$.selected') AS portrait FROM market_listings WHERE seller=? AND status='open'
- UNION ALL SELECT id,card,level,extra_copies,CASE WHEN bid>0 THEN bid ELSE reserve END AS price,'auction' AS venue,ends AS at,json_extract(artwork,'$.selected') AS portrait FROM auctions WHERE seller=? AND closed=0 AND paid=0 AND ends>?
- UNION ALL SELECT id,card,level,extra_copies,NULL AS price,'trade' AS venue,created_at AS at,json_extract(artwork,'$.selected') AS portrait FROM trade_listings WHERE seller=? AND status='open'
+ SELECT id,card,level,extra_copies,price,'sale' AS venue,created AS at,created AS listedAt,json_extract(artwork,'$.selected') AS portrait FROM market_listings WHERE seller=? AND status='open'
+ UNION ALL SELECT id,card,level,extra_copies,CASE WHEN bid>0 THEN bid ELSE reserve END AS price,'auction' AS venue,ends AS at,starts AS listedAt,json_extract(artwork,'$.selected') AS portrait FROM auctions WHERE seller=? AND closed=0 AND paid=0 AND ends>?
+ UNION ALL SELECT id,card,level,extra_copies,NULL AS price,'trade' AS venue,created_at AS at,created_at AS listedAt,json_extract(artwork,'$.selected') AS portrait FROM trade_listings WHERE seller=? AND status='open'
  ) ORDER BY at DESC,venue,id DESC LIMIT 25 OFFSET ?`,
         id,
         id,
@@ -396,6 +396,10 @@ export class Wishlist {
         }));
         for(const row of visible)if(songs.has(row.card))row.song=songs.get(row.card);
       }
+    }
+    if (view==="collection" || view==="favorites") {
+      const counts=new Map(e.all('SELECT card,count(*) AS n FROM player_portraits WHERE player=? AND card IN (SELECT value FROM json_each(?)) GROUP BY card',id,JSON.stringify(visible.map(r=>r.card))).map(r=>[r.card,r.n]));
+      for(const row of visible)row.unlockedImages=counts.get(row.card)||0;
     }
     if(view==="collection")addCollectionMineStatus(e,id,visible);
     const wanted =
@@ -425,7 +429,7 @@ export class Wishlist {
         ...row,
         wishlisted: wanted.has(row.card),
       })),
-      cards: e.catalogStore.cards(visible.filter(r=>!r.song).map(r=>r.card)),
+      cards: galleryCounts(e,e.catalogStore.cards(visible.filter(r=>!r.song).map(r=>r.card))),
     };
   }
 }

@@ -23,7 +23,7 @@ export function songQuickActions(song,escape,version=''){
 
 export function songCollectionButton(song,escape,version=''){
   const lookup = version ? `data-index="${song.index}" data-key="${escape(song.key)}" data-version="${escape(version)}"` : song.listing ? `data-listing="${Number(song.listing)}"` : `data-id="${song.id}"`;
-  return `<button type="button" class="button secondary song-buy" data-action="songbook-collection" ${lookup} data-title="${escape(song.title)}" data-duplicate="${!!song.owned}">Collection</button>`;
+  return `<button type="button" class="button secondary song-buy" data-action="songbook-collection" ${lookup} data-title="${escape(song.title)}" data-duplicate="${!!song.owned}" title="Public owners / players who wishlisted this song">Collection${song.owners===undefined?'':' · '+song.owners+' / '+song.wishes}</button>`;
 }
 
 export function songAddButton(song,escape,addToList){

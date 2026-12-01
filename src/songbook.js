@@ -1,4 +1,6 @@
 import animeIdentities from './song-anime-labels.json' with {type:'json'};
+import {songAnimeNames,sharedRecordingId,matchingAnimeIds,equivalentAliases} from './songbook-identities.js';
+import {audioFilename} from './play-watched-selection.js';
 import {installSongMarket,marketSongAliases,sellSong} from './song-market.js';
 import {noteSongs} from './anime-completion.js';
 import {fail,integer,text} from './engine.js';
@@ -62,7 +64,11 @@ const ownedSelect=`SELECT s.id,s.acquired,s.recording,EXISTS(SELECT 1 FROM songb
   SELECT 1 FROM songbook_alias a JOIN songbook_wishlist w ON w.player=a.player AND w.alias=a.alias
   WHERE a.player=s.player AND a.owned=s.id) AS wishlist
   FROM songbook_owned s LEFT JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id WHERE s.player=?`;
-const ownedRecording=r=>({...JSON.parse(r.recording),id:r.id,acquired:r.acquired,owned:true,listed:!!r.listed,showcased:!!r.showcased,favorite:!!r.favorite,protected:!!r.protected,wishlist:!!r.wishlist});
+function storedSong(recording){
+  const song=JSON.parse(recording);
+  return {...song,anime:songAnimeNames(song.anime,sharedRecordingId(['audio:'+audioFilename(song.audio||'')]))};
+}
+const ownedRecording=r=>({...storedSong(r.recording),id:r.id,acquired:r.acquired,owned:true,listed:!!r.listed,showcased:!!r.showcased,favorite:!!r.favorite,protected:!!r.protected,wishlist:!!r.wishlist});
 
 export function ownedSongs(e,player,ids){
   return e.all(ownedSelect+' AND s.id IN (SELECT value FROM json_each(?))',player,JSON.stringify(ids)).map(ownedRecording);
@@ -103,7 +109,7 @@ function setFlag(e,player,body,aliases){
     aliases=e.all('SELECT alias FROM songbook_alias WHERE player=? AND owned=?',player,id).map(row=>row.alias);
   }
   if(flag!=='wishlist'||!aliases?.length)fail('Choose a song from the Catalogue.');
-  const encoded=JSON.stringify(aliases);
+  const encoded=JSON.stringify(equivalentAliases(aliases));
   if(enabled)e.run('INSERT OR IGNORE INTO songbook_wishlist SELECT ?,value FROM json_each(?)',player,encoded);
   else e.run('DELETE FROM songbook_wishlist WHERE player=? AND alias IN (SELECT value FROM json_each(?))',player,encoded);
   return {flag,enabled};
@@ -139,6 +145,16 @@ export function acquireSongs(e,player,songs,exchange,count=1){
   return {pulls,notes:balance};
 }
 
+function collectionCounts(e,songs){
+  const wanted=JSON.stringify(songs.map(s=>s.aliases));
+  return new Map(e.all(`WITH wanted AS (SELECT r.key AS position,a.value AS alias FROM json_each(?) r JOIN json_each(r.value) a),
+    owners AS (SELECT position,COUNT(DISTINCT s.player) AS owners FROM wanted w JOIN songbook_alias s ON s.alias=w.alias
+      JOIN players p ON p.id=s.player WHERE COALESCE(p.private_collection,0)=0 GROUP BY position),
+    wishes AS (SELECT position,COUNT(DISTINCT s.player) AS wishes FROM wanted w JOIN songbook_wishlist s ON s.alias=w.alias GROUP BY position)
+    SELECT r.key AS position,COALESCE(owners,0) AS owners,COALESCE(wishes,0) AS wishes FROM json_each(?) r
+    LEFT JOIN owners ON owners.position=r.key LEFT JOIN wishes ON wishes.position=r.key`,wanted,wanted).map(({position,owners,wishes})=>[position,{owners,wishes}]));
+}
+
 export async function profileSongPage(e,viewer,params,library){
   const player=e.resolvePlayer(params.get('id')),owner=e.player(player);
   const view=params.get('view'),page=integer(Number(params.get('page')||1),1,100000);
@@ -150,16 +166,19 @@ export async function profileSongPage(e,viewer,params,library){
     if(!wishes.length)return {rows:[],page};
     const filters=songFilters(new URLSearchParams({wishlist:'1',q}));
     const result=await library({action:'browse',filters,wishlist:wishes,page});
-    return {rows:result.rows.map(publicSong),page,hasMore:page*20<result.total};
+    const counts=collectionCounts(e,result.rows);
+    const rows=await Promise.all(result.rows.map(async (song,i)=>({...publicSong(song),index:song.index,key:await selectionKey(song),...counts.get(i)})));
+    return {rows,page,version:result.version,hasMore:page*20<result.total};
   }
   const mine=viewer===player;
   const fields=mine?`,s.id,s.acquired,EXISTS(SELECT 1 FROM song_listed WHERE owned=s.id) AS listed,
     EXISTS(SELECT 1 FROM songbook_flags f WHERE f.player=s.player AND f.owned=s.id AND f.protected=1) AS protected`:'';
   const query=`SELECT s.recording${fields} FROM songbook_owned s ${view==='favorites'?'JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id AND f.favorite=1':''}
-    WHERE s.player=? AND (?='' OR instr(lower(json_extract(s.recording,'$.title')||' '||json_extract(s.recording,'$.artist')||' '||json_extract(s.recording,'$.anime')),lower(?))>0)
+    WHERE s.player=? AND (?='' OR instr(lower(json_extract(s.recording,'$.title')||' '||json_extract(s.recording,'$.artist')||' '||json_extract(s.recording,'$.anime')),lower(?))>0 OR EXISTS (SELECT 1 FROM json_each(s.recording,'$.anime') a
+      WHERE json_extract(a.value,'$.mal') IN (SELECT value FROM json_each(?))))
     ORDER BY s.acquired DESC,s.id DESC LIMIT 21 OFFSET ?`;
-  const rows=e.all(query,player,q,q,(page-1)*20);
-  return {rows:rows.slice(0,20).map(({recording,...state})=>({...publicSong(JSON.parse(recording)),...state})),hasMore:rows.length>20,page};
+  const rows=e.all(query,player,q,q,JSON.stringify(q?matchingAnimeIds(q):[]),(page-1)*20);
+  return {rows:rows.slice(0,20).map(({recording,...state})=>({...publicSong(storedSong(recording)),...state})),hasMore:rows.length>20,page};
 }
 
 export async function songbookRequest(e,player,path,url,post,body,key,library,checkSession){
@@ -182,6 +201,7 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
         aliases=e.all('SELECT alias FROM songbook_alias WHERE player=? AND owned=?',player,integer(Number(params.get('id')),1)).map(row=>row.alias);
         if(!aliases.length)fail('Choose a song you own.',404);
       }
+      aliases=equivalentAliases(aliases);
       const wanted=params.get('group')==='wishlist';
       const rows=e.all(`SELECT p.id,COALESCE(p.display_name,p.name) AS name FROM
         (SELECT DISTINCT player FROM ${wanted?'songbook_wishlist':'songbook_alias'} WHERE alias IN (SELECT value FROM json_each(?))) a
@@ -218,9 +238,10 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
     const ownedDetails=new Map(ownedSongs(e,player,[...new Set(aliases.values())]).map(row=>[row.id,row]));
     const owned=s=>s.aliases.some(a=>aliases.has(a));
     const themes=result.progress.filter(s=>s.theme),inserts=result.progress.filter(s=>!s.theme);
-    const rows=await Promise.all(result.rows.map(async song=>{
+    const counts=collectionCounts(e,result.rows);
+    const rows=await Promise.all(result.rows.map(async (song,i)=>{
       const id=aliases.get(song.aliases.find(alias=>aliases.has(alias)));
-      return {...ownedDetails.get(id),...publicSong(song),index:song.index,key:await selectionKey(song),owned:!!id,
+      return {...ownedDetails.get(id),...publicSong(song),...counts.get(i),index:song.index,key:await selectionKey(song),owned:!!id,
         wishlist:song.aliases.some(alias=>wishlist.has(alias)),...(id?{audio:song.audio}:{})};
     }));
     return {rows,

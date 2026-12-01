@@ -1,3 +1,4 @@
+import {routeHref} from './site-navigation.js';
 import {songListingForm} from './song-listing-form.js';
 import {DUPLICATE_NOTES,SONG_SELL_PRICE,SONG_EXCHANGE_COST,SONG_PACK_PRICE,SONG_PACK_SIZE} from './song-pack-rules.js?v=song-sell';
 import {songTile} from './song-tiles.js?v=song-list';
@@ -104,7 +105,7 @@ export function createSongbookUI({api,modal,escape:e,execute,balance}){
       const buy=index===undefined?'':button('songbook-choice',`Buy for ${SONG_EXCHANGE_COST} Notes`,attrs+(data.notes<SONG_EXCHANGE_COST?' disabled':''));
       modal(`<header class="songbook-heading"><h2>${e(title)}</h2></header>
         <nav class="songbook-tabs" aria-label="Song collection">${switchView('Owners','owners',1,`aria-pressed="${group==='owners'}"`)}${switchView('Wishlisted','wishlist',1,`aria-pressed="${group==='wishlist'}"`)}</nav>
-        <ul class="music-rows">${data.rows.map(row=>`<li>${e(row.name)}</li>`).join('')||`<li>${group==='owners'?'No public owners yet.':'Nobody has wishlisted this song yet.'}</li>`}</ul>
+        <ul class="music-rows">${data.rows.map(row=>`<li><a href="${e(routeHref('player/'+encodeURIComponent(row.id)))}">${e(row.name)}</a></li>`).join('')||`<li>${group==='owners'?'No public owners yet.':'Nobody has wishlisted this song yet.'}</li>`}</ul>
         ${page>1||data.hasMore?`<div class="songbook-pagination">${page>1?switchView('Previous',group,page-1):''} Page ${page} ${data.hasMore?switchView('Next',group,page+1):''}</div>`:''}
         ${buy?`<footer class="songbook-footer">${notes(data.notes)}${buy}</footer>`:''}`);
       return;

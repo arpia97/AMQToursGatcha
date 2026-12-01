@@ -210,8 +210,11 @@ test('song collection lists distinct public owners and wishlist players for the 
   const ref=new URLSearchParams({index:choice.index,key:choice.key,version:'one'});
   const lookup='songbook?view=collection&';
   await call('songbook-flag',{id:song.id,flag:'wishlist',enabled:true},'wish');
+  const counts=async()=>{const [s]=(await call('songbook?q=Theme')).rows;return [s.owners,s.wishes];};
+  assert.deepEqual(await counts(),[1,1]);
   assert.deepEqual((await call(lookup+ref)).rows.map(r=>[r.id,r.name]),[['p','Player']]);
   e.run("UPDATE players SET private_collection=1 WHERE id='p'");
+  assert.deepEqual(await counts(),[0,1]);
   assert.deepEqual((await call(lookup+'id='+song.id)).rows,[]);
   assert.deepEqual((await call(lookup+ref+'&group=wishlist')).rows.map(r=>[r.id,r.name]),[['p','Player']]);
   await assert.rejects(call(lookup+'id=999'),/song you own/);
@@ -426,4 +429,32 @@ test('bulk song packs validate quantity and charge and reveal all draws once',as
   assert.equal(e.player('p').balance,0);
   assert.deepEqual(await buy(4,'bulk'),opened);
   await assert.rejects(buy(1,'bulk'),/different action/);
+});
+
+test('two Winning Run appearances resolve to the same recording across song types',async()=>{
+  const {data}=fixture();
+  data.groups=[[3105],[46564]];
+  data.preferred=data.preferred.map(p=>({...p,amqId:12623,amqTitle:'Winning Run!-Kaze ni Naritai-',amqArtist:'Yukio Yamagata'}));
+  data.ngmcRows=[{annId:2,amqSongId:1,type:'OP1'},{annId:2,amqSongId:2,type:'IN'}];
+  const catalog=new SongbookCatalog(data);
+  const [row]=catalog.request({action:'browse'}).rows;
+  assert.equal(catalog.groups.length,1);
+  assert.ok(['ann:3105','ann:46564','amq:12623'].every(id=>row.aliases.includes(id)));
+  assert.deepEqual(row.anime[0].types,['OP','IN']);
+  data.preferred[1].amqId=81850;
+  assert.equal(new SongbookCatalog(data).groups.length,2);
+});
+
+test('English and romaji anime titles return the same catalogue and owned song',async()=>{
+  const {data,call}=fixture();
+  data.linkedAnime.get(2).myanimelist=5114;
+  data.animeLabels.set(2,'Fullmetal Alchemist: Brotherhood');
+  const catalog=new SongbookCatalog(data),source=async req=>catalog.request(req,()=>0);
+  await call('songbook-pack',{},'titles',source);
+  for(const prefix of ['songbook?q=','songbook?owned=1&q=']){
+    const read=async q=>(await call(prefix+encodeURIComponent(q),null,null,source)).rows.map(s=>s.title);
+    const en=await read('Fullmetal Alchemist: Brotherhood');
+    assert.ok(en.includes('Theme'));
+    assert.deepEqual(await read('Hagane no Renkinjutsushi: Brotherhood'),en);
+  }
 });

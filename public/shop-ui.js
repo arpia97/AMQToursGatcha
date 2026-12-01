@@ -38,6 +38,7 @@ export function createShopUI(h, ui) {
     const discounted = weekly && l.discount_percent > 0 && l.base_price > l.price;
     const price = '<span class="coin">✦</span> <strong>'+n(l.price)+'</strong>' +
       (discounted ? ' <del class="flash-original-price">'+n(l.base_price)+'</del><span class="flash-discount-tag">'+n(l.discount_percent)+'% Off</span>' : '');
+    const reprice = mine ? btn("Change price", "reprice-listing", `data-id="${l.id}" data-price="${l.price}"`, "secondary") : "";
     const control = mine
       ? btn(
           "Withdraw listing",
@@ -63,7 +64,7 @@ export function createShopUI(h, ui) {
         tag: weekly ? "" : cardRoleTag(c),
         mineStatus: l.mineStatus,
         meta: price,
-        actions: `<p class="form-hint">${weekly ? (s.communityMarket?.active ? "Flash Selection · 1 Shared Copy" : "Weekly Selection · 1 Shared Copy") : `By <a href="${profileURL(l.seller)}">${e(l.seller_name || (mine ? s.me.name : l.seller))}</a> ${roleBadge(s.roles?.[l.seller])} · ${levelLabel(l.level)}`}</p>${l.extra_copies ? `<p class="form-hint">Includes ${n(l.extra_copies)} spare copies.</p>` : ""}<div class="card-price flash-card-price">${price}</div>${control}${collectorsButton(c, e)}${s.me ? wishlistButton(c, s.wishlist || [], e, s) : ""}`,
+        actions: `<p class="form-hint">${weekly ? (s.communityMarket?.active ? "Flash Selection · 1 Shared Copy" : "Weekly Selection · 1 Shared Copy") : `By <a href="${profileURL(l.seller)}">${e(l.seller_name || (mine ? s.me.name : l.seller))}</a> ${roleBadge(s.roles?.[l.seller])} · ${levelLabel(l.level)}${l.created ? ` · Listed <time datetime="${new Date(l.created).toISOString()}">${e(new Date(l.created).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"}))}</time>` : ""}`}</p>${l.extra_copies ? `<p class="form-hint">Includes ${n(l.extra_copies)} spare copies.</p>` : ""}<div class="card-price flash-card-price">${price}</div>${reprice}${control}${collectorsButton(c, e)}${s.me ? wishlistButton(c, s.wishlist || [], e, s) : ""}`,
       },
       h,
     );
@@ -121,6 +122,7 @@ export function createShopUI(h, ui) {
                 c,
                 {
                   level: item.level,
+                  unlockedImages: item.unlockedImages,
                   showLevel: true,
                   meta: `${n(item.copies)} ${item.copies === 1 ? "Copy" : "Copies"}${item.protected ? " · Protected" : ""}${wanted == null ? "" : " · " + n(wanted) + (wanted === 1 ? " wishlist" : " wishlists")}`,
                   actions: `<p class="form-hint">${item.protected ? "🔒 Protected · " : ""}${n(item.copies)} ${item.copies === 1 ? "copy" : "copies"} · ${extra ? "extra Lv. 1 copy selected" : "your " + levelLabel(item.level) + " card"}</p>${btn("Sell now · ✦ " + n(instantSalePrice(c, level)), "instant-sell", `data-id="${e(c.id)}" ${item.protected ? "disabled" : ""}`, "secondary")}${btn("List for sale", "sell-card", `data-id="${e(c.id)}" ${item.protected ? "disabled" : ""}`, "mint")}${collectorsButton(c,e)}${cardQuickActions(c, {wishlist: s.wishlist?.includes(c.id) ?? false, protect: !!item.protected, trade: !!item.for_trade, favorite: s.cardFavorites?.includes(c.id) ?? false}, e)}`,
