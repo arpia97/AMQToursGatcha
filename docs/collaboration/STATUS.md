@@ -2,7 +2,7 @@
 
 ## Song tiles in Sell Cards
 
-Local commit `4258ef9` aligns owned song tiles with marketplace artwork and separates the actions from the song information. Players can unprotect a song independently or confirm removal of protection as part of a marketplace, auction, or trade listing. Verified browser interactions at desktop and mobile sizes, transactional failure and retry behavior, all 761 tests, syntax checks, and the Worker dry build. Ready for deployment.
+Deployed `4258ef9` in Worker version `2cf68331-cc6b-449a-9f49-aa557760c71d`. The update aligns owned song tiles with marketplace artwork and separates the actions from the song information. Players can unprotect a song independently or confirm removal of protection as part of a marketplace, auction, or trade listing. Verified browser interactions at desktop and mobile sizes, transactional failure and retry behavior, all 761 tests, syntax checks, and the Worker dry build. All six changed public assets matched the release on the live Gacha site.
 
 ## Gacha batch sale and MAX copy listing release
 
