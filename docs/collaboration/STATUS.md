@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Weekly sign-in header calendar
+
+Source df36be5 deployed to amqtours-gatcha as Worker 9ae1500e-31b0-4022-91c1-f97808adc783. Verified both live shells and their calendar scripts and styles. Local signed-in desktop and mobile fixtures opened the rewards panel on both sites. All 44 economy tests passed.
+
 ## Missing official AMQ recordings in Song Library
 
 Source f672607 deployed to amqtours-gatcha as Worker cf48b314-03e7-49b8-8c72-73c06c7c0fa8. Official coverage caches the list behind the Remaining count, including recordings ineligible for gameplay. Verified comparison, cache replacement, authenticated reads and count parity locally. All 746 tests passed. Desktop and mobile browser fixtures verified paging and search across the full list. Live checks verified the Play shell, console modules and signed-out access rejection. An authenticated production report was not opened.
