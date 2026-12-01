@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## One-team custom lobby voting
+
+New custom matches that start with one team use the shared answer ballot. The highest-voted proposal scores for each enabled field, and Speed uses the time of the winning proposal. The 753-test suite passed. Local Chromium verified voting above the input at 390px and 1360px. Source 2cd2de9 deployed as Worker 25cb23fe-d840-4d29-8fb2-3e84ca5bd13e. Verified the live Play shell and three changed public modules.
+
 ## Custom match roster
 
 Answer statuses sit under player names and scores align with the team total. Verified in Chromium at 260, 390 and 1280px. All ten studio tests passed. Source bc1888c deployed as 765711e2-1b30-4f1c-ab0c-1a8ccea48073. Live player and spectator modules and styles matched the release.
