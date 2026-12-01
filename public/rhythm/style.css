@@ -11,6 +11,12 @@
 .rhythm-difficulties {display:flex;gap:5px}
 .rhythm-difficulties .tab {border:1px solid var(--border)}
 .rhythm-difficulties [aria-pressed=true] {background:var(--mint);color:#14251d}
+.rhythm-settings {display:grid;grid-template-columns:minmax(90px,.8fr) minmax(122px,1.2fr);align-items:start;gap:6px 18px;margin:16px 0}
+.rhythm-settings label {display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.rhythm-settings input {grid-column:1/-1;min-width:0;width:100%;box-sizing:border-box}
+.rhythm-settings input[type=range] {align-self:center;height:32px;accent-color:var(--mint)}
+.rhythm-settings output {color:var(--mint);font-variant-numeric:tabular-nums}
+.rhythm-settings small {grid-column:1/-1;color:var(--muted);letter-spacing:normal;font-size:12px}
 .rhythm-status:empty {display:none}
 .rhythm-game {width:min(100%,430px);margin:0 auto}
 .rhythm-game header,.rhythm-game footer {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}

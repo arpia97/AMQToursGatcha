@@ -4,11 +4,34 @@ import {gameplayVolume,setMusicVolume} from '../music-volume.js';
 
 const codes=['KeyD','KeyF','KeyJ','KeyK'];
 const titleCase=s=>s.charAt(0).toUpperCase()+s.slice(1);
-export function mountRhythm(root,{songs,api,escape:esc,onStart}) {
+export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
   const listeners=new AbortController(), options={signal:listeners.signal};
   let song=songs[0],difficulty=song?.charts[0].difficulty,chart,skin,buffer,context,gain,source;
   let load,revision=0,phase='select',frame=0,run,start,canvas,countdown;
   let decodedUrl,decodedBuffer;
+  const settingsKey='amqtours-winter-jam-settings-'+playerId;
+  let timingMs=0,scrollSpeed=1;
+  try {
+    const saved=JSON.parse(localStorage.getItem(settingsKey));
+    if(Number.isInteger(saved?.timingMs) && Math.abs(saved.timingMs)<=500) timingMs=saved.timingMs;
+    if(Number.isFinite(saved?.scrollSpeed) && saved.scrollSpeed>=0.5 && saved.scrollSpeed<=4) scrollSpeed=saved.scrollSpeed;
+  } catch {}
+  function attachSettings(panel){
+    const offset=panel.querySelector('[name=timing]'),speed=panel.querySelector('[name=speed]'),readout=panel.querySelector('output');
+    offset.value=timingMs;
+    speed.value=scrollSpeed;
+    readout.textContent=scrollSpeed.toFixed(1)+'×';
+    function save(){
+      try{localStorage.setItem(settingsKey,JSON.stringify({timingMs,scrollSpeed}));}catch{}
+    }
+    offset.onchange=()=>{
+      if(Number.isFinite(offset.valueAsNumber)) timingMs=Math.max(-500,Math.min(500,Math.round(offset.valueAsNumber)));
+      offset.value=timingMs;save();
+    };
+    speed.oninput=()=>{
+      scrollSpeed=speed.valueAsNumber;readout.textContent=scrollSpeed.toFixed(1)+'×';save();
+    };
+  }
   const held=Array.from({length:4},()=>new Set());
   const pointers=new Map();
   function stop(){
@@ -18,7 +41,7 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart}) {
   }
   function select(message=''){
     stop(); load?.abort(); revision++; phase='select';
-    root.innerHTML='<section class="rhythm-library"><h1>Limited Edition</h1><div class="rhythm-songs"></div></section>';
+    root.innerHTML='<section class="rhythm-library"><h1>Winter Jam</h1><div class="rhythm-songs"></div></section>';
     const list=root.querySelector('.rhythm-songs');
     for(const row of songs){
       const selected=row===song;
@@ -34,12 +57,13 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart}) {
       }
       if(selected){
         const c=row.charts.find(c=>c.difficulty===difficulty);
-        el.insertAdjacentHTML('beforeend','<p>'+c.count+' notes · Chart by '+esc(c.creator)+'</p><p class="rhythm-status" role="status"></p><button class="button mint" data-ready disabled>Ready</button>');
+        el.insertAdjacentHTML('beforeend','<p>'+c.count+' notes · Chart by '+esc(c.creator)+'</p><div class="rhythm-settings"><label>Timing offset (ms)<input name="timing" type="number" min="-500" max="500" step="1" aria-describedby="rhythm-offset-help"></label><label>Note scroll speed <output></output><input name="speed" type="range" min="0.5" max="4" step="0.1"></label><small id="rhythm-offset-help">Positive timing moves notes later. Negative moves them earlier.</small></div><p class="rhythm-status" role="status"></p><button class="button mint" data-ready disabled>Ready</button>');
       }
       list.append(el);
     }
     if(!song){list.textContent='No charts available.';return;}
     const button=list.querySelector('[data-ready]'),status=list.querySelector('[role=status]');
+    attachSettings(list.querySelector('.rhythm-settings'));
     if(message)status.textContent=message;
     async function prepare(){
       load?.abort();load=new AbortController();
@@ -88,9 +112,9 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart}) {
   }
   function tick(){
     if(phase!=='playing')return;
-    const ms=time();
-    countdown.textContent=ms<0?String(Math.min(3,Math.ceil(-ms/1000))):'';
-    run.advance(ms);drawBoard(canvas,skin,run,ms,held);
+    const elapsed=time(),ms=elapsed-Math.max(0,timingMs);
+    countdown.textContent=elapsed<0?String(Math.min(3,Math.ceil(-elapsed/1000))):'';
+    run.advance(ms);drawBoard(canvas,skin,run,ms,held,scrollSpeed);
     if(run.completed===run.notes.length && ms-run.last.time>500){finish();return;}
     frame=requestAnimationFrame(tick);
   }
@@ -123,14 +147,15 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart}) {
       };
       phase='playing';source=context.createBufferSource();source.buffer=buffer;source.connect(gain);
       start=context.currentTime+3;
-      source.start(start);tick();
+      // A negative offset delays audio so even the first note stays playable after the countdown.
+      source.start(start+Math.max(0,-timingMs)/1000);tick();
     }catch{if(token===revision)select('Audio could not start. Press Ready to try again.');}
   }
   function input(lane,key,down){
     if(phase!=='playing')return;
-    const active=held[lane],ms=time();
+    const active=held[lane],elapsed=time(),ms=elapsed-Math.max(0,timingMs);
     if(down){
-      if(!active.size && ms>=0)run.press(lane,ms);
+      if(!active.size && elapsed>=0)run.press(lane,ms);
       active.add(key);
     }else if(active.delete(key)&&!active.size)run.release(lane,ms);
   }

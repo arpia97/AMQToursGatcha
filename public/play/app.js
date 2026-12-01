@@ -91,7 +91,7 @@ const accountMenu = installPlayAccountMenu({ $, api, modal, escape, number, avat
 const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>state,modal);
 function header() {
   const canSeeRhythm=Boolean(state.me?.is_admin);
-  if (Boolean(document.querySelector('#play-nav [data-play-mode="limited-edition"]'))!==canSeeRhythm) nav();
+  if (Boolean(document.querySelector('#play-nav [data-play-mode="winter-jam"]'))!==canSeeRhythm) nav();
   if(rhythmView && !canSeeRhythm) void openMode('overview');
   syncStreakCalendar();
   accountMenu.sync();
@@ -248,7 +248,7 @@ function showQueue(status){
   clearInterval(queueTimer);
   if(!format){
     if(wasQueued&&!multiplayerRoot.isConnected)queueMicrotask(()=>{
-      if(!songArtist?.waiting()&&!multiplayerRoot.isConnected&&(mode==='quiz'||mode==='rankings'||mode==='host'||mode==='custom-lobby'||mode==='limited-edition'))songArtist?.leave();
+      if(!songArtist?.waiting()&&!multiplayerRoot.isConnected&&(mode==='quiz'||mode==='rankings'||mode==='host'||mode==='custom-lobby'||mode==='winter-jam'))songArtist?.leave();
     });
     return;
   }
@@ -414,10 +414,10 @@ async function openMode(id, push = true, createLobby = false) {
   if(push&&(location.pathname!==playHref(id)||id==='custom-lobby'&&location.pathname+location.search!==path))history.pushState(null,"",path);
   nav();
   if(id!=='rankings'||!$('#ranking-results'))
-    $("#main").innerHTML = '<p class="loading">' + (id === "host" ? "Loading Host Console…" : id === "quiz" ? "Loading Quizzes…" : id==="rankings"?"Loading Rankings…":id==='overview'?'Loading Overview…':id==='limited-edition'?'Loading…':id==='custom-lobby'?'Loading lobbies…':"Loading Matchmaking…") + '</p>';
+    $("#main").innerHTML = '<p class="loading">' + (id === "host" ? "Loading Host Console…" : id === "quiz" ? "Loading Quizzes…" : id==="rankings"?"Loading Rankings…":id==='overview'?'Loading Overview…':id==='winter-jam'?'Loading…':id==='custom-lobby'?'Loading lobbies…':"Loading Matchmaking…") + '</p>';
   try {
-    if(['overview','rankings','quiz','host','custom-lobby','limited-edition'].includes(id))resumeBackgroundQueue(version).catch(fail);
-    if(id==='limited-edition'){
+    if(['overview','rankings','quiz','host','custom-lobby','winter-jam'].includes(id))resumeBackgroundQueue(version).catch(fail);
+    if(id==='winter-jam'){
       await accountReady;
       if(version!==viewVersion)return;
       if(!state.me?.is_admin){
@@ -427,7 +427,7 @@ async function openMode(id, push = true, createLobby = false) {
       const [{songs},{mountRhythm}]=await Promise.all([
         api('host/rhythm'),import('../rhythm/player.js'),loadRhythmStyles()
       ]);
-      if(version===viewVersion)rhythmView=mountRhythm($('#main'),{songs,api,escape,onStart:signalGameplayAudio});
+      if(version===viewVersion)rhythmView=mountRhythm($('#main'),{songs,api,escape,onStart:signalGameplayAudio,playerId:state.me.id});
     } else if(id==='host'){
       await accountReady;
       if(version!==viewVersion)return;

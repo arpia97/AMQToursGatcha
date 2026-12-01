@@ -424,7 +424,7 @@ export class Game extends DurableObject {
     const playRead = ["play-state", "play-connect", "play-live", "play-history", "play-watch", "play-rankings", "quiz-play-rankings"].includes(path) && !post;
     if(path==="registration-policy-actor" && !post) return json(registrationPolicy);
     const reviewedRepair = ["host/quiz-countdown", "host/paid-special-refunds", "host/bop-xp-compensation"].includes(path);
-    if (!authenticating && !patreonAction && !paypalAction && !quizMove && !quizRun && !quizPreference && !friendsRead && !leaderboardRead && path!=="music" && path!=="credit-mine" && !playRead && !['chat-emojis','chat-emoji-image','login-check-in'].includes(path) && path!=='play-watch-unlock' && !path.startsWith('host/play-review') && !['host/play-library','host/play-register-amq','host/rhythm'].includes(path) && !path.startsWith('host/quiz-master') && !["quiz-event","quiz-event-audio","host/quiz-event"].includes(path) && !reviewedRepair) e.tx(() => e.economy.fundStarters());
+    if (!authenticating && !patreonAction && !paypalAction && !quizMove && !quizRun && !quizPreference && !friendsRead && !leaderboardRead && path!=="music" && path!=="credit-mine" && !playRead && !['chat-emojis','chat-emoji-image','login-check-in'].includes(path) && path!=='play-watch-unlock' && !path.startsWith('host/play-review') && !['host/play-library','host/play-register-amq','host/console-access'].includes(path) && !path.startsWith('host/quiz-master') && !["quiz-event","quiz-event-audio","host/quiz-event"].includes(path) && !reviewedRepair) e.tx(() => e.economy.fundStarters());
     if (!["GET", "POST"].includes(request.method))
       fail("Method not allowed.", 405);
     let b = {};
@@ -508,12 +508,6 @@ export class Game extends DurableObject {
         }
       };
       requireHost();
-      if (path === "host/rhythm" && !post) {
-        if (!url.searchParams.has('song')) return json({songs:rhythmLibrary()});
-        const chart=rhythmChart(url.searchParams.get('song'),url.searchParams.get('difficulty'));
-        if (!chart) fail('Chart not found.',404);
-        return json(chart);
-      }
       if (path === "host/quiz-event" && post) return json(await registerEvent(this.ctx.storage,b));
       const quizEditor = () => hostTokenValid ? "Host API" : e.one(
         "SELECT COALESCE(p.display_name,p.name) AS name FROM sessions s JOIN players p ON p.id=s.player WHERE s.token=?",
@@ -2263,6 +2257,17 @@ export default {
       let forwarded = await registrationForwarding(request, env);
       if (forwarded instanceof Response) return forwarded;
       try {
+        if (url.pathname === "/api/host/rhythm") {
+          if (request.method !== "GET") return json({error:"Use GET to read charts."},405,{Allow:"GET"});
+          // The chart registry ships with this Worker. Ask the account actor only for its established role check.
+          const roleRequest = new Request(new URL("/api/host/console-access",url),{headers:request.headers});
+          const access = await durableRead(env.GAME,roleRequest);
+          if (!access.ok) return access;
+          if ((await access.json()).role !== "Host") return json({error:"Host access is required."},403);
+          if (!url.searchParams.has("song")) return json({songs:rhythmLibrary()});
+          const chart = rhythmChart(url.searchParams.get("song"),url.searchParams.get("difficulty"));
+          return chart ? json(chart) : json({error:"Chart not found."},404);
+        }
         forwarded = await stampQuizAnswer(forwarded);
         if (forwarded instanceof Response) return forwarded;
         // Do not permit registrations through an older, still-updating actor
@@ -2297,6 +2302,8 @@ export default {
       }
     }
     const route = url.pathname.slice(1).replace(/\/$/, "");
+    if (["GET","HEAD"].includes(request.method) && route === "play/limited-edition")
+      return Response.redirect(new URL("/play/winter-jam"+url.search,url),308);
     if (["GET", "HEAD"].includes(request.method) && playRoute(url.pathname)) {
       const shell = await env.ASSETS.fetch(new Request(new URL("/play/", url), request));
       const base = url.hostname === "amqtours.app" ? "/gacha/" : "/";

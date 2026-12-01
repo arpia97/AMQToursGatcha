@@ -15,7 +15,7 @@ export function loadSkin() {
   return cached;
 }
 const sprites = ['300g-2','300','200','100','50','0'];
-export function drawBoard(canvas,skin,run,time,pressed) {
+export function drawBoard(canvas,skin,run,time,pressed,scrollSpeed) {
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if (!w || !h) return;
   const dpr=Math.min(window.devicePixelRatio || 1,2);
@@ -24,7 +24,7 @@ export function drawBoard(canvas,skin,run,time,pressed) {
   }
   const ctx=canvas.getContext('2d');
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  const width=w/4, line=h-44, speed=line/1100, noteHeight=Math.min(width*.48,32);
+  const width=w/4, line=h-44, speed=line*scrollSpeed/1100, noteHeight=Math.min(width*.48,32);
   ctx.fillStyle='#0e1117';ctx.fillRect(0,0,w,h);
   for(let lane=0;lane<4;lane++){
     ctx.fillStyle=pressed[lane].size?'#20333e':lane%2?'#13171f':'#10131a';
