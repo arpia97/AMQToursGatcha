@@ -1,3 +1,4 @@
+import {musicVolume,audibleMusicVolume,setMusicVolume} from './music-volume.js';
 import {posterIds} from './song-posters.js';
 
 function timestamp(seconds){
@@ -34,8 +35,11 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
   let queue=[],at=0,room=null,myId=null,key='',enabled=false,offset=0,wantsPlay=false,lastDuration='';
   let bookQueue=null;
   let slot=null,listId=null,scrubbing=false;
-  let lastVolume=.5;
-  audio.volume=lastVolume;
+  audio.volume=musicVolume();
+  window.addEventListener('music-volume-change',()=>{
+    audio.volume=musicVolume();
+    paint();
+  });
   function track(){return room?room.queue[0]:queue[at];}
   function target(){
     return room.position+(room.since===null?0:Math.max(0,Date.now()+offset-room.since)/1000);
@@ -167,8 +171,8 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
     }
     if(action==='sound'){
       const turnOn=audio.muted||audio.volume===0||!!room&&!enabled;
-      audio.muted=!turnOn;
-      if(turnOn&&audio.volume===0)audio.volume=lastVolume;
+      if(turnOn&&audio.volume===0)setMusicVolume(audibleMusicVolume());
+      else if(!turnOn)setMusicVolume(0);
       if(room){
         enabled=turnOn;
         if(turnOn&&audio.error)audio.load();
@@ -189,9 +193,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
   window.addEventListener('pointercancel',()=>{scrubbing=false;});
   dock.oninput=ev=>{
     if(ev.target===control('volume')){
-      audio.volume=Number(ev.target.value);
-      audio.muted=false;
-      if(audio.volume>0)lastVolume=audio.volume;
+      setMusicVolume(Number(ev.target.value));
       if(room){enabled=audio.volume>0;align();}else paint();
     }
     if(ev.target===seek)dock.querySelector('[data-elapsed]').textContent=timestamp(Number(seek.value));

@@ -1,3 +1,4 @@
+import {musicVolume,setMusicVolume} from './music-volume.js';
 import {SONG_EXCHANGE_COST,SONG_SELL_PRICE} from './song-pack-rules.js?v=song-sell';
 import {songPoster} from './song-posters.js';
 import {cardActionIcon} from './card-quick-actions.js';
@@ -74,7 +75,11 @@ export function featuredSongPanel(song,own,e){
 export function installSongPreviews(toast){
   const dialog = document.getElementById('modal');
   let active;
-  let volume = 0.5;
+  window.addEventListener('music-volume-change',()=> {
+    if(active)active.volume=musicVolume();
+    const control=dialog.querySelector('[data-song-volume]');
+    if(control)control.value=musicVolume();
+  });
   function stop(){
     active?.pause();
     active = undefined;
@@ -102,7 +107,7 @@ export function installSongPreviews(toast){
     stop();
     if(!shouldPlay)return;
     active = audio;
-    audio.volume = volume;
+    audio.volume = musicVolume();
     try{
       if(audio.error)audio.load();
       await audio.play();
@@ -122,14 +127,13 @@ export function installSongPreviews(toast){
     const input = event.target;
     if(input.matches('[data-song-seek]'))input.parentElement.querySelector('audio').currentTime = Number(input.value);
     if(input.matches('[data-song-volume]')){
-      volume = Number(input.value);
-      if(active)active.volume = volume;
+      setMusicVolume(Number(input.value));
     }
   });
   new MutationObserver(() => {
     if(active && !active.isConnected)stop();
     const control = dialog.querySelector('[data-song-volume]');
-    if(control)control.value = volume;
+    if(control)control.value = musicVolume();
   }).observe(document.getElementById('modal-body'), {childList:true});
   dialog.addEventListener('close', () => { if(!dialog.open)stop(); });
   document.addEventListener('music-playback-start', stop);

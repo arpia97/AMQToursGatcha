@@ -4,8 +4,22 @@ import { fail, integer, text } from "./engine.js";
 export class Friends {
   constructor(e) {
     this.e = e;
+    this.presenceWrites=new Map();
+    e.run('CREATE TABLE IF NOT EXISTS friend_presence(player TEXT PRIMARY KEY,expires INTEGER NOT NULL)');
+    e.run('CREATE INDEX IF NOT EXISTS friend_presence_expiry ON friend_presence(expires)');
     e.run("CREATE TABLE IF NOT EXISTS player_friends(player TEXT NOT NULL,friend TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(player,friend),CHECK(player!=friend))");
     e.run("CREATE INDEX IF NOT EXISTS friends_incoming ON player_friends(friend,player)");
+  }
+  recordActivity(player) {
+    const now=this.e.now();
+    if(!this.nextPresenceCleanup||now>=this.nextPresenceCleanup){
+      this.e.run('DELETE FROM friend_presence WHERE expires<=?',now);
+      for(const [id,next] of this.presenceWrites)if(next<=now)this.presenceWrites.delete(id);
+      this.nextPresenceCleanup=now+300000;
+    }
+    if(now<(this.presenceWrites.get(player)||0))return;
+    this.e.run('INSERT INTO friend_presence(player,expires) VALUES(?,?) ON CONFLICT(player) DO UPDATE SET expires=excluded.expires',player,now+150000);
+    this.presenceWrites.set(player,now+60000);
   }
   filter(column, viewer, enabled, includeSelf = false) {
     if (!enabled) return { sql: "", args: [] };
@@ -34,12 +48,13 @@ export class Friends {
     else this.e.run("DELETE FROM player_friends WHERE player=? AND friend=?", player, friend);
     return { player: friend, friendship: this.decorate([{id:friend}], player)[0].friendship };
   }
-  page(player, view = "added", page = 1) {
+  page(player, view = "added", page = 1, presence = false) {
     if (!player) fail("Sign in to view your friends.", 401);
     integer(page, 1, 10000);
     if (!["added","incoming"].includes(view)) fail("Choose a friends list.");
     const outgoing = view === "added", field = outgoing ? "friend" : "player";
-    const rows = this.e.all(`SELECT p.id,COALESCE(p.display_name,p.name) AS name,p.avatar_card,p.avatar_crop,(SELECT level FROM inventory i WHERE i.player=p.id AND i.card=p.avatar_card) AS avatar_level FROM player_friends f JOIN players p ON p.id=f.${field} WHERE f.${outgoing ? "player" : "friend"}=? ORDER BY name COLLATE NOCASE,p.id LIMIT 26 OFFSET ?`, player, (page-1)*25);
+    const online = presence ? ",EXISTS(SELECT 1 FROM friend_presence fp WHERE fp.player=p.id AND fp.expires>?) AS online" : "";
+    const rows = this.e.all(`SELECT p.id,COALESCE(p.display_name,p.name) AS name,p.avatar_card,p.avatar_crop,(SELECT level FROM inventory i WHERE i.player=p.id AND i.card=p.avatar_card) AS avatar_level${online} FROM player_friends f JOIN players p ON p.id=f.${field} WHERE f.${outgoing ? "player" : "friend"}=? ORDER BY ${presence?'online DESC,':''}name COLLATE NOCASE,p.id LIMIT 26 OFFSET ?`, ...(presence?[this.e.now()]:[]), player, (page-1)*25);
     return { view, page, hasMore: rows.length>25, rows:this.decorate(rows.slice(0,25),player), cards:this.e.catalogStore.cards(rows.slice(0,25).map(r=>r.avatar_card).filter(Boolean)) };
   }
   notifyQuiz(player, quiz, previous, current, run, excluded = null) {

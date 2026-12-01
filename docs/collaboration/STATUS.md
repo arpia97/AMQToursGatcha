@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Music volume and Jam invitations
+
+Verified locally. The music player and song previews share persistent device-level volume and mute preferences. Jam invitations render the existing profile avatars, show recent signed-in activity, and sort online friends first across pages. Presence uses existing requests and expires after 150 seconds from its last saved update. All 752 tests, the syntax check and the production dry build passed. Browser checks verified invite recipient selection and volume restoration at 390px and 1280px. The Aviation TXT export contains 527 distinct anime / song / artist entries across 97 tagged anime. The bundled tag metadata and shard manifest matched the live public assets. Production deployment is pending.
+
 ## Marketplace, songbook, mine and Quiz leaderboard release
 
 Seller/title relist cooldown, listing timestamps, remembered shop tabs, alternate artwork counts, bilingual song lookup, official recording reconciliation, wishlist owner counts, bulk mine controls and quiz leaderboard dialogs. Disposable economy regressions cover the rolling 24-hour boundary, stale price quotes and repeat recalls. A catalogue rebuild with the bundled sources reconciled 28 additional entries. The regular leaderboard dialog passed desktop and mobile browser checks. Source 6d33d90 passed 751 tests, syntax checks and the Wrangler build. Deployed as Worker c9a3289b-0865-469c-a7c7-9652be12b69f. Live checks verified the Shop, Auctions and Quiz entry points and the released marketplace, mine, trade picker and leaderboard scripts.

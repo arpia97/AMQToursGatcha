@@ -1379,6 +1379,7 @@ export class Game extends DurableObject {
           Date.now(),
         )
       : null;
+    if(session)e.friends.recordActivity(session.player);
     if(patreonAction){
       if(!this.patreon||url.origin!=='https://amqtours.app')fail('Patreon is not configured.',503);
       if(path==='patreon-webhook'&&post){
@@ -1730,7 +1731,7 @@ export class Game extends DurableObject {
     }
     if (friendsRead) {
       this.bursts.take("read:" + (session?.player || ip),60,5);
-      return json(e.friends.page(session?.player,url.searchParams.get("view") || "added",Number(url.searchParams.get("page") || 1)));
+      return json(e.friends.page(session?.player,url.searchParams.get("view") || "added",Number(url.searchParams.get("page") || 1),url.searchParams.get("presence")==="1"));
     }
     const next = this.maintainMarket();
     if (!(await this.ctx.storage.getAlarm()))

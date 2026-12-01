@@ -81,3 +81,14 @@ test('friend quiz alerts are opt-in, directional, deduplicated and only cross a 
   act('a','friend-set',{player:'b',added:false});e.friends.notifyQuiz('b',q,old,next,'removed');assert.equal(e.economy.notices.pending('a').length,2);
   act('a','profile',{notifyFriendsQuiz:false});assert.equal(e.economy.notices.pending('a').length,0);
 });
+
+test('Jam invitations show recently active friends first and expire after inactivity', t=>{
+  const {e,act}=fixture(t);let now=100000;e.now=()=>now;
+  for(const id of ['b','c'])act('a','friend-set',{player:id,added:true});
+  e.friends.recordActivity('c');e.friends.recordActivity('d');
+  const list=()=>e.friends.page('a','added',1,true).rows.map(r=>[r.id,r.online]);
+  assert.deepEqual(list(),[['c',1],['b',0]]);
+  now+=61000;e.friends.recordActivity('c');
+  now+=90000;assert.deepEqual(list(),[['c',1],['b',0]]);
+  now+=60000;assert.deepEqual(list(),[['b',0],['c',0]]);
+});

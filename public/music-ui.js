@@ -243,9 +243,12 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
   }
   async function picker(friends,n=1){
     const who=account,roomId=room?.id;
-    const data=await api(friends?'friends?view=added&page='+n:'songbook?owned=1&page='+n);
+    const data=await api(friends?'friends?view=added&presence=1&page='+n:'songbook?owned=1&page='+n);
     if(account!==who||roomId!==room?.id)return;
-    modal(`<h2>${friends?'Invite friends':'Add a song'}</h2><div class="music-picker">${data.rows.map(r=>btn(friends?'send':'enqueue',e(friends?r.name:r.title+' · '+r.artist),`data-id="${e(r.id)}"`)).join('')||'<p>No entries available.</p>'}</div><div class="toolbar">${n>1?btn('picker-page','Previous',`data-kind="${friends?'friends':'songs'}" data-id="${n-1}"`):''}${data.hasMore?btn('picker-page','Next',`data-kind="${friends?'friends':'songs'}" data-id="${n+1}"`):''}</div>`);
+    if(friends)rememberCards(data.cards);
+    const friendRow=r=>btn('send',avatar({...r,inventory:[]})+'<strong>'+e(r.name)+'</strong><small class="jam-invite-status">'+(r.online?'Online':'Offline')+'</small>',
+      `data-id="${e(r.id)}" data-invite-friend data-online="${r.online?'yes':'no'}"`);
+    modal(`<h2>${friends?'Invite friends':'Add a song'}</h2><div class="music-picker">${data.rows.map(r=>friends?friendRow(r):btn('enqueue',e(r.title+' · '+r.artist),`data-id="${e(r.id)}"`)).join('')||'<p>No entries available.</p>'}</div><div class="toolbar">${n>1?btn('picker-page','Previous',`data-kind="${friends?'friends':'songs'}" data-id="${n-1}"`):''}${data.hasMore?btn('picker-page','Next',`data-kind="${friends?'friends':'songs'}" data-id="${n+1}"`):''}</div>`);
   }
   async function move(from,to){
     await change({op:'reorder',list:list.id,rev:list.rev,from,to});await refresh();
