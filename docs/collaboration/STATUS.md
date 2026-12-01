@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Collection button and Gacha sidebar
+
+Removed the Collection arrow from initial and refreshed counts and the sidebar promotional text. Thirteen wishlist tests passed. Chromium verified the count label, hidden guest footer and host link visibility. Verified locally.
+
 ## Browser and Worker cleanup
 
 Source faab76d deployed as Worker b51b6d65-551b-4364-9a20-86f31985136c. Local signed-out cold Chromium runs went from 112 to 100 JS requests for Gacha home, 54 to 49 for Play Overview, and 66 to 59 for Quiz. All three ended with zero duplicate module URLs for the same file. Returning to Custom Lobby and Overview kept one stylesheet per route. Worker upload fell from 2,997.34 to 2,222.26 KiB (gzip 838.02 to 742.90 KiB), with names and source maps retained. A catalogue cache miss now streams the library response through the edge. Removed the retired Arena queue batcher, unused daily reset helper and their obsolete assertions. All 752 tests and syntax checks passed. Live checks verified both shells, updated JS, and the public catalogue with its 600-second cache policy. No production traffic or billing comparison was measured.

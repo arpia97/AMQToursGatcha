@@ -1,7 +1,9 @@
 import { rarityClass } from "./card-display.js";
+export const collectionLabel = counts => counts ? `Collection (${counts.owned}/${counts.wanted})` : "Collection";
+
 export function collectorsButton(card, e) {
   const counts = card.collectors;
-  return `<button type="button" class="text-button collector-button" data-collector-card="${e(card.id)}" data-action="card-collectors" data-id="${e(card.id)}" ${counts ? `title="Owned by ${counts.owned} · Wishlisted by ${counts.wanted}" aria-label="Collection: ${counts.owned} owned, ${counts.wanted} wishlisted"` : ""}>Collection${counts ? " (" + counts.owned + "/" + counts.wanted + ")" : ""} ↗</button>`;
+  return `<button type="button" class="text-button collector-button" data-collector-card="${e(card.id)}" data-action="card-collectors" data-id="${e(card.id)}" ${counts ? `title="Owned by ${counts.owned} · Wishlisted by ${counts.wanted}" aria-label="Collection: ${counts.owned} owned, ${counts.wanted} wishlisted"` : ""}>${collectionLabel(counts)}</button>`;
 }
 export function collectorsPanel(
   data,

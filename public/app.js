@@ -63,7 +63,7 @@ import {
   installWishlistDrag,
 } from "./wishlist-order.js";
 import { createPinnedAnimeEditor } from "./pinned-anime-order.js";
-import { collectorsPanel, collectorsButton } from "./card-collectors.js";
+import { collectionLabel, collectorsPanel, collectorsButton } from "./card-collectors.js";
 import { authFormHTML } from "./auth-form.js";
 import {
   SITE_ROUTES,
@@ -2109,8 +2109,7 @@ function ensureCollectorCounts() {
     buttons.forEach((button) => {
       const value = collectorCounts.get(button.dataset.collectorCard)?.counts;
       if (!value || !button.isConnected) return;
-      button.textContent =
-        "Collection (" + value.owned + "/" + value.wanted + ") ↗";
+      button.textContent = collectionLabel(value);
       button.title =
         "Owned by " + value.owned + " · Wishlisted by " + value.wanted;
       button.setAttribute(

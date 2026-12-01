@@ -167,18 +167,8 @@ nav {
   margin-top: auto;
   padding: 30px 12px 0;
 }
-.community-mark {
-  color: var(--pink);
-  font-size: 30px;
-  line-height: 1;
-  margin-bottom: 15px;
-}
-.sidebar-bottom strong {
-  font-size: 12px;
-}
-.sidebar-bottom p {
-  font-size: 11px;
-  margin: 8px 0 25px;
+.sidebar-bottom:has(.host-link[hidden]) {
+  display: none;
 }
 .host-link {
   border-top: 1px solid var(--border);
