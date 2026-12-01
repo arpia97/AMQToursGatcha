@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Custom match roster
+
+Answer statuses sit under player names and scores align with the team total. Verified in Chromium at 260, 390 and 1280px. All ten studio tests passed. Source bc1888c deployed as 765711e2-1b30-4f1c-ab0c-1a8ccea48073. Live player and spectator modules and styles matched the release.
+
 ## Collection button and Gacha sidebar
 
 Removed the Collection arrow from initial and refreshed counts and the sidebar promotional text. Thirteen wishlist tests passed. Chromium verified the count label, hidden guest footer and host link visibility. Deployed source a733e22 as Worker 354179f5-4098-4c28-82f0-569556d12a81. Verified the live Gacha shell and all three changed JS/CSS assets.
