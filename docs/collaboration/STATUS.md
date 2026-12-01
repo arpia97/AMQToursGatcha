@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Winter Jam controls and long notes
+
+Deployed d94dafa as Worker e38aedf1-0b19-470c-af97-dcacebc1693f. Verified all four updated rhythm assets in production. Browser checks covered rebinding, resetting, swapping and saving keys, narrow-screen reload, input on a remapped lane, and rendered tail orientation. The full suite passed 758 tests including timing boundaries and early releases.
+
 ## Winter Jam
 
 Published be65306 as Worker 33d6eba9-413c-40d5-85a7-8916bb657617. The stateless Worker returns charts after the existing account-actor host role check. Signed-in delegated host and Quiz Maker access were tested locally. Live route, old link redirect, player modules and guest rejection were verified. Timing offset and scroll speed persist per account on the device, verified after a narrow-screen browser reload. All 756 tests passed.
