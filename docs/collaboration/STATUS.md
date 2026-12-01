@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Winter Jam run startup
+
+Production logs showed three start POSTs returning 404 in the previous Game actor version after the leaderboard Worker deployed. Released db9be92 as Worker 62c4d7b2-4269-40f8-94ed-8eec9faf23ef. The Worker issues a signed run ticket using the established host session check. The leaderboard verifies it and stores the score on completion. Local Chrome with an authenticated Miniflare host completed Hard with the legacy start route unavailable and recovered a delayed score save. All 759 tests passed. Verified the live modules, Winter Jam page and new endpoint rejecting signed-out starts.
+
 ## Winter Jam leaderboards
 
 Pushed 93c4a8f and deployed Worker 4fb780d8-c0f8-48ba-bce3-90885e4f2f84. Each song and difficulty keeps a top 20 and personal rank from completed, server-scored input replays. Verified a full Hard chart through the results and leaderboard modal in local Chrome, and checked that Easy stayed empty. The full suite passed 759 tests. Verified all four changed live assets and signed-out access rejection.
