@@ -2,11 +2,11 @@
 
 ## Profile title settings and song collection
 
-Local commit `d416a09` compacts My Titles and uses marketplace-style song tiles in My Collection. Checked the two layouts at 320, 390, and 1050 pixels, category filtering, listing controls, syntax, and 39 focused tests. Ready for deployment alongside the song trade offer builder.
+Local commit `d416a09` compacts My Titles and uses marketplace-style song tiles in My Collection. Checked the two layouts at 320, 390, and 1050 pixels, category filtering, listing controls, syntax, and 39 focused tests. Deployed with the song trade offer builder and compact rows (`b1a3db5`) in Worker `a717ffce-0a73-4e34-8637-313fee950acf`. Measured a sample title row at 44px on desktop and 51px on narrow mobile. Verified long-title wrapping, 67 focused tests, dry build and five live assets.
 
 ## Song trade offer builder
 
-Local commit `8e86db6` reorganizes the requested item, inventory search, and offer summary. Offers on song listings open the owned song picker directly. Checked desktop and mobile layouts, adding and removing songs, syntax, and 28 trade tests. Ready for deployment.
+Local commit `8e86db6` reorganizes the requested item, inventory search, and offer summary. Offers on song listings open the owned song picker directly. Checked desktop and mobile layouts, adding and removing songs, syntax, and 28 trade tests. Deployed in the profile layouts release above.
 
 ## Bottom music player layout
 
