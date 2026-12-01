@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Missing official AMQ recordings in Song Library
+
+Source f672607 deployed to amqtours-gatcha as Worker cf48b314-03e7-49b8-8c72-73c06c7c0fa8. Official coverage caches the list behind the Remaining count, including recordings ineligible for gameplay. Verified comparison, cache replacement, authenticated reads and count parity locally. All 746 tests passed. Desktop and mobile browser fixtures verified paging and search across the full list. Live checks verified the Play shell, console modules and signed-out access rejection. An authenticated production report was not opened.
+
 ## Song trade offers
 
 November 30, 2026 (KST). Source c7c68fe deployed to amqtours-gatcha as Worker 05a1245c-3156-4aaf-bda8-feb1f7dd1bdd. The offer picker reads the player's Songbook, supports mixed song/card offers with optional credits, and shows the recording on both sides of the confirmation. Song metadata persists in offer history. Both recipients are checked for duplicate ownership again on acceptance. All 746 tests passed. Desktop and mobile Chromium fixtures submitted a song and reviewed both sides of the offer. Verified the deployed shell, client modules, and public song trade board. Production checks were read-only.
