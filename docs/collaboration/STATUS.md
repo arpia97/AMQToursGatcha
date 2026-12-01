@@ -2,7 +2,7 @@
 
 ## Limited Edition rhythm charts
 
-Hosts can play the Easy and Hard four-key Fuyu Biyori charts. The authenticated host route serves song metadata and notes. Local browser checks covered the host tab, private navigation, countdown, gameplay and return. The full suite passed 756 tests, and the syntax check and dry-run build passed.
+Hosts can play the Easy and Hard four-key Fuyu Biyori charts. The authenticated host route serves song metadata and notes. Local browser checks covered the host tab, private navigation, countdown, gameplay and return. The full suite passed 756 tests, and the syntax check and dry-run build passed. Deployed b5561c4 as Worker 9f04b6e4-c300-4a6f-b5c7-d163cb3bf866. Verified the live route and all 32 rhythm assets, and confirmed that both guest API requests returned 401.
 
 ## Independently leveling duplicate cards
 
