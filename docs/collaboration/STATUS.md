@@ -2,7 +2,7 @@
 
 ## Bottom music player layout
 
-Local commit `fce7de3` reserves space for player controls and scrolls overflowing track titles back and forth. Chrome verified identical player and control bounds for short and long metadata at 320, 640, 770, and 1300 pixels in the Songbook bar and floating dock. Reduced-motion behavior, syntax checks, and all 28 focused tests passed. Ready for deployment.
+Deployed `fce7de3` in Worker version `e580ca56-b132-40c9-a08f-81cfebc207df`. The player reserves space for player controls and scrolls overflowing track titles back and forth. Chrome verified identical player and control bounds for short and long metadata at 320, 640, 770, and 1300 pixels in the Songbook bar and floating dock. Reduced-motion behavior, syntax checks, the dry build, and all 28 focused tests passed. Verified the player module and stylesheet on the live Gacha site.
 
 ## Song tiles in Sell Cards
 
