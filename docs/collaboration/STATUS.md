@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Song tiles in Sell Cards
+
+Local commit `4258ef9` aligns owned song tiles with marketplace artwork and separates the actions from the song information. Players can unprotect a song independently or confirm removal of protection as part of a marketplace, auction, or trade listing. Verified browser interactions at desktop and mobile sizes, transactional failure and retry behavior, all 761 tests, syntax checks, and the Worker dry build. Ready for deployment.
+
 ## Gacha batch sale and MAX copy listing release
 
 Deployed `df85255` to `amqtours-gatcha`, Worker version `19d4b762-a592-4f90-a1de-cf5b614f4550`. Batch sale tiles use collection rarity borders, including the AG ring. This release includes the reviewed portrait dialog and MAX copy listing picker below. Verified the computed borders for every grade, desktop and mobile layouts, and a sale with disposable demo inventory. All 760 tests and the dry build passed. Confirmed the production modules and styles match the release.
