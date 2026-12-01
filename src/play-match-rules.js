@@ -18,7 +18,7 @@ function skipMajority(state){
   return Math.floor(state.players.filter(p=>!p.left).length/2)+1;
 }
 function allPlayersReadyToReveal(state,active,catalog) {
-  if(usesTeamBallot(state.format)){
+  if(usesTeamBallot(state)){
     const {ready,hasValidAnswer}=ballotStatus(state,catalog);
     return hasValidAnswer&&active.every(p=>p.autoSkip||ready.has(p.id));
   }
@@ -62,6 +62,7 @@ export function makeMatch(id,format,players,songs,now=Date.now(),lobby=null) {
   if(studioTeams)rules.teams=Math.ceil(players.length/studio.teamSize);
   const state = {id,format,...(custom?{lobby}:{readyDeadline:now+90000}),samplePositions:Array.from(samples,n=>n/4294967296),teamFields:['3v3','1-team'].includes(format),...(arena?{arena:arenaSchedule(rules.teams)}:{}),mode,...(ngmc?{counters:[null,null],autoCounting:[false,false],autoCountAt:now+NGMC_COUNTER_SIGNUP_MS}:{}),songs,index:0,phase:'loading',until:now+180000,created:now,teams:Array(rules.teams).fill(potato?potatoRules.lives:ngmc?5:survival?oneTeamRules.lives:0),history:[],players:roster.map((p,i)=>({id:p.id,name:p.name,avatar:p.avatar||null,team:studioTeams?.get(p.id)??(ngmc||arena?p.team:i%rules.teams),...(arena?{elo:p.elo}:{}),...(potato?{guesses:potatoRules.guesses}:{}),...(ngmc?{elo:p.elo,guessRate:p.guessRate,initialGuesses:p.guessRate===null?3:ngmcGuesses(p.guessRate),guesses:p.guessRate===null?3:ngmcGuesses(p.guessRate)}:{}),score:0,loaded:[],acceptedReady:!!custom,ready:false,left:false,...(!custom||survival?{answeredMatch:false}:{}),answers:{},locked:false}))};
   if(studio){
+    if(studioTeams && state.teams.length===1)state.studioBallot=true;
     if(!studio.randomSample)state.samplePositions.fill(Math.min(1-Number.EPSILON,studio.sample/100));
     state.playbackRates=Array.from(samples,()=>studio.speedMode==='Fixed'?studio.speed:studio.minSpeed+Math.random()*(studio.maxSpeed-studio.minSpeed));
     state.clipSeconds=Math.ceil(studio.guess*(studio.speedMode==='Fixed'?studio.speed:studio.maxSpeed));
@@ -72,7 +73,7 @@ export function makeMatch(id,format,players,songs,now=Date.now(),lobby=null) {
   return state;
 }
 function recordRoundParticipation(state) {
-  const usesProposals = state.arena || usesTeamBallot(state.format);
+  const usesProposals = state.arena || usesTeamBallot(state);
   for (const player of state.players) {
     if (player.left || player.answeredMatch !== false) continue;
     player.answeredMatch = Object.values(player.answers).some(Boolean) || !usesProposals &&
@@ -84,9 +85,9 @@ export function gradeRound(state,now,catalog) {
   if(state.phase!=='guess')return;
   if (isPotato(state.format)) finishPotatoTurns(state);
   const expired = now >= state.until;
-  if (expired && (state.arena || usesTeamBallot(state.format))) applyTimeoutProposals(state);
+  if (expired && (state.arena || usesTeamBallot(state))) applyTimeoutProposals(state);
   if (state.arena) selectArenaTitles(state);
-  else if (usesTeamBallot(state.format)) selectWinners(state,catalog);
+  else if (usesTeamBallot(state)) selectWinners(state,catalog);
   else applyTimeoutDrafts(state, expired);
   recordRoundParticipation(state);
   const owners=state.songs[state.index].rigOwners;
@@ -248,9 +249,9 @@ export function matchMove(state,id,message,now=Date.now(),catalog) {
     advanceMatch(state,now,catalog);
     return;
   }
-  if(usesTeamBallot(state.format)&&!['loaded','ready','skip','auto-skip','draft'].includes(message.type)){
+  if(usesTeamBallot(state)&&!['loaded','ready','skip','auto-skip','draft'].includes(message.type)){
     if(!['propose','vote','withdraw'].includes(message.type)||state.phase!=='guess'||state.index!==message.index||now<state.startsAt||now>=state.until)fail('Voting is unavailable.',409);
-    proposeOrVote(state,player,message);advanceMatch(state,now,catalog);return;
+    proposeOrVote(state,player,message,now);advanceMatch(state,now,catalog);return;
   }
   if(message.type==='auto-count'&&state.mode==='ngmc-ranked'){
     if(state.autoCounting?.[player.team])return;
@@ -342,7 +343,7 @@ export function matchView(state,id,now=Date.now(),compactHistory=false,catalog) 
   const ballotReady=state.format===ONE_TEAM_FORMAT&&state.phase==='guess'?ballotStatus(state,catalog).ready:null;
   // NGMC counting can revise the latest revealed round's lives and spent guesses.
   const historyFrom=compact?Math.max(0,state.history.length-1):0;
-  return {id:state.id,mode:state.mode||'song-artist',pool:state.pool||state.lobby?.pool||'random',total:state.songs.length,preload:state.openingSongs??(state.mode==='ngmc-ranked'?12:10),audioWindow:state.audioSealed?audioWindow(state):undefined,counters:state.counters,autoCounting:state.autoCounting,counterDeadline:ngmcCounterDeadline(state),autoCountAt:ngmcCounterDeadline(state),readyDeadline:state.readyDeadline,counts:state.counts,ratings:state.ratings,format:state.format,phase:state.phase,index:state.index,now,startsAt:state.startsAt||null,until:state.until,reason:state.reason,
+  return {id:state.id,mode:state.mode||'song-artist',pool:state.pool||state.lobby?.pool||'random',total:state.songs.length,preload:state.openingSongs??(state.mode==='ngmc-ranked'?12:10),audioWindow:state.audioSealed?audioWindow(state):undefined,counters:state.counters,autoCounting:state.autoCounting,counterDeadline:ngmcCounterDeadline(state),autoCountAt:ngmcCounterDeadline(state),readyDeadline:state.readyDeadline,counts:state.counts,ratings:state.ratings,format:state.format,...(state.studioBallot?{studioBallot:true}:{}),phase:state.phase,index:state.index,now,startsAt:state.startsAt||null,until:state.until,reason:state.reason,
     ...(ended?{settlementPending:!state.rankingsSettled,ratingsPending:!state.ratingsDone&&!state.rankingsSettled,
       creditsPending:!!(state.completed&&(!state.lobby||state.format===ONE_TEAM_FORMAT)&&!me.left&&me.disconnectedAt==null&&me.rankedLeftAt==null&&!state.creditsDone&&!state.rankingsSettled)}:{}),
     preparingClip:!!state.preparingClip,...playbackView(state,me,now),skipRequired:skipMajority(state),myAutoSkip:!!me.autoSkip,skipVotes:state.players.filter(p=>!p.left&&p.skip).map(p=>p.id),
@@ -351,7 +352,7 @@ export function matchView(state,id,now=Date.now(),compactHistory=false,catalog) 
       options.map(o=>[o.id,state.players.filter(p=>!p.left&&p.votes?.[field]===o.id).length]))):undefined,
     myDraft:me.draft,...(state.potatoes?{potatoes:state.potatoes}:{}),teams:state.teams,me:id,history:compact?state.history.slice(historyFrom):state.history,...(compact?{historyFrom}:{}),teamFields:!!state.teamFields,
     songList:ended&&!state.aborted&&!state.potatoes&&state.format!==ONE_TEAM_FORMAT?state.songs.map((s,index)=>({index,anime:s.anime,animeTitles:state.history[index]?.animeTitles,song:s.title,artist:s.artist,artistMembers:s.artistMembers||[s.artist]})):compact?undefined:state.history.map(({index,anime,animeTitles,song,artist,artistMembers})=>({index,anime,animeTitles,song,artist,artistMembers})),
-    players:state.players.map(p=>({id:p.id,name:p.name,avatar:p.avatar||null,audioReady:playerAudioReady(state,p)&&(!state.preparingClip||p.clipReadyIndex===state.index),team:p.team,score:p.score,rigs:p.rigs,...(ballotReady?{answerReady:ballotReady.has(p.id)}:{}),elo:p.elo,guessRate:p.guessRate,guesses:p.guesses,initialGuesses:p.initialGuesses,loaded:p.loaded.length,ready:p.ready,left:p.left,acceptedReady:p.acceptedReady||p.ready,locked:p.locked,lockedElapsedMs:p.lockedElapsedMs,submittedFields:state.format===ONE_TEAM_FORMAT
+    players:state.players.map(p=>({id:p.id,name:p.name,avatar:p.avatar||null,audioReady:playerAudioReady(state,p)&&(!state.preparingClip||p.clipReadyIndex===state.index),team:p.team,score:p.score,rigs:p.rigs,...(ballotReady?{answerReady:ballotReady.has(p.id)}:{}),elo:p.elo,guessRate:p.guessRate,guesses:p.guesses,initialGuesses:p.initialGuesses,loaded:p.loaded.length,ready:p.ready,left:p.left,acceptedReady:p.acceptedReady||p.ready,locked:p.locked,lockedElapsedMs:p.lockedElapsedMs,submittedFields:state.studioBallot ? matchGuessFields(state).filter(f=>p.votes?.[f]||(state.ballot?.[f]||[]).some(o=>o.owner===p.id)) : state.format===ONE_TEAM_FORMAT
       ? (p.votes?.anime||(state.ballot?.anime||[]).some(option=>option.owner===p.id)?['anime']:[])
       : state.teamFields?(p.field?[p.field]:[]):p.locked?(matchGuessFields(state)):[],...((animeOnlyMode(state.mode)?p.id===me.id:p.team===me.team)?{answers:p.answers,artists:p.artists,field:p.field||null,reactions:p.reactions||{}}:{})}))};
 }

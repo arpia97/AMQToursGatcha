@@ -5,7 +5,7 @@ import {matchGuessFields,ONE_TEAM_FORMAT} from '../public/play-mode-rules.js';
 
 const reject=message=>{throw Object.assign(Error(message),{status:409});};
 const fieldKey = field => field==='anime' ? playAnimeGradingKey : field==='artist' ? artistKey : titleKey;
-export function proposeOrVote(state,player,message){
+export function proposeOrVote(state,player,message,now){
   const field=message.field;
   if(!matchGuessFields(state).includes(field))reject('Choose an answer category.');
   state.ballot??=Object.fromEntries(matchGuessFields(state).map(field=>[field,[]]));
@@ -27,7 +27,10 @@ export function proposeOrVote(state,player,message){
     }
     if(options.filter(option=>option.owner===player.id).length>=8)reject('You have already submitted eight options for this field.');
     const id=crypto.randomUUID();
-    options.push({id,owner:player.id,answer});
+    const option={id,owner:player.id,answer};
+    if(state.studioBallot && state.lobby.studio.scoring==='Speed' && Number.isFinite(now))
+      option.elapsedMs=Math.max(0,now-state.startsAt);
+    options.push(option);
     player.lastBallotChoice[field]=id;
     if(player.answeredMatch===false)player.answeredMatch=true;
   }else if(message.type==='withdraw'){
@@ -92,7 +95,9 @@ export function selectWinners(state,catalog){
       if(!eligible.length)continue;
     }
     const chosen=eligible.length===1?eligible[0]:eligible[Math.floor(Math.random()*eligible.length)];
-    active.find(p=>p.id===chosen.owner).answers[field]=chosen.answer;
+    const owner=active.find(p=>p.id===chosen.owner);
+    owner.answers[field]=chosen.answer;
+    if(chosen.elapsedMs!=null)owner.lockedElapsedMs=chosen.elapsedMs;
   }
 }
 export const rematchPlayers=state=>state.players.filter(p=>!p.left&&!p.chatLeft&&p.disconnectedAt==null);

@@ -22,7 +22,10 @@ export const duelRules = Object.freeze({songs:20, guessSeconds:20});
 export const ONE_TEAM_MODE = 'one-team';
 export const ONE_TEAM_FORMAT = 'one-team-survival';
 export const oneTeamRules = Object.freeze({minPlayers:3,maxPlayers:8,songs:100,lives:5,guessSeconds:20,waitMs:20_000});
-export const usesTeamBallot = format => format === 'lobby-team' || format === ONE_TEAM_FORMAT;
+export function usesTeamBallot(match) {
+  const format = match?.format ?? match;
+  return !!match?.studioBallot || format === 'lobby-team' || format === ONE_TEAM_FORMAT;
+}
 
 export function queueMode(format) {
   if (isPotato(format)) return VARIETY_MODE;

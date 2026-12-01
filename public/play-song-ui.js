@@ -626,7 +626,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
     const field=input.dataset.saField;
     if(searchKind===field&&searchItems.length&&(selected>=0||answerAutolock())&&input.getAttribute('aria-expanded')==='true'){
       pickSuggestion(Math.max(0,selected));
-    }else if(teamFields()||usesTeamBallot(match.format)||field===fields.at(-1)){
+    }else if(teamFields()||usesTeamBallot(match)||field===fields.at(-1)){
       submit(true,field);
     }else root.querySelector('#sa-'+fields[fields.indexOf(field)+1])?.focus();
   }
@@ -645,7 +645,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
     hideSuggestions();
     input.focus({preventScroll:true});
     scheduleDraft();
-    if(animeOnly()||teamFields()||usesTeamBallot(match.format)||field==='artist')submit(true,field);
+    if(animeOnly()||teamFields()||usesTeamBallot(match)||field==='artist')submit(true,field);
   }
   function currentArtists(){
     const list=[...(player()?.artists||[])],name=String(chosen.artist||draft.artist||'').trim();
@@ -666,7 +666,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
       const answer=autolockAnswer(value,result.items,result.highlighted,enabled);
       if(answer && (result.highlighted>=0 || enabled && result.items.length))timeoutChoices[name]=answer;
     }
-    if((arena()||usesTeamBallot(match.format))&&!Object.keys(timeoutChoices).length&&!lastDraft){
+    if((arena()||usesTeamBallot(match))&&!Object.keys(timeoutChoices).length&&!lastDraft){
       draftDirty=false;
       return;
     }
@@ -701,7 +701,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
       else error('Reconnect to submit your title.');
       return;
     }
-    if(usesTeamBallot(match?.format)){
+    if(usesTeamBallot(match)){
       if(match.phase!=='guess'||Date.now()+offset<match.startsAt||Date.now()+offset>=match.until)return;
       field??=animeOnly()?'anime':document.activeElement?.dataset.saField;
       const answer=chosen[field]||draft[field];
@@ -723,7 +723,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
     else error('Reconnecting… Your answers are kept. Retry submitting once connected.');
   }
   function teamHTML(){if(match.potatoes)return potatoTeams(match,esc);if(ranked())return ngmcTeams(match,esc);return match.lobby&&!duel()&&match.format!==ONE_TEAM_FORMAT?pointsBoard(match,esc):songTeamsHTML(match,esc);}
-  function sharedHTML(){if(match.potatoes)return potatoTurn(match,esc,Date.now()+offset);if(arena())return '';if(usesTeamBallot(match.format))return ballotHTML(match,esc);if(ranked())return match.phase==='loading'?'':ngmcControls(match,esc);if(match.lobby||teamFields()||soloVersus(match.format))return '';const me=player();return '<section class="sa-shared"><h3>Team Answers</h3><div class="sa-shared-head"><span>Player</span>'+fields.map(f=>'<span>'+labels[f]+'</span>').join('')+'</div>'+match.players.filter(p=>p.team===me.team).map(p=>'<div class="sa-shared-row"><strong>'+esc(p.name)+'</strong>'+fields.map(f=>'<span>'+esc(p.answers?.[f]||'—')+'</span>').join('')+'</div>').join('')+'</section>';}
+  function sharedHTML(){if(match.potatoes)return potatoTurn(match,esc,Date.now()+offset);if(arena())return '';if(usesTeamBallot(match))return ballotHTML(match,esc);if(ranked())return match.phase==='loading'?'':ngmcControls(match,esc);if(match.lobby||teamFields()||soloVersus(match.format))return '';const me=player();return '<section class="sa-shared"><h3>Team Answers</h3><div class="sa-shared-head"><span>Player</span>'+fields.map(f=>'<span>'+labels[f]+'</span>').join('')+'</div>'+match.players.filter(p=>p.team===me.team).map(p=>'<div class="sa-shared-row"><strong>'+esc(p.name)+'</strong>'+fields.map(f=>'<span>'+esc(p.answers?.[f]||'—')+'</span>').join('')+'</div>').join('')+'</section>';}
   function customSettings(){
     const choices=root.querySelector('.room-guess-types');
     return {...(choices?{guessFields:readGuessFields(choices)}:{}),pool:root.querySelector('#sa-lobby-pool')?.value||'random',format:root.querySelector('#sa-lobby-format')?.value||queueStatus.format||'lobby-team',
@@ -965,7 +965,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
       lockButton.textContent=proposed?'Update Title':'Submit Title';
     }
     if(match.format===ONE_TEAM_FORMAT)lockButton.textContent='Submit Guess';
-    if(match.format==='lobby-team'){
+    if(match.format==='lobby-team'||match.studioBallot){
       lockButton.hidden=true;
       for(const input of form.querySelectorAll('[data-sa-field]')){
         const row=input.closest('.sa-answer-row');

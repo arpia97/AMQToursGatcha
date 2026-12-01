@@ -4,11 +4,11 @@ import {studioLobbySettings,studioTeamAssignments} from '../public/play-studio-r
 import {makeMatch,gradeRound,advanceMatch} from '../src/play-match-rules.js';
 import {versusHTML,recapHTML} from '../public/play-round-ui.js';
 import {broadcastResults,studioWinnerText} from '../public/play-match-results.js';
-import {pointsBoard} from '../public/play-lobby-ui.js';
+import {pointsBoard,ballotHTML} from '../public/play-lobby-ui.js';
 import {playSongProgressHTML} from '../public/play-song-progress.js';
 import {roundSoundCues} from '../public/play-sound-cues.js';
 import {spectatorView} from '../src/play-spectator.js';
-import {matchView} from '../src/play-match-rules.js';
+import {matchMove,matchView} from '../src/play-match-rules.js';
 import {selectStudio,eligibleOccurrence} from '../src/play-studio-selection.js';
 const base={
   name:'Evening',format:'Free-for-all',players:8,teamSize:2,songs:4,scoring:'Count',guessFields:['anime'],lives:2,guess:20,extra:5,
@@ -60,12 +60,20 @@ test('one-team ED lobby keeps a teammate hit shared through guessing, reveal and
   assert.ok(m.players.every(p=>p.team===0));
   assert.ok(eligibleOccurrence(m.lobby.studio,['ED','Standard',false,false,50,null],['TV',8000,8,200,[],[]]));
   assert.ok(!eligibleOccurrence(m.lobby.studio,['OP','Standard',false,false,50,null],['TV',8000,8,200,[],[]]));
-  m.phase='guess';friend.answers={anime:'Anime'};friend.locked=true;
+  m.phase='guess';m.startsAt=10;m.until=25010;
+  const act=(p,type,body)=>matchMove(m,p.id,{type,index:m.index,field:'anime',...body},100);
+  act(friend,'propose',{answer:'Anime'});
+  act(me,'propose',{answer:'Wrong'});
+  const choice=m.ballot.anime.find(o=>o.owner===friend.id).id;
+  act(me,'vote',{choice});
   const snapshot=()=>matchView(m,me.id,100);
   const guessing=snapshot();
-  assert.match(pointsBoard(guessing,String),/<small>Anime<\/small>/);
+  assert.equal(guessing.studioBallot,true);
+  assert.match(pointsBoard(guessing,String),/<small>Submitted<\/small>/);
+  assert.match(ballotHTML(guessing,String),new RegExp('data-ballot="anime" data-choice="'+choice+'" aria-pressed="true"'));
+  assert.equal(guessing.voteCounts[choice],1);
   assert.doesNotMatch(pointsBoard(spectatorView(m),String),/<small>Anime<\/small>/);
-  grade(m,p=>p.id===friend.id);
+  gradeRound(m,m.until);
   const v=snapshot(),row=v.history[0];
   assert.deepEqual(v.teams,[1]);assert.equal(me.score,0);
   assert.match(versusHTML(v,row,String),/Your Team/);
@@ -76,6 +84,32 @@ test('one-team ED lobby keeps a teammate hit shared through guessing, reveal and
   assert.equal(studioWinnerText(v,me),'Your team scored 1 point');
   assert.match(broadcastResults({...v,phase:'finished'},String,r=>r.anime,()=>studioWinnerText(v,me)),/Your team/);
   assert.equal(spectatorView(m).lobby.studio.format,'Teams');
+});
+
+test('custom ballots use the proposal time for speed and keep song and artist votes separate',()=>{
+  const single={format:'Teams',teamSize:8};
+  const speed=match({...single,scoring:'Speed'});
+  speed.phase='guess';speed.startsAt=100;speed.until=25100;
+  matchMove(speed,'0',{type:'propose',field:'anime',index:0,answer:'Anime'},5100);
+  matchMove(speed,'1',{type:'propose',field:'anime',index:0,answer:'Anime'},12100);
+  assert.equal(speed.ballot.anime.length,1);
+  assert.equal(matchView(speed,'1').myVotes.anime,speed.ballot.anime[0].id);
+  gradeRound(speed,speed.until);
+  assert.deepEqual(speed.teams,[1.75]);
+
+  const m=match({...single,scoring:'Song/Artist',guessFields:['song','artist']});
+  m.phase='guess';m.startsAt=100;m.until=25100;
+  for(const [field,answer] of [['song','Track'],['artist','Artist']]){
+    matchMove(m,'0',{type:'propose',field,index:0,answer},110);
+    matchMove(m,'1',{type:'vote',field,index:0,choice:m.ballot[field][0].id},120);
+  }
+  const view=matchView(m,'1');
+  for(const field of ['song','artist']){
+    assert.equal(view.voteCounts[view.myVotes[field]],1);
+    assert.match(ballotHTML(view,String),new RegExp('data-ballot="'+field+'"'));
+  }
+  for(const individual of [match(),match({format:'Teams',teamSize:2})])
+    assert.equal(matchView(individual,'0').studioBallot,undefined);
 });
 
 test('custom reveal groups each side once and hides opponent guesses until reveal',()=>{
@@ -137,6 +171,7 @@ test('ED-only team roster survives the queue to match websocket handoff',async t
     const {state}=await room.wait(m=>m.type==='state');
     assert.deepEqual(Object.fromEntries(state.players.map(p=>[p.id,p.team])),assignments);
     assert.deepEqual(state.teams,[0]);
+    assert.equal(state.studioBallot,true);
     assert.deepEqual(state.lobby.studio.types,['ED']);
   }
 });

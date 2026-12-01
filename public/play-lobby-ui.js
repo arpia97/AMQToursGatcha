@@ -183,7 +183,7 @@ export function pointsBoard(match,esc){
     const status=p=>{
       if(!teams||match.phase!=='guess')return '';
       const answers=p.locked&&p.team===viewer?.team?matchGuessFields(match).map(field=>p.answers?.[field]).filter(Boolean):[];
-      return '<small>'+esc(p.left?'Left':p.locked?(answers.join(' · ')||'Submitted'):'Answering…')+'</small>';
+      return '<small>'+esc(p.left?'Left':(p.locked||p.submittedFields?.length)?(answers.join(' · ')||'Submitted'):'Answering…')+'</small>';
     };
     const points = value => value + (value === 1 ? ' pt' : ' pts');
     const groups = match.teams.map((score, i) => {
@@ -204,7 +204,7 @@ export function pointsBoard(match,esc){
 }
 export function ballotHTML(match,esc){
   if(match.phase!=='guess')return '';
-  if(match.format===ONE_TEAM_FORMAT){
+  if(match.format===ONE_TEAM_FORMAT||(match.studioBallot&&matchGuessFields(match).length===1&&matchGuessFields(match)[0]==='anime')){
     const active=new Map(match.players.filter(player=>!player.left).map(player=>[player.id,player.name]));
     const choices=(match.ballot?.anime||[]).filter(choice=>active.has(choice.owner));
     return '<section class="one-team-ballot" aria-label="Team guesses">'+

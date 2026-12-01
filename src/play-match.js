@@ -30,8 +30,8 @@ export class PlayMatch extends DurableObject {
     sql.exec('CREATE TABLE IF NOT EXISTS room_chat(seq INTEGER PRIMARY KEY, player TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)');
     if(!sql.exec('PRAGMA table_info(room_chat)').toArray().some(col=>col.name==='name'))
       sql.exec('ALTER TABLE room_chat ADD COLUMN name TEXT');
-    const saved=sql.exec("SELECT json_extract(data,'$.format') AS format,json_extract(data,'$.phase') AS phase FROM match_state WHERE id=1").toArray()[0];
-    if(saved&&(usesTeamBallot(saved.format)||saved.format==='1-team')&&!gameEnded(saved.phase))
+    const saved=sql.exec("SELECT json_extract(data,'$.format') AS format,json_extract(data,'$.studioBallot') AS studioBallot,json_extract(data,'$.phase') AS phase FROM match_state WHERE id=1").toArray()[0];
+    if(saved&&(usesTeamBallot(saved)||saved.format==='1-team')&&!gameEnded(saved.phase))
       ctx.blockConcurrencyWhile(()=>this.loadBallotCatalog(this.read()));
   }
   async loadBallotCatalog(state){
@@ -182,7 +182,7 @@ export class PlayMatch extends DurableObject {
     }
     if(!library)fail('The song library is unavailable.',503);
     const state=makeMatch(id,format,players,library.songs,Date.now(),lobby);
-    if(usesTeamBallot(format)||format==='1-team')await this.loadBallotCatalog(state);
+    if(usesTeamBallot(state)||format==='1-team')await this.loadBallotCatalog(state);
     state.pool=pool;state.syncPlayback=true;
     prepareAudioPool(state,library.decoys,true);
     await sealPlayAudio(state,this.env.HOST_TOKEN);
