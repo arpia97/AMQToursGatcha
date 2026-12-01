@@ -2,7 +2,8 @@ import { cardComparator } from "./card-display.js";
 import { readApiResponse } from "./api-response.js";
 import { validateAvatarCrop } from "./avatar-crop.js";
 import { searchMatcher, cardMatcher } from "./search.js";
-import { enhancementCost, MAX_CARD_LEVEL, shouldAutosellRarity, instantSalePrice } from "./card-values.js";
+import { enhancementTarget } from "./card-management.js";
+import { enhancementCost, shouldAutosellRarity, instantSalePrice } from "./card-values.js";
 import { DAILY_CREDITS } from "./site-defaults.js";
 import { pickemOutcome } from "./pickem-formats.js";
 import { drawFeatured } from "./auction-odds.js";
@@ -356,12 +357,17 @@ export class Demo {
       a.winner = s.me.id;
       a.winner_name = s.me.name;
     } else if (path === "enhance") {
-      const i = s.inventory.find((i) => i.card === b.card),
-        cost = enhancementCost(i.level);
-      if (i.copies - 1 < cost || i.level >= MAX_CARD_LEVEL)
+      const item = s.inventory.find(i => i.card === b.card);
+      const target = item && enhancementTarget(item);
+      if (!target || target.copy !== b.copy || target.available < enhancementCost(target.level))
         throw new Error("Not enough duplicate cards.");
-      i.copies -= cost;
-      i.level++;
+      item.copies -= enhancementCost(target.level);
+      if (target.copy === 'new') {
+        item.copies--;
+        (item.enhancedCopies ||= []).push({id:'copy:' + crypto.randomUUID(),level:2});
+      } else if (target.copy) {
+        item.enhancedCopies.find(copy=>copy.id===target.copy).level++;
+      } else item.level++;
     } else if (path === "predict") {
       const p = s.pickems.find((p) => p.id === b.pickem);
       if (s.now >= p.ends) throw new Error("Predictions closed.");

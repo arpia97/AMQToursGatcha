@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Independently leveling duplicate cards
+
+My Collection can enhance another copy while the original stays at MAX. Enhanced copies have independent levels and use only level-one spares as material. An additional MAX preserves the original title and its equipment state. Locally verified all five enhancements through My Collection at 390px and 1280px, listing and withdrawal, and persistence across an engine restart. All 754 tests, syntax checks and the Worker dry-run build passed. Pending deployment.
+
 ## Song collectors and saved playback volume
 
 The song Collection popup shares the card collector layout, counted tabs, Friends Only, linked avatars and paging. Music and Play controls save the listener's volume on the device, including profile song mute and last audible level. Browser checks covered mobile and desktop collectors, profile reloads and cross-tab volume changes. All 753 tests passed. Deployed 8bb9fdc as Worker ee442fa0-3f49-4c94-9099-42c0842867b7 and verified both live shells and nine public modules.

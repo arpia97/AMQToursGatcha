@@ -1,3 +1,4 @@
+import { withEnhancedCopies } from './enhanced-copies.js';
 import {addCollectionMineStatus} from './credit-mine.js';
 import {galleryCounts} from './card-gallery.js';
 import { fail, integer, text } from "./engine.js";
@@ -123,10 +124,10 @@ export class Wishlist {
     return { message: "Wishlist order saved.", wishlist: this.read(player) };
   }
   readCollection(player) {
-    return this.e.all(
+    return withEnhancedCopies(this.e,player,this.e.all(
       "SELECT card,level,copies,COALESCE(protected,0) AS protected,COALESCE(for_trade,0) AS for_trade,acquired_at,position FROM inventory WHERE player=? AND copies>0 ORDER BY position IS NULL,position,acquired_at DESC,card",
       player,
-    );
+    ));
   }
   reorderCollection(player, b) {
     const rows = this.readCollection(player),
@@ -366,7 +367,7 @@ export class Wishlist {
         .map((row) => ({
           card: row.card,
           level: row.level,
-          copies: row.copies,
+          copies: row.copies + (row.enhancedCopies?.length || 0),
           protected: row.protected,
           for_trade: row.for_trade,
         }));

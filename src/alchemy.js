@@ -9,6 +9,7 @@ import {
   drawAlchemyCard,
 } from "../public/alchemy-rules.js";
 import { fusionOutcomesPage } from "../public/fusion-outcomes.js";
+import {withEnhancedCopies} from './enhanced-copies.js';
 export class Alchemy {
   constructor(e) {
     this.e = e;
@@ -123,14 +124,14 @@ export class Alchemy {
   collectionPatch(player, ids) {
     return {
       cardFavorites: this.e.economy.wishlist.favorites(player),
-      inventory: [...new Set(ids)].map((card) => {
+      inventory: withEnhancedCopies(this.e,player,[...new Set(ids)].map((card) => {
         const row = this.e.one(
           "SELECT * FROM inventory WHERE player=? AND card=?",
           player,
           card,
         );
         return row ? { ...row } : { card, removed: true };
-      }),
+      })),
       showcase: this.e
         .all(
           "SELECT card FROM profile_showcase WHERE player=? ORDER BY position",

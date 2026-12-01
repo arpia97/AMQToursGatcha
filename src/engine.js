@@ -1,3 +1,4 @@
+import { installEnhancedCopies, withEnhancedCopies, enhanceSpare } from './enhanced-copies.js';
 import {galleryCounts,installCardGallery,refundPortraitOverpayments} from './card-gallery.js';
 import { importedPortrait } from "./community-cards.js";
 import { installInbox, inboxSummary, saveNoticePreferences } from "./inbox.js";
@@ -144,6 +145,7 @@ export class Engine {
       "CREATE INDEX IF NOT EXISTS inventory_order ON inventory(player,position IS NULL,position,acquired_at DESC,card)",
     ])
       this.run(sql);
+    installEnhancedCopies(this);
     this.catalogStore = new Catalog(this);
     this.economy = new Economy(this);
     this.pickemEvents = new PickemEvents(this);
@@ -591,10 +593,8 @@ export class Engine {
         text(b.card),
       );
       if (!item) fail("You do not own this card.");
-      if (
-        b.enhancementRevision !== ENHANCEMENT_REVISION ||
-        b.expectedLevel !== item.level
-      )
+      if (b.enhancementRevision === ENHANCEMENT_REVISION && b.copy !== undefined) return enhanceSpare(this,player,item,b);
+      if (b.enhancementRevision !== ENHANCEMENT_REVISION || b.expectedLevel !== item.level)
         fail(
           "Enhancement rules or card level changed. Refresh and review again.",
           409,
@@ -622,7 +622,7 @@ export class Engine {
           nextLevel === MAX_CARD_LEVEL
             ? title
               ? "Enhanced to MAX. Title Unlocked: " + title + "."
-              : `Enhanced to MAX. Use at least ${MIN_TITLE_UPGRADE_CARDS} cards upgrading a card to unlock its title (${spent}/${MIN_TITLE_UPGRADE_CARDS} used).`
+              : spent >= MIN_TITLE_UPGRADE_CARDS ? "Enhanced to MAX." : `Enhanced to MAX. Use at least ${MIN_TITLE_UPGRADE_CARDS} cards upgrading a card to unlock its title (${spent}/${MIN_TITLE_UPGRADE_CARDS} used).`
             : `Enhanced to level ${nextLevel}.`,
       };
     }
@@ -1341,6 +1341,7 @@ export class Engine {
           id,
         )
       : [];
+    withEnhancedCopies(this,id,inventory);
     addCollectionMineStatus(this,id,inventory);
     const ranks = includeRanks ? this.all(
       "SELECT id,COALESCE(display_name,name) AS name,earned,avatar_card,avatar_crop FROM players WHERE earned>0 AND COALESCE(private_balance,0)=0 ORDER BY earned DESC,name COLLATE NOCASE,id LIMIT 100",
@@ -1520,6 +1521,7 @@ export class Engine {
           "SELECT i.*,v.image AS portrait,(SELECT count(*) FROM player_portraits pp WHERE pp.player=i.player AND pp.card=i.card) AS unlockedImages FROM inventory i LEFT JOIN portrait_choice v ON v.player=i.player AND v.card=i.card WHERE i.player=? ORDER BY position IS NULL,position",
           id,
         );
+    withEnhancedCopies(this,id,inventory);
     const collectionCount = hideCollection
       ? 0
       : this.one(

@@ -133,7 +133,7 @@ export function collectionView(
           : sort === "level" || sort === "level-low"
             ? (b.level - a.level) * (sort === "level-low" ? -1 : 1)
             : sort === "copies" || sort === "copies-low"
-              ? (b.copies - a.copies) * (sort === "copies-low" ? -1 : 1)
+              ? ((b.copies + (b.enhancedCopies?.length || 0)) - (a.copies + (a.enhancedCopies?.length || 0))) * (sort === "copies-low" ? -1 : 1)
               : cardComparator(sort)(a.c, b.c);
       return order || cardComparator("name")(a.c, b.c);
     });

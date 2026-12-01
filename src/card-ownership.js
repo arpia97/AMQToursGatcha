@@ -2,7 +2,7 @@
 // from the time bidding ends. Keep each compound query within Workers' limit.
 export const ownedCardCopies = `(
   SELECT * FROM (
-    SELECT player,card,level,copies,protected,for_trade,acquired_at,position,0 AS available_at,1 AS in_inventory FROM inventory WHERE copies>0
+    SELECT player,card,level,copies+(SELECT count(*) FROM enhanced_copies x WHERE x.player=i.player AND x.card=i.card) AS copies,protected,for_trade,acquired_at,position,0 AS available_at,1 AS in_inventory FROM inventory i WHERE copies>0
     UNION ALL SELECT seller,card,level,1+extra_copies,0,0,created,NULL,0,0 FROM market_listings WHERE status='open'
     UNION ALL SELECT seller,card,level,1+extra_copies,0,0,starts,NULL,0,0 FROM auctions WHERE seller IS NOT NULL AND paid=0
     UNION ALL SELECT winner,card,level,1+extra_copies,0,0,ends,NULL,ends,0 FROM auctions WHERE winner IS NOT NULL AND claimed=0

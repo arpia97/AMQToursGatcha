@@ -260,6 +260,13 @@ export function receiveMineCard(e,player,card,existing,level,wear){
     for(let i=0;i<count;i++)store(e,player,card,existing.copies+i,displaced/count);
   }
 }
+export function restingWear(e,wear) {
+  return wear ? recover(e,wear.debt,wear.at) : 0;
+}
+export function spareWear(e,player,card,first,end) {
+  return e.all('SELECT debt,at FROM mine_wear WHERE player=? AND card=? AND slot>=? AND slot<?',player,card,first,end)
+    .reduce((sum,row)=>sum+restingWear(e,row),0);
+}
 export function enhanceMineCard(e,player,card,item,cost){
   const row=active(e,player,card);
   const spares=e.all('SELECT debt,at FROM mine_wear WHERE player=? AND card=? AND slot>=? AND slot<?',player,card,item.copies-cost,item.copies);

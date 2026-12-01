@@ -1,5 +1,6 @@
 import {matchingAnimeIds} from './songbook-identities.js';
 import {lockSongListing,checkSongBuyer} from './song-market.js';
+import {findEnhancedCopy} from './enhanced-copies.js';
 import {transferCardState} from './transfer-card-state.js';
 import { pruneFavorite } from "./card-ownership.js";
 import { fail, integer, text } from "./engine.js";
@@ -89,14 +90,14 @@ export class Trades {
     const card = text(b.card, 100),
       variant = b.variant;
     if (!this.e.catalogStore.card(card)) fail("Unknown card.");
-    if (!["extra", "card"].includes(variant))
-      fail("Choose a spare copy or your base card.");
+    if (typeof variant !== "string" || !["extra","card"].includes(variant) && !variant.startsWith("copy:")) fail("Choose an owned copy.");
     const item = this.e.one(
       "SELECT * FROM inventory WHERE player=? AND card=?",
       player,
       card,
     );
-    const level = variant === "extra" ? 1 : item?.level;
+    if (!item) fail("You do not own that card.");
+    const level = variant === "extra" ? 1 : variant === "card" ? item.level : findEnhancedCopy(this.e,player,card,variant).level;
     if (b.expectedLevel !== level)
       fail("This card changed. Choose it again before trading.", 409);
     const artwork=transferCardState(this.e,player,card,variant,item.copies);

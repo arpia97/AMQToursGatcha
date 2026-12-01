@@ -251,7 +251,7 @@ let state,
   profileData = null,
   profileResults = [],
   searchTimer;
-import { batchSaleQuote } from "./card-management.js";
+import { batchSaleQuote, enhancementTarget } from "./card-management.js";
 let pendingBatchSale = null;
 const ui = {
   profileView: "overview",
@@ -719,11 +719,18 @@ function ownedCardPreferences(c, item, includeShowcase = false) {
   }, escape);
 }
 function ownedCardActions(c, item) {
-  const id = escape(c.id), cost = enhancementCost(item.level), maxed = item.level >= MAX_CARD_LEVEL;
+  const id = escape(c.id), target = enhancementTarget(item);
+  const cost = target && enhancementCost(target.level);
+  const next = target && levelLabel(target.level + 1);
+  const copies = item.enhancedCopies || [];
+  const maxCount = Number(item.level === MAX_CARD_LEVEL) + copies.filter(copy => copy.level === MAX_CARD_LEVEL).length;
+  const copyInfo = target?.copy ? `Copy ${target.number} · ${levelLabel(target.level)}` : '';
+  const info = [maxCount ? `${maxCount} MAX` : '',copyInfo].filter(Boolean).join(' · ');
+  const label = !target ? 'MAX' : (target.copy ? 'Enhance copy ' + target.number : 'Enhance') + ' → ' + next;
   const showcased = state.showcase?.includes(c.id) ?? false;
-  return `<div class="card-copy-info"><span>${item.copies - 1} Extra Copies</span><span>${maxed ? "MAX" : cost + " to Enhance"}</span></div>
+  return `<div class="card-copy-info"><span>${target?.available ?? (item.copies-1)} Extra Copies</span><span>${info || cost + " to Enhance"}</span></div>
     <div class="card-action-grid owned-card-grid">
-      <button class="bid-button" data-action="enhance" data-id="${id}" ${maxed || item.copies - 1 < cost ? "disabled" : ""}>${maxed ? "MAX" : "Enhance → " + (item.level + 1 === MAX_CARD_LEVEL ? "MAX" : item.level + 1)}</button>
+      <button class="bid-button" data-action="enhance" data-id="${id}" data-level="${target?.level ?? item.level}" ${target?.copy ? `data-copy="${escape(target.copy)}"` : ""} ${!target || target.available < cost ? "disabled" : ""}>${label}</button>
       <button class="text-button" data-action="set-avatar" data-id="${id}" aria-pressed="${state.me?.avatar_card === c.id}">Profile Pic</button>
       <button type="button" class="text-button" data-action="showcase-toggle" data-id="${id}" aria-pressed="${showcased}">Showcase</button>
       <button class="text-button" data-action="sell-card" data-id="${id}" ${item.protected ? "disabled" : ""}>List Card ↗</button>
@@ -2545,9 +2552,8 @@ document.addEventListener("click", async (ev) => {
         : a === "enhance"
           ? {
               card: t.dataset.id,
-              expectedLevel: state.inventory.find(
-                (i) => i.card === t.dataset.id,
-              )?.level,
+              expectedLevel: Number(t.dataset.level),
+              ...(t.dataset.copy ? {copy:t.dataset.copy} : {}),
               enhancementRevision: ENHANCEMENT_REVISION,
             }
           : { auction: Number(t.dataset.id) },
@@ -4391,7 +4397,7 @@ async function handleFeatureSubmit(f, b) {
   if (formIdentifier(f) === "listing-form") {
     if (b.venue === "trade") {
       const item = state.inventory.find((i) => i.card === b.card);
-      const level = b.variant === "extra" ? 1 : item?.level || 1;
+      const level = b.variant === "extra" ? 1 : b.variant === "card" ? item?.level : item?.enhancedCopies?.find(copy=>copy.id===b.variant)?.level;
       const result = await execute(
         "trade-list",
         {

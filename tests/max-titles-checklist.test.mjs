@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { Engine } from "../src/engine.js";
 import { AliasSync } from "../src/aliases.js";
+import { enhancementTarget, batchSaleQuote } from '../public/card-management.js';
+import { listingModalHTML } from '../public/listing-form.js';
 import { cardTitleName } from "../src/card-titles.js";
 import { ENHANCEMENT_REVISION } from "../public/card-values.js";
 import { titleBadges, titleSettingsPanel } from "../public/title-ui.js";
@@ -107,6 +109,51 @@ test("MAX enhancement awards a rarity title atomically, once, and keeps it after
   assert.equal(cardTitleName("No Comma"), "No Comma");
   assert.equal(cardTitleName(" Last, First,  "), "First Last");
 });
+test('a second copy reaches MAX in inventory while the original stays equipped and retains its artwork', t => {
+  const {e,act,make} = fixture(t);
+  const card = 'community-00';
+  const enhance = (level,copy,key) => act('enhance',{card,expectedLevel:level,enhancementRevision:ENHANCEMENT_REVISION,...(copy ? {copy} : {})},key);
+  e.addCard('p',card,16);
+  for(let level=1;level<6;level++) enhance(level);
+  const originalTitle = e.cardTitles.options('p')[0];
+  e.quiz.equipTitles('p',{quizzes:[],awards:[originalTitle.award]});
+  e.run('UPDATE players SET avatar_card=? WHERE id=?',card,'p');
+  e.run('INSERT INTO player_portraits VALUES(?,?,?)','p',card,'original-image');
+  e.addCard('p',card);
+  assert.throws(()=>enhance(1,'new'), /spare/);
+  e.addCard('p',card,15);
+  const start = enhance(1,'new','start-spare');
+  assert.deepEqual(enhance(1,'new','start-spare'),start);
+  assert.throws(()=>enhance(1,'new'), /current copy/);
+  for(let level=2;level<6;level++) {
+    const item = e.state('p').inventory.find(i=>i.card===card);
+    assert.equal(item.level,6);
+    assert.equal(enhancementTarget(item).copy,start.copy);
+    assert.equal(enhancementTarget(item).level,level);
+    enhance(level,start.copy);
+  }
+  const item = make().state('p').inventory.find(i=>i.card===card);
+  assert.equal(item.level,6);
+  assert.equal(item.copies,1);
+  assert.deepEqual(item.enhancedCopies,[{id:start.copy,level:6}]);
+  assert.equal(e.player('p').avatar_card,card);
+  assert.equal(item.unlockedImages,1);
+  assert.deepEqual(e.cardTitles.options('p'),[{...originalTitle,equipped:true}]);
+  assert.equal(e.one('SELECT count(*) AS n FROM card_title_awards').n,1);
+  const lookup = id=>e.catalogStore.card(id);
+  assert.equal(batchSaleQuote([item],lookup,{kind:'both',mode:'extras'}).count,0);
+  assert.equal(batchSaleQuote([item],lookup,{kind:'both',mode:'all'}).count,2);
+  assert.match(listingModalHTML({card:lookup(card),item}),/Copy 2 · MAX/);
+  act('list-card',{card,variant:start.copy,venue:'shop',price:100});
+  const listing = e.one('SELECT * FROM market_listings WHERE seller=?','p');
+  assert.equal(listing.level,6);
+  act('cancel-listing',{venue:'shop',listing:listing.id});
+  assert.equal(e.state('p').inventory[0].enhancedCopies[0].level,6);
+  e.economy.take('p',card,'card');
+  assert.equal(e.state('p').inventory[0].level,6);
+  assert.equal(e.state('p').inventory[0].unlockedImages,0);
+});
+
 test("failed enhancement cannot award a title or consume copies", (t) => {
   const { e, act } = fixture(t);
   e.addCard("p", "community-00");

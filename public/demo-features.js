@@ -896,6 +896,11 @@ export function demoFeatures(d, path, b) {
       .filter((p) => !p.settled && p.ends > now)
       .sort((a, b) => b.id - a.id)[0] || null;
   function add(card, level = 1) {
+    const current = s.inventory.find(item=>item.card===card);
+    if (current && level>1 && current.level>=level) {
+      (current.enhancedCopies ||= []).push({id:'copy:'+crypto.randomUUID(),level});
+      return;
+    }
     d.add(card);
     const i = s.inventory.find((i) => i.card === card);
     i.level = Math.max(i.level, level);
@@ -904,6 +909,16 @@ export function demoFeatures(d, path, b) {
     const i = s.inventory.find((i) => i.card === id);
     if (!i) throw Error("You do not own that card.");
     if (i.protected) throw Error("This card is protected. Unprotect it first.");
+    if (variant?.startsWith('copy:')) {
+      const index = i.enhancedCopies?.findIndex(copy=>copy.id===variant) ?? -1;
+      if(index<0) throw Error('That copy is unavailable.');
+      return i.enhancedCopies.splice(index,1)[0].level;
+    }
+    if (variant === 'card' && i.enhancedCopies?.length) {
+      const removed = i.level;
+      i.level = i.enhancedCopies.shift().level;
+      return removed;
+    }
     if (variant === "extra" && i.copies < 2)
       throw Error("No extra copy is available.");
     const level = variant === "extra" ? 1 : i.level;
@@ -1361,7 +1376,7 @@ export function demoFeatures(d, path, b) {
     const c = d.cards.find((c) => c.id === b.card),
       item = s.inventory.find((i) => i.card === b.card);
     if (!c || !item) throw Error("You do not own that card.");
-    const level = b.variant === "extra" ? 1 : item.level,
+    const level = b.variant === "extra" ? 1 : b.variant === "card" ? item.level : item.enhancedCopies?.find(copy=>copy.id===b.variant)?.level,
       price = instantSalePrice(c, level);
     if (
       price !== b.expectedPrice ||

@@ -1,0 +1,56 @@
+import { fail } from './engine.js';
+import { enhancementCost, MAX_CARD_LEVEL, MIN_TITLE_UPGRADE_CARDS } from '../public/card-values.js';
+import { spareWear, restingWear, fatigueCapacity } from './credit-mine.js';
+
+export function installEnhancedCopies(e) {
+  e.run('CREATE TABLE IF NOT EXISTS enhanced_copies(player TEXT NOT NULL, card TEXT NOT NULL, id TEXT NOT NULL, level INTEGER NOT NULL, spent INTEGER NOT NULL, artwork TEXT, PRIMARY KEY(player,card,id))');
+  e.run('CREATE TRIGGER IF NOT EXISTS enhanced_copies_removed AFTER DELETE ON inventory BEGIN DELETE FROM enhanced_copies WHERE player=OLD.player AND card=OLD.card; END');
+  e.run('CREATE TRIGGER IF NOT EXISTS enhanced_copies_renamed AFTER UPDATE OF player,card ON inventory BEGIN UPDATE enhanced_copies SET player=NEW.player,card=NEW.card WHERE player=OLD.player AND card=OLD.card; END');
+}
+
+export function withEnhancedCopies(e, player, items) {
+  if (!items.length) return items;
+  const byCard = new Map(items.map(i => [i.card, i]));
+  for (const {card,id,level} of e.all('SELECT card,id,level FROM enhanced_copies WHERE player=? ORDER BY rowid', player)) {
+    const item = byCard.get(card);
+    if (item) (item.enhancedCopies ||= []).push({id,level});
+  }
+  return items;
+}
+
+export function findEnhancedCopy(e, player, card, id) {
+  const copy = e.one('SELECT * FROM enhanced_copies WHERE player=? AND card=? AND id=?', player,card,id);
+  if (!copy) fail('This copy is no longer in your collection. Refresh and choose again.', 409);
+  return copy;
+}
+
+export function saveEnhancedCopy(e, player, card, level, artwork, spent = 0) {
+  const id = 'copy:' + crypto.randomUUID();
+  e.run('INSERT INTO enhanced_copies(player,card,id,level,spent,artwork) VALUES(?,?,?,?,?,?)',player,card,id,level,spent,artwork);
+  return id;
+}
+
+export function enhanceSpare(e, player, item, b) {
+  const card = item.card;
+  const fresh = b.copy === 'new';
+  const copy = fresh ? null : findEnhancedCopy(e,player,card,b.copy);
+  const level = copy?.level ?? 1;
+  if (fresh && (item.level !== MAX_CARD_LEVEL || e.one('SELECT 1 FROM enhanced_copies WHERE player=? AND card=? AND level<?',player,card,MAX_CARD_LEVEL)))
+    fail('Finish enhancing your current copy first.',409);
+  if (level !== b.expectedLevel || level >= MAX_CARD_LEVEL) fail('This copy changed. Refresh and review again.',409);
+  const cost = enhancementCost(level);
+  const used = cost + Number(fresh);
+  if (item.copies - 1 < used) fail('You need a separate copy and enough spare material to enhance it.',409);
+  const next = level + 1;
+  const data = JSON.parse(copy?.artwork || '{}');
+  const debt = Math.min(fatigueCapacity(next), restingWear(e,data.wear) + spareWear(e,player,card,item.copies-used,item.copies));
+  data.wear = debt ? {debt,at:e.now()} : undefined;
+  data.images ||= [];
+  const spent = (copy?.spent || 0) + cost;
+  const artwork = JSON.stringify(data);
+  const id = fresh ? saveEnhancedCopy(e,player,card,next,artwork,spent) : copy.id;
+  if (!fresh) e.run('UPDATE enhanced_copies SET level=?,spent=?,artwork=? WHERE player=? AND card=? AND id=?',next,spent,artwork,player,card,id);
+  e.run('UPDATE inventory SET copies=copies-? WHERE player=? AND card=?',used,player,card);
+  const title = next === MAX_CARD_LEVEL && spent >= MIN_TITLE_UPGRADE_CARDS && e.cardTitles.award(player,card);
+  return {copy:id,level:next,message:next === MAX_CARD_LEVEL ? 'Copy enhanced to MAX.' + (title ? ' Title Unlocked: ' + title + '.' : '') : 'Copy enhanced to level ' + next + '.'};
+}

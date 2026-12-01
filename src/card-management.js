@@ -1,3 +1,4 @@
+import {withEnhancedCopies} from './enhanced-copies.js';
 import { fail, text } from "./engine.js";
 import { batchSaleQuote } from "../public/card-management.js";
 import { pruneFavorite } from "./card-ownership.js";
@@ -83,7 +84,7 @@ export class CardManagement {
       ].includes(f.rarity)
     )
       fail("Invalid sale filters.");
-    const inventory = e.all("SELECT * FROM inventory WHERE player=?", player);
+    const inventory = withEnhancedCopies(e,player,e.all("SELECT * FROM inventory WHERE player=?", player));
     const cards = new Map(
       e.catalogStore
         .cards(inventory.filter((i) => !i.protected).map((i) => i.card))

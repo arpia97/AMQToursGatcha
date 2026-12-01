@@ -1,5 +1,6 @@
 import {loginDay,streakReward,weeklyRewards,weeklySignInStarts} from "../public/weekly-streak.js";
 import {lockSongListing,releaseSongListing,listedSongName,checkSongBuyer} from './song-market.js';
+import {findEnhancedCopy,saveEnhancedCopy} from './enhanced-copies.js';
 import {receiveArtwork} from './card-gallery.js';
 import {transferCardState} from './transfer-card-state.js';
 import {addListingMineStatus,receiveMineCard,takeMineBase} from './credit-mine.js';
@@ -426,6 +427,16 @@ export class Economy {
         card,
       ),
       highest = Math.max(current?.level || 1, level);
+    const transferred = artwork && JSON.parse(artwork);
+    if (current && transferred?.separate && level>1) {
+      saveEnhancedCopy(this.e,player,card,level,artwork,transferred.upgrader===player ? transferred.spent || 0 : 0);
+      if(extraCopies) this.e.addCard(player,card,extraCopies);
+      return;
+    }
+    if (!current && transferred?.separate && transferred.upgrader===player && transferred.spent && level<MAX_CARD_LEVEL) {
+      this.e.cardTitles.resetUpgrade(player,card);
+      this.e.cardTitles.recordUpgrade(player,card,transferred.spent);
+    }
     const total =
         (current ? cardInvestment(current.level) + current.copies - 1 : 0) +
         cardInvestment(level) +
@@ -456,6 +467,11 @@ export class Economy {
         "This card is protected. Unprotect it before selling, listing or fusion.",
         409,
       );
+    if (typeof variant === 'string' && variant.startsWith('copy:')) {
+      const copy = findEnhancedCopy(e,player,id,variant);
+      e.run('DELETE FROM enhanced_copies WHERE player=? AND card=? AND id=?',player,id,variant);
+      return copy.level;
+    }
     if (!["extra", "card"].includes(variant))
       fail("Choose an extra copy or the enhanced card.");
     if (variant === "extra") {
@@ -466,6 +482,19 @@ export class Economy {
         id,
       );
       return 1;
+    }
+    const replacement = e.one('SELECT * FROM enhanced_copies WHERE player=? AND card=? ORDER BY level DESC,rowid LIMIT 1',player,id);
+    if (replacement) {
+      takeMineBase(e,player,id,1);
+      // Passing through level one clears artwork belonging to the outgoing base.
+      e.run('UPDATE inventory SET level=1 WHERE player=? AND card=?',player,id);
+      e.run('UPDATE inventory SET level=? WHERE player=? AND card=?',replacement.level,player,id);
+      e.run('DELETE FROM enhanced_copies WHERE player=? AND card=? AND id=?',player,id,replacement.id);
+      e.cardTitles.resetUpgrade(player,id);
+      if (replacement.level<MAX_CARD_LEVEL && replacement.spent) e.cardTitles.recordUpgrade(player,id,replacement.spent);
+      receiveMineCard(e,player,id,null,replacement.level,JSON.parse(replacement.artwork || '{}').wear);
+      receiveArtwork(e,player,id,replacement.artwork,false);
+      return item.level;
     }
     takeMineBase(e,player,id,item.copies);
     if (item.copies > 1)
@@ -741,9 +770,7 @@ export class Economy {
       );
       if (!item) fail("You do not own that card.");
       const variant = b.variant || "extra";
-      if (!["extra", "card"].includes(variant))
-        fail("Choose an extra copy or your enhanced card.");
-      const level = variant === "extra" ? 1 : item.level;
+      const level = variant === "extra" ? 1 : variant === "card" ? item.level : findEnhancedCopy(e,player,id,text(variant)).level;
       const price = instantSalePrice(c, level);
       if (
         b.expectedPrice !== price ||
