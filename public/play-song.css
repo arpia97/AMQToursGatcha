@@ -495,6 +495,17 @@ dialog.play-lobby-dialog {width:min(370px,calc(100vw - 24px));}
 .song-broadcast .sa-team header,.song-broadcast .play-leaderboard h2 { margin:0; padding:10px; min-height:48px; background:#202d2a; }
 .song-broadcast .rivals header { background:#30262c; }
 .song-broadcast .play-leaderboard h2 { font-size:15px; }
+.studio-roster > h2 { overflow-wrap:anywhere; }
+.studio-roster h3, .studio-roster-row { display:grid; align-items:center; gap:10px; padding-inline:12px; }
+.studio-roster h3 { grid-template-columns:minmax(0,1fr) auto; margin:0; padding-block:7px; background:var(--panel); border-block:1px solid var(--border); font-size:12px; overflow-wrap:anywhere; }
+.studio-roster-total, .studio-roster-score { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.studio-roster-total { color:var(--mint); }
+.studio-roster-row { grid-template-columns:28px minmax(0,1fr) auto; min-height:48px; padding-block:6px; }
+.studio-roster-row + .studio-roster-row { border-top:1px solid var(--border); }
+.studio-roster-row .play-player-avatar { grid-area:auto; width:28px; height:28px; }
+.studio-roster-player { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere; line-height:1.3; }
+.studio-roster-player small { color:var(--muted); font-size:11px; }
+.studio-roster-score { font-size:12px; }
 .song-broadcast .sa-song-player,.song-broadcast .lobby-member { min-height:54px; padding:8px; gap:6px; border-bottom:1px solid var(--border); }
 .song-broadcast .sa-song-player .play-player-avatar { width:26px; height:26px; }
 .song-broadcast .sa-player-points { width:auto; }.song-broadcast .sa-player-points small { white-space:nowrap; }

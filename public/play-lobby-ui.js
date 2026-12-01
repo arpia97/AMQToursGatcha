@@ -185,8 +185,20 @@ export function pointsBoard(match,esc){
       const answers=p.locked&&p.team===viewer?.team?matchGuessFields(match).map(field=>p.answers?.[field]).filter(Boolean):[];
       return '<small>'+esc(p.left?'Left':p.locked?(answers.join(' · ')||'Submitted'):'Answering…')+'</small>';
     };
-    const group=(team)=>players.filter(p=>p.team===team).map(p=>'<div class="lobby-member"><span class="play-player-identity">'+playPlayerAvatar(p,esc)+'<strong>'+esc(p.name)+(p.id===match.me?' · You':'')+'</strong></span>'+status(p)+'<span>'+p.score+' pts</span></div>').join('');
-    return '<section class="play-leaderboard"><h2>'+esc(s.name)+'</h2>'+match.teams.map((score,i)=>'<section>'+(teams||s.scoring==='Lives'?'<h3>'+(teams?'Team '+(i+1):esc(players.find(p=>p.team===i)?.name||''))+' · '+score+(s.scoring==='Lives'?' lives':' pts')+'</h3>':'')+group(i)+'</section>').join('')+'</section>';
+    const points = value => value + (value === 1 ? ' pt' : ' pts');
+    const groups = match.teams.map((score, i) => {
+      const members = players.filter(p => p.team === i);
+      const label = teams ? 'Team ' + (i + 1) : esc(members[0]?.name || '');
+      const total = s.scoring === 'Lives' ? score + (score === 1 ? ' life' : ' lives') : points(score);
+      const heading = teams || s.scoring === 'Lives'
+        ? '<h3><span>' + label + '</span><span class="studio-roster-total">' + total + '</span></h3>' : '';
+      return '<section>' + heading + members.map(p =>
+        '<div class="studio-roster-row">' + playPlayerAvatar(p, esc) +
+        '<div class="studio-roster-player"><strong>' + esc(p.name) + (p.id === match.me ? ' · You' : '') +
+        '</strong>' + status(p) + '</div><span class="studio-roster-score">' + points(p.score) + '</span></div>'
+      ).join('') + '</section>';
+    });
+    return '<section class="play-leaderboard studio-roster"><h2>' + esc(s.name) + '</h2>' + groups.join('') + '</section>';
   }
   return '<section class="play-leaderboard"><h2>'+ (match.phase==='finished'?'Match Leaderboard':'Players')+'</h2>'+players.map(p=>'<div class="lobby-member"><span class="play-player-identity">'+playPlayerAvatar(p,esc)+'<strong>'+esc(p.name)+(p.id===match.me?' · You':'')+'</strong></span><span>'+p.score+' pts'+(p.rigs!=null?' · '+rigCount(p):'')+'</span></div>').join('')+'</section>';
 }
