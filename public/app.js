@@ -851,9 +851,12 @@ const tradesUI = createTradesUI(
   },
   ui,
 );
-async function refreshTradePicker() {
+async function refreshTradePicker(keepPosition = false) {
   const body = $("#modal-body");
+  const scrollTop = keepPosition ? body.querySelector(".trade-picker-grid")?.scrollTop : 0;
   body.innerHTML = tradesUI.renderPicker();
+  const grid = body.querySelector(".trade-picker-grid");
+  if (grid && scrollTop) grid.scrollTop = scrollTop;
   const loading = body.querySelector('[data-trade-song-loading]');
   if (!loading) return;
   try {
@@ -3404,6 +3407,7 @@ async function handleFeatureClick(a, t) {
           throw Error("Refresh the trade board and try again.");
         tradesUI.openPicker(listing);
         modal(tradesUI.renderPicker(), true, "trade-picker");
+        if (listing?.song) await refreshTradePicker();
         return true;
       }
       if (
@@ -3422,7 +3426,7 @@ async function handleFeatureClick(a, t) {
         else if (a === "trade-remove") tradesUI.remove(Number(t.dataset.index));
         else if (a === "trade-picker-back") tradesUI.back();
         else tradesUI.turn(a === "trade-picker-next" ? 1 : -1);
-        await refreshTradePicker();
+        await refreshTradePicker(["trade-card", "trade-song", "trade-remove"].includes(a));
         return true;
       }
       if (a === "trade-unprotect-offer" || a === "trade-unprotect-only") {

@@ -30,7 +30,11 @@ export function createTradesUI(h, ui) {
     return `<div class="collect-card trade-card-mini tier-${rarityClass(c.rarity)} ${cardFrameClass(level)}">${cardAura(level)}${image(c)}<div><strong>${e(c.name)}</strong><span>${e(c.kind === "seiyuu" ? "Seiyuu" : "Character")} · ${e(c.rarity || "Pending")} · ${enhancementBadge(level)}${extra ? ` · +${n(extra)} Spares` : ""}</span><small>${e(series(c))}</small>${showWishlist && s.me ? wishlistButton(c, s.wishlist || [], e, s) : ""}</div></div>`;
   };
   const listedItem=l=>l.song?`<div class="trade-song-mini">${songPoster(l.song)}<div><strong>${e(l.song.title)}</strong><small>${e(l.song.artist)} · ${e(l.song.anime?.[0]?.name||'')}</small></div></div>`:card(l.card,l.level);
-  const itemNoun = (items) => items.some(c => c.song) ? (items.length === 1 ? "Item" : "Items") : (items.length === 1 ? "Card" : "Cards");
+  function itemNoun(items) {
+    if (!items.length) return "Items";
+    const noun = items.every(item => item.song) ? "Song" : items.some(item => item.song) ? "Item" : "Card";
+    return items.length === 1 ? noun : noun + "s";
+  }
   const offerCards = (o) =>
     o.cards?.length ? o.cards : [{ card: o.card, level: o.level }];
   const offer = (o) =>
@@ -136,7 +140,7 @@ export function createTradesUI(h, ui) {
       owner: getState().me.id,
       listing,
       query: "",
-      kind: "",
+      kind: listing?.song ? "song" : "",
       rarity: "",
       role: "",
       sort: "rarity",
@@ -301,7 +305,7 @@ export function createTradesUI(h, ui) {
   function renderPicker() {
     const s = getState(),
       selected = picker.selected;
-    const intro = `<h2>${picker.listing ? "Build Your Offer" : "List a Card for Trade"}</h2>${picker.listing ? `<p class="subtext">You want</p>${listedItem(picker.listing)}` : ""}`;
+    const intro = `<h2>${picker.listing ? "Build Your Offer" : "List a Card for Trade"}</h2>${picker.listing ? `<section class="trade-request"><h3>You Receive</h3>${listedItem(picker.listing)}</section>` : ""}`;
     if (selected?.song && !picker.listing) {
       return '<h2>List a Song for Trade</h2>' + listedItem({song:selected.recording}) +
         '<form id="trade-card-form" class="stack"><div class="form-error" role="alert"></div>' +
@@ -319,7 +323,7 @@ export function createTradesUI(h, ui) {
     const basket = picker.listing
       ? '<section class="trade-bundle" aria-label="Your Offer"><div class="section-head"><h3>Your Offer</h3><span class="subtext">' +
         bundle.length +
-        (bundle.some(c => c.song) ? " / 10 Items</span></div>" : " / 10 Cards</span></div>") +
+        (bundle.length && bundle.every(c => c.card) ? " / 10 Cards" : " / 10 Items") + "</span></div>" +
         bundle
           .map((c, index) => {
             if (c.song) return '<div class="trade-bundle-item">' + listedItem({song:c.recording}) + btn("Remove", "trade-remove", `type="button" data-index="${index}"`, "secondary") + "</div>";
@@ -370,7 +374,7 @@ export function createTradesUI(h, ui) {
           .join("") +
         (bundle.length
           ? ""
-          : '<p class="subtext">Choose cards or songs below. Click the same card again to add another available copy.</p>') +
+          : '<p class="subtext">Select songs or cards from your inventory.</p>') +
         '<form id="trade-card-form">' +
         '<div class="trade-credit-field">' +
         '<label for="trade-offer-credits"><strong>Offer Credits (Optional)</strong><span class="subtext">Available: ✦ ' +
@@ -385,27 +389,32 @@ export function createTradesUI(h, ui) {
         '" placeholder="0" aria-label="Offer Credits">' +
         "</div>" +
         "</div>" +
-        '<p class="form-hint">The full bundle and any offered credits are held until accepted, declined or withdrawn. Enhanced cards retain their levels; duplicate arrivals keep the higher level and preserve invested copies as spares.</p><div class="form-error" role="alert"></div><button type="submit" class="button mint" ' +
+        '<p class="form-hint">Offered items and credits are held until the trade ends.</p><div class="form-error" role="alert"></div><button type="submit" class="button mint" ' +
         (bundle.length ? "" : "disabled") +
         ">" +
         submitLabel() +
         "</button></form></section>"
       : "";
+    function pickerLayout(inventory) {
+      if (!picker.listing) return intro + inventory;
+      return intro + '<div class="trade-builder"><section class="trade-inventory"><h3>Your Inventory</h3>' +
+        inventory + '</section>' + basket + '</div>';
+    }
     if (picker.kind === 'song') {
       const data = picker.songData;
       const options = [['','All Cards'],['character','Characters'],['seiyuu','Seiyuus'],['song','Songs']];
-      const filters = '<div class="trade-picker-filters"><select id="trade-picker-kind" aria-label="Item type">' +
+      const filters = '<div class="trade-picker-filters trade-song-filters"><select id="trade-picker-kind" aria-label="Item type">' +
         options.map(([v,label]) => '<option value="'+v+'" '+(v==='song'?'selected':'')+'>'+label+'</option>').join('') +
         '</select><form id="trade-song-search"><input name="q" class="search" aria-label="Search your songs" placeholder="Song, artist or anime" value="'+e(picker.songQuery)+'"><button class="button secondary">Search</button></form></div>';
-      if (!data) return intro + basket + filters + '<p data-trade-song-loading role="status">Loading songs…</p>';
+      if (!data) return pickerLayout(filters + '<p data-trade-song-loading role="status">Loading songs…</p>');
       const rows = data.rows.map(song => {
         const reason = song.listed ? 'Already held' : song.protected ? 'Protected' : bundle.some(c => c.song === song.id) ? 'Added' : '';
-        return '<button type="button" class="trade-picker-card" data-action="trade-song" data-id="'+song.id+'" '+
-          (reason || bundle.length>=10 ? 'disabled':'')+'>'+listedItem({song})+(reason ? '<span>'+reason+'</span>' : '')+'</button>';
+        const state = reason || '<b aria-hidden="true">+</b><span class="sr-only">Add song</span>';
+        return `<button type="button" class="trade-picker-card trade-song-option" data-action="trade-song" data-id="${e(song.id)}" ${reason || bundle.length >= 10 ? "disabled" : ""}>${listedItem({song})}<span class="trade-song-state">${state}</span></button>`;
       });
-      return intro + basket + filters + '<div class="trade-picker-grid">'+ (rows.join('') || '<p>No matching songs.</p>') +
+      return pickerLayout(filters + '<div class="trade-picker-grid">'+ (rows.join('') || '<p>No matching songs.</p>') +
         '</div><div class="toolbar">'+btn('← Previous','trade-picker-prev',data.page<=1?'disabled':'','secondary')+
-        '<span>Page '+data.page+'</span>'+btn('Next →','trade-picker-next',data.hasMore?'':'disabled','secondary')+'</div>';
+        '<span>Page '+data.page+'</span>'+btn('Next →','trade-picker-next',data.hasMore?'':'disabled','secondary')+'</div>');
     }
     const available = (i) =>
       i.copies -
@@ -426,9 +435,7 @@ export function createTradesUI(h, ui) {
     );
     const data = collectionPage(items, picker.page, 12);
     picker.page = data.page;
-    return (
-      intro +
-      basket +
+    return pickerLayout(
       `<div class="trade-picker-filters"><input id="trade-picker-query" class="search" aria-label="Search Trade Cards" placeholder="Search your cards…" value="${e(picker.query)}"><select id="trade-picker-kind" aria-label="Card Type">${[
         ["", "All Cards"],
         ["character", "Characters"],

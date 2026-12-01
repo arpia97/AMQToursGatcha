@@ -74,7 +74,7 @@ test("trade picker includes both types, excludes protection, searches and select
 test("song picker uses the owned song page and keeps recording titles in the basket and confirmation", async () => {
   const {component:c}=fixture();
   c.openPicker({id:5, song:{title:"Listed track",artist:"Artist",anime:[]}});
-  c.filter("kind","song");
+  assert.match(c.renderPicker(), /data-trade-song-loading/);
   await c.loadSongs(async path=>{
     assert.match(path,/owned=1/);
     return {page:1, rows:[
