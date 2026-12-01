@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Winter Jam
+
+Published be65306 as Worker 33d6eba9-413c-40d5-85a7-8916bb657617. The stateless Worker returns charts after the existing account-actor host role check. Signed-in delegated host and Quiz Maker access were tested locally. Live route, old link redirect, player modules and guest rejection were verified. Timing offset and scroll speed persist per account on the device, verified after a narrow-screen browser reload. All 756 tests passed.
+
 ## Limited Edition rhythm charts
 
 Hosts can play the Easy and Hard four-key Fuyu Biyori charts. The authenticated host route serves song metadata and notes. Local browser checks covered the host tab, private navigation, countdown, gameplay and return. The full suite passed 756 tests, and the syntax check and dry-run build passed. Deployed b5561c4 as Worker 9f04b6e4-c300-4a6f-b5c7-d163cb3bf866. Verified the live route and all 32 rhythm assets, and confirmed that both guest API requests returned 401.
