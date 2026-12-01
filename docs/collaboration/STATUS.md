@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Collection Updates
+
+Local commit `a3599b5` gives sales, buyouts, outbid refunds and trade requests one item-focused layout. New song notices retain artist and poster ID at transaction time. Older notices use a music icon when artwork is unavailable. Verified the layout at 320, 390 and 720 pixels, all 761 tests, syntax and dry build. Ready for deployment.
+
 ## Profile title settings and song collection
 
 Local commit `d416a09` compacts My Titles and uses marketplace-style song tiles in My Collection. Checked the two layouts at 320, 390, and 1050 pixels, category filtering, listing controls, syntax, and 39 focused tests. Deployed with the song trade offer builder and compact rows (`b1a3db5`) in Worker `a717ffce-0a73-4e34-8637-313fee950acf`. Measured a sample title row at 44px on desktop and 51px on narrow mobile. Verified long-title wrapping, 67 focused tests, dry build and five live assets.
