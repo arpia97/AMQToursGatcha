@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## One-team answer width
+
+Each submitted anime guess fills a row in the voting panel. Verified single and multiple guesses in custom one-team and survival layouts at 390px and 1520px, including scrolling and stable answer input position. All 11 studio tests passed. Deployed ad491b3 as Worker 2cb1dd13-6db2-48ff-a7f4-2ef25f6af2b9 and verified the live stylesheet.
+
 ## One-team custom lobby voting
 
 New custom matches that start with one team use the shared answer ballot. The highest-voted proposal scores for each enabled field, and Speed uses the time of the winning proposal. The 753-test suite passed. Local Chromium verified voting above the input at 390px and 1360px. Source 2cd2de9 deployed as Worker 25cb23fe-d840-4d29-8fb2-3e84ca5bd13e. Verified the live Play shell and three changed public modules.
