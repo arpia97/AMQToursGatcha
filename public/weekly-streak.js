@@ -45,6 +45,33 @@ export function streakPanel(reward,donator){
     </section>`;
 }
 
+export function installStreakCalendar(inbox, getState, openPanel) {
+  const button=document.createElement('button');
+  button.type='button';
+  button.hidden=true;
+  button.className='streak-calendar';
+  button.setAttribute('aria-haspopup','dialog');
+  button.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="16" rx="3"/><path d="M7.5 3v4m9-4v4m-13 3h17"/></svg><span aria-hidden="true"></span>';
+  inbox.before(button);
+  function current() {
+    const state=getState();
+    return state?.now>=weeklySignInStarts && state.me?.login_days>0 ? state.me : null;
+  }
+  button.onclick=()=>{
+    const me=current();
+    if (me) openPanel(streakPanel(streakReward(me.login_days,me.donator),me.donator));
+  };
+  return function sync() {
+    const me=current();
+    button.hidden=!me;
+    if (!me) return;
+    const day=streakReward(me.login_days,me.donator).day;
+    button.lastElementChild.textContent=day;
+    button.title='Weekly Sign-In · Day '+day+' of 7';
+    button.setAttribute('aria-label',button.title);
+  };
+}
+
 export async function checkLoginStreak(state,api){
   if(state.now<weeklySignInStarts || !state.me || document.hidden)return;
   const me = state.me;

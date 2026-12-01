@@ -1,4 +1,4 @@
-import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,streakReward} from './weekly-streak.js?v=catchup';
+import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,installStreakCalendar} from './weekly-streak.js?v=calendar';
 import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v=patreon-page';
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
@@ -394,6 +394,7 @@ const cardBy = (id) =>
 const inbox = createInbox({escape,cardBy,routeHref});
 const observeNotice = installNotificationSound();
 let inboxWrites = Promise.resolve();
+const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>demo?null:state,modal);
 const inboxDropdown = installInboxDropdown({
   anchor: $(".inbox-anchor"), href: routeHref("notifications"), player: () => state?.me?.id,
   load: () => api("inbox"), rememberCards, inbox,
@@ -1417,10 +1418,7 @@ function dailyPack() {
   return `<div class="daily-strip daily-pack"><div class="daily-icon">♢</div><div><h3>Your Daily Pack Is Waiting.</h3><p>Choose 5 random characters or seiyuus · free each day</p></div><form id="daily-pack-form" class="daily-pack-claim"><label>Pack Type<select id="daily-pack-kind" name="kind" aria-label="Daily pack type"><option value="character" ${ui.dailyPackKind !== "seiyuu" ? "selected" : ""}>Character Pack</option><option value="seiyuu" ${ui.dailyPackKind === "seiyuu" ? "selected" : ""}>Seiyuu Pack</option></select></label><button type="submit" class="button mint">Claim & open →</button></form></div>`;
 }
 function daily() {
-  if(!demo && state.now>=weeklySignInStarts){
-    if(!state.me)return '';
-    return '<div class="daily-strip"><div><h3>Weekly Login Streak</h3><p>'+number(state.me.login_days)+' consecutive days</p></div>'+btn('View rewards','streak-details','','secondary')+'</div>';
-  }
+  if(!demo && state.now>=weeklySignInStarts)return '';
   const claimed =
     state.me?.daily ===
     new Date(state.now + 9 * 3600000).toISOString().slice(0, 10);
@@ -1951,6 +1949,7 @@ document.addEventListener("click",event=>{
 },true);
 const loadingPage = () => '<p class="loading">Loading…</p>';
 function updateInboxBadge() {
+  syncStreakCalendar();
   const bell=$(".inbox-bell"), unread=state.inboxUnread||0;
   inboxDropdown.sync();
   bell.innerHTML = svg(icons.notifications) +
@@ -2540,10 +2539,6 @@ document.addEventListener("click", async (ev) => {
       t.dataset.id === state.me.avatar_card ? state.me.avatar_crop : null,
       t.dataset.image === cardBy(t.dataset.id)?.image ? null : t.dataset.image ?? (state.inventory.find(i=>i.card===t.dataset.id)?.portrait || undefined),
     );
-    return;
-  }
-  if (a==="streak-details") {
-    if(state.me)modal(streakPanel(streakReward(state.me.login_days,state.me.donator),state.me.donator));
     return;
   }
   if (a === "daily" || a === "enhance" || a === "claim") {

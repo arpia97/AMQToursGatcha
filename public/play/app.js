@@ -1,4 +1,4 @@
-import {watchLoginDay,checkLoginStreak,streakPanel} from '../weekly-streak.js?v=catchup';
+import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=calendar';
 import {donatorBadge} from '../role-label.js';
 import {createDonatorCheckout, membershipSettings} from '../donator-checkout.js?v=patreon-page';
 import { mountQuizHotkeys } from "../quiz-hotkey-settings.js";
@@ -88,7 +88,9 @@ function avatarHTML(me = state.me, card = state.avatar) {
     '<span class="avatar-crop" style="' + avatarCropStyle(me.avatar_crop) + '"><img src="' + escape(avatarArtwork(me.avatar_crop)||card.image) + '" alt=""></span><b>' + levelLabel(card.level) + '</b></span>';
 }
 const accountMenu = installPlayAccountMenu({ $, api, modal, escape, number, avatarHTML, gachaHref, state: () => state });
+const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>state,modal);
 function header() {
+  syncStreakCalendar();
   accountMenu.sync();
   for(const link of document.querySelectorAll('[data-host-page]'))link.hidden=!state.me?.is_admin;
 }
