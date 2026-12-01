@@ -1,6 +1,6 @@
 import { reopenPickemForm } from "./host-defaults.js";
 import { winnerEditor } from "./tour-winner-ui.js?v=pickem-vote-visibility";
-import { pickemVoteVisibilityField } from "./pickem-votes.js?v=pickem-vote-visibility";
+import { pickemVoteVisibilityField } from "./pickem-votes.js";
 export function localDeadline(ms) {
   return new Date(ms - new Date(ms).getTimezoneOffset() * 60000)
     .toISOString()

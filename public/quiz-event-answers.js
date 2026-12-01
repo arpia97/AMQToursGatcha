@@ -1,4 +1,4 @@
-import {answerAutolock,autolockAnswer} from './amq-anime-search.js?v=autolock-shortcut-help';
+import {answerAutolock,autolockAnswer} from './amq-anime-search.js';
 import {answerFieldsHTML,artistChipsHTML} from './play-team-ui.js?v=event-chips';
 
 const fields=['song','artist'];

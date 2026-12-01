@@ -3,11 +3,11 @@ import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js';
-import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=market-controls';
-import {itemKinds,songPanel,mountSongPanel} from './song-category.js?v=market-controls';
+import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js';
+import {itemKinds,songPanel,mountSongPanel} from './song-category.js';
 import {mountCreditMine} from './credit-mine-ui.js?v=crew-collection';
 import {createMusicUI} from './music-ui.js?v=market-controls';
-import {installSongPreviews} from './song-tiles.js?v=song-catalogue';
+import {installSongPreviews} from './song-tiles.js';
 import { applyMarketNotice } from "./market-notice-link.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
 import { SPECIAL_PACK_DESCRIPTION } from "./pack-odds.js";
@@ -17,14 +17,14 @@ const titleMotion = installTitleMotion();
 import {installMobileNavigation} from "./mobile-navigation.js";
 import {installCardFilters, strictCards, favoriteCardFilter} from "./card-filters.js?v=song-catalogue";
 import { recentActivityRows } from "./account-activity.js";
-import { installDetailPopovers } from "./detail-popover.js?v=quiz-mode-toggles";
+import { installDetailPopovers } from "./detail-popover.js";
 import { pickemShare } from "./pickem-votes.js";
 import { readApiResponse } from "./api-response.js";
 import { installCardOrderDrag } from "./card-order-drag.js";
 import {installAnimeDetails} from './anime-completion-ui.js';
 import { animeChecklist } from "./anime-checklist-ui.js";
 import { quantityInput, installQuantityInputs } from "./quantity-input.js";
-import { avatarCropStyle, avatarArtwork } from "./avatar-crop.js?v=gallery-avatar";
+import { avatarCropStyle, avatarArtwork } from "./avatar-crop.js";
 import { createAvatarEditor } from "./avatar-editor.js?v=gallery-avatar";
 import { catalogProgressHTML } from "./catalog-progress.js";
 import { cardSizeControl, installCardSize } from "./card-preferences.js";
@@ -46,7 +46,7 @@ import {
   wishlistButton,
   profileCardTabs,
   profileCardPanel,
-} from "./profile-cards-ui.js?v=profile-listings";
+} from "./profile-cards-ui.js";
 import { titleBadges, titleSettingsPanel } from "./title-ui.js";
 import {profileQuizPanel} from './profile-quiz-ui.js?v=ranked-history';
 import {mountRankedHistory} from './ranked-profile-history.js?v=match-change';
@@ -73,7 +73,7 @@ import {
   navigate,
   installNavigation,
   navigationSection,
-} from "./site-navigation.js?v=unified-shop";
+} from "./site-navigation.js";
 import { playHref } from "./play-navigation.js";
 import { pickemTeams } from "./tour-winner.js";
 import {
@@ -103,7 +103,7 @@ import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from
 import { createFeatures } from "./features.js?v=market-notice-links";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
 import { installNotificationSound } from "./notification-sound.js?v=mute";
-import { createInbox, settingTabs, inboxSettings } from "./inbox-ui.js?v=notification-mute";
+import { createInbox, settingTabs, inboxSettings } from "./inbox-ui.js";
 import { noticePanel } from "./player-notices.js?v=market-notice-links";
 import { applyGameState } from "./game-state.js";
 import { auctionRefreshIds, applyAuctionRefresh, syncBidForm } from "./auction-live.js";
@@ -1185,7 +1185,7 @@ function repaintAlchemyOrder(key = null) {
       .querySelector('[data-alchemy-handle="' + CSS.escape(key) + '"]')
       ?.focus({ preventScroll: true });
 }
-const alchemyDrag = installCardOrderDrag(
+installCardOrderDrag(
   document,
   {
     cards: () => alchemyUI.orderKeys(),

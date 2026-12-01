@@ -2,7 +2,7 @@ import {rigCount} from './play-rig-count.js';
 import {isPotato, validPotatoSize, POTATO_LOBBY, POTATO_COOP_LOBBY} from './hot-potato.js';
 import {percentDone} from './play-setup-progress.js';
 import {ARENA_FORMAT, ARENA_LOBBY_FORMAT, arenaRules, arenaPlayerCounts} from './play-arena-config.js';
-import {DUEL_FORMAT, DUEL_LOBBY_FORMAT, ONE_TEAM_FORMAT, ONE_TEAM_MODE, oneTeamRules, duelRules, matchGuessFields, songArtistFields, lobbyCapacity, lobbyGameMode} from './play-mode-rules.js?v=one-team-rematch';
+import {DUEL_FORMAT, DUEL_LOBBY_FORMAT, ONE_TEAM_FORMAT, ONE_TEAM_MODE, oneTeamRules, duelRules, matchGuessFields, songArtistFields, lobbyCapacity, lobbyGameMode} from './play-mode-rules.js';
 import {poolName} from './play-pool.js';
 import {playPlayerAvatar} from './play-avatar.js';
 const names={anime:'Anime Name',song:'Song Title',artist:'Artist'};

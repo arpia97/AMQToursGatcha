@@ -1,5 +1,5 @@
 import { routeHref } from "./site-navigation.js";
-import { pickemVoteChart, pickemParticipationTag, pickemShare } from "./pickem-votes.js?v=pickem-vote-visibility";
+import { pickemVoteChart, pickemParticipationTag, pickemShare } from "./pickem-votes.js";
 import { pickemOutcome } from "./pickem-formats.js";
 import { winnerPredictionBody } from "./tour-winner.js";
 import { winnerCard } from "./tour-winner-ui.js?v=pickem-vote-visibility";

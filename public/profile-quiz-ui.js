@@ -1,6 +1,6 @@
 import {quizDuration} from './quiz-time.js';
 import {quizCategoryLabel} from './quiz-rules.js';
-import {playQuizHref} from './play-navigation.js?v=play-quiz-links';
+import {playQuizHref} from './play-navigation.js';
 export function profileQuizPanel(data,e,sort={key:"quiz",ascending:true}){
   if(!data)return '<div class="loading">Loading Quiz Records…</div>';
   const metric=(label,value)=>`<div class="stat"><span>${label}</span><strong>${value}</strong></div>`;

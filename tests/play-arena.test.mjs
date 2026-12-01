@@ -1,18 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {arenaRules, ARENA_FORMAT} from '../public/play-arena-config.js';
-import {arenaBatch, arenaSchedule, arenaSongCount, arenaStandings, recordArenaSong} from '../src/play-arena.js';
+import {ARENA_FORMAT} from '../public/play-arena-config.js';
+import {arenaSchedule, arenaSongCount, arenaStandings, recordArenaSong} from '../src/play-arena.js';
 import {advanceMatch, makeMatch, matchMove, matchView} from '../src/play-match-rules.js';
 
-test('Arena batches the oldest whole group and schedules every opponent once', () => {
-  const queue = Array.from({length: 19}, (_, joined) => ({joined}));
-  const batch = (n, t) => arenaBatch(queue.slice(0,n), t);
-  assert.equal(batch(3, Infinity).size, 0);
-  assert.deepEqual(batch(7,0), {size:0, deadline:3 + arenaRules.smallFieldWaitMs});
-  assert.equal(batch(7,Infinity).size, 4);
-  assert.deepEqual(batch(13,0), {size:0, deadline:7 + arenaRules.gatherMs});
-  assert.equal(batch(13,Infinity).size,12);
-  assert.equal(batch(19,0).size,16);
+test('Arena schedules each eligible opponent once', () => {
   assert.throws(() => arenaSongCount(10));
   assert.deepEqual([4,8,12,16].map(arenaSongCount),[20,60,100,140]);
   for (const n of [2,4,6,8]) {

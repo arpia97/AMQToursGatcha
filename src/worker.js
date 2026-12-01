@@ -39,7 +39,7 @@ import { loadQuizMaster } from "./quiz-source.js";
 import { resolveQuizImport } from "./quiz-import.js";
 import { prepareQuizSongs,quizImportRows,quizRowAudio } from "../public/quiz-rules.js";
 import {libraryQuery} from '../public/quiz-library-data.js';
-import {quizLibraryRequest} from './quiz-library-actor.js';
+import {quizLibraryRequest, quizLibraryResponse} from './quiz-library-actor.js';
 import {backfillAnimeTitles,collectionRecordings,decorateProgress,settleAnimeTitles} from './anime-completion.js';
 import {loadGallery,galleryView,changePortrait,indexGallery,nextGallery} from './card-gallery.js';
 import {songListingPage} from './song-market.js';
@@ -2224,11 +2224,16 @@ export default {
       if(url.pathname==='/api/play-catalog'&&request.method==='GET'){
         const cache=globalThis.caches?.default,key=new Request(url.origin+'/api/play-catalog?source=quiz-sheets-amq-plus');
         const saved=await cache?.match(key);if(saved)return saved;
-        try{const data=await quizLibraryRequest(env,'/play-catalog');if(!data)return json({error:'Song library unavailable.'},503);
-          // The library actor can still be serving its previous version during rollout.
-          const current=typeof data.version==='string'&&data.version.endsWith('+quiz-sheets-amq-plus');
-          const response=Response.json(data,{headers:{'Cache-Control':current?'public,max-age=600':'no-store','X-Content-Type-Options':'nosniff'}});
-          if(cache&&current)ctx.waitUntil(cache.put(key,response.clone()));return response;
+        try {
+          const source = await quizLibraryResponse(env, '/play-catalog');
+          if (!source?.ok) return json({error:'Song library unavailable.'},503);
+          // Older library actors omit this policy while a release is propagating.
+          const policy = source.headers.get('Cache-Control') || 'no-store';
+          const response = new Response(source.body, {headers: {
+            'Content-Type':'application/json', 'Cache-Control':policy, 'X-Content-Type-Options':'nosniff',
+          }});
+          if (cache && policy === 'public,max-age=600') ctx.waitUntil(cache.put(key,response.clone()));
+          return response;
         }catch{return json({error:'Song library is warming up. Please retry.'},503);}
       }
       if (

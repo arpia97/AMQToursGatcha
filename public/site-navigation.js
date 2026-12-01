@@ -1,4 +1,4 @@
-import {playQuizHref} from "./play-navigation.js?v=play-quiz-links";
+import {playQuizHref} from "./play-navigation.js";
 
 export const SITE_ROUTES = [
   ["home", "Overview"],

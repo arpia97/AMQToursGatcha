@@ -9,13 +9,6 @@ export function countdownText(end, now, days = false) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${days ? pad(d) + " days " : ""}${pad(days ? h : d * 24 + h)} hours ${pad(m)} minutes ${pad(s)} seconds`;
 }
-export function nextDailyReset(now) {
-  return (
-    Math.floor((now + 9 * 3600000) / 86400000) * 86400000 +
-    86400000 -
-    9 * 3600000
-  );
-}
 export function nextWeeklyReset(now) {
   const monday = Date.UTC(2026, 0, 5),
     week = 7 * 86400000;

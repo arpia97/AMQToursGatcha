@@ -2,7 +2,7 @@ import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,ope
 import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=eligible-decades';
 import {imageControl, tableImageData, copySongImage} from './song-list-image.js';
 import {createEventQuiz} from './quiz-event-ui.js?v=song-list-image';
-import {amqAnimeOptions,autolockAnswer,answerSearchControls,answerAutolock,saveAnswerAutolock,fuzzyAnimeSearch,saveFuzzyAnimeSearch} from './amq-anime-search.js?v=quiz-controls';
+import {amqAnimeOptions,autolockAnswer,answerSearchControls,answerAutolock,saveAnswerAutolock,fuzzyAnimeSearch,saveFuzzyAnimeSearch} from './amq-anime-search.js';
 import {songLoadingBar,updateSongLoadingBar} from './song-loading.js';
 import {songProgressTrigger} from './detail-popover.js';
 import { routeHref } from "./site-navigation.js";
@@ -14,7 +14,7 @@ import {
   createRollingQuizAudio,
 } from "./quiz-audio-cache.js?v=answer-lock";
 import { quizDuration } from "./quiz-time.js";
-import { quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js?v=chanting";
+import { quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js";
 import { quizAnswerOptions } from "./quiz-autocomplete.js";
 import { rarityClass } from "./card-display.js";
 import {

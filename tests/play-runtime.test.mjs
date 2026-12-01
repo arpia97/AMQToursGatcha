@@ -647,7 +647,9 @@ test('multiplayer Workers authenticate sockets, form all formats, preload, score
   assert.ok(!(await live()).matches.some(m=>m.match===abortId||m.id===abortId));
   for(const r of voters)r.ws.close();
   for(const connection of rankedQueues)connection.ws.close();
-  const catalog=await (await mf.dispatchFetch(base+'/api/play-catalog')).json();assert.equal(catalog.anime.length,80);assert.equal(catalog.song.length,40);assert.equal(catalog.songs,undefined);
+  const catalogResponse=await mf.dispatchFetch(base+'/api/play-catalog');
+  assert.equal(catalogResponse.headers.get('Cache-Control'),'public,max-age=600');
+  const catalog=await catalogResponse.json();assert.equal(catalog.anime.length,80);assert.equal(catalog.song.length,40);assert.equal(catalog.songs,undefined);
   assert.ok(catalog.anime.includes('Sheet Anime 1')&&!catalog.anime.includes('Anime 1'));
   for(const [format,size] of [['1v1',2],['1-team',3],['3v3',6],['ngmc-ranked',8]]){
     const ngmc=format==='ngmc-ranked';

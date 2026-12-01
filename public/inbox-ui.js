@@ -2,7 +2,7 @@ import { marketNoticeHref } from "./market-notice-link.js";
 import { bindNotificationSoundControl, notificationSoundControl } from "./notification-sound.js?v=mute";
 import { NOTICE_TYPES, NOTICE_GROUPS, noticeGroup, noticeDefault } from "./notification-types.js";
 import { noticeCopy } from "./player-notices.js?v=market-notice-links";
-import { playQuizHref } from "./play-navigation.js?v=play-quiz-links";
+import { playQuizHref } from "./play-navigation.js";
 
 const glyph = { market:"⇄", wishlist:"♡", quiz:"♫", social:"✦", tour:"⚑" };
 const color = { market:"#aadbbf", wishlist:"#ec9da9", quiz:"#c6b7ec", social:"#edcb89", tour:"#9bc9df" };

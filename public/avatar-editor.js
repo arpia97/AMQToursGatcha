@@ -3,7 +3,7 @@ import {
   avatarArtwork,
   DEFAULT_AVATAR_CROP,
   panAvatarCrop,
-} from "./avatar-crop.js?v=gallery-avatar";
+} from "./avatar-crop.js";
 export function createAvatarEditor({ avatarHTML, getState, cardBy }) {
   const editors = new WeakMap();
   function mount(form, card, saved, artwork = avatarArtwork(saved)) {

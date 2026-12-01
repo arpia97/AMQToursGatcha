@@ -1,6 +1,6 @@
 import {mountOverviewRooms} from './play-overview-rooms.js';
 import {lobbyCreateFields,lobbyCreateMessage,readGuessFields} from './play-lobby-ui.js?v=custom-lobby';
-import {playPage} from './play-navigation.js?v=custom-lobby';
+import {playPage} from './play-navigation.js';
 
 import {mountStudio} from './play-studio.js';
 const modes=[

@@ -3,7 +3,7 @@ import {potatoTeams} from './hot-potato-ui.js';
 import {openMatchChat} from './play-match-chat.js';
 import {poolName} from './play-pool.js';
 import {createSongListDialog} from './play-song-dialog.js?v=song-list-image';
-import {songBroadcastLayout,songTeamsHTML,recapHTML,teamLivesHTML,updateRoundDial,versusHTML} from './play-round-ui.js?v=stable-round-layout';
+import {songBroadcastLayout,songTeamsHTML,recapHTML,teamLivesHTML,updateRoundDial,versusHTML} from './play-round-ui.js';
 import {ngmcArena,ngmcTeams,ngmcTrack} from './ngmc-ui.js?v=guesses-above-input';
 import {pointsBoard} from './play-lobby-ui.js?v=compact-team-guesses';
 import {broadcastResults,copyRoundHistory} from './play-match-results.js?v=song-list-image';

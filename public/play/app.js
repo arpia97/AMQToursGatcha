@@ -10,7 +10,7 @@ import { cardSizeControl, installCardSize } from "../card-preferences.js";
 import {playPools} from '../play-pool.js';
 import {DUEL_FORMAT, ONE_TEAM_FORMAT, lobbyGameMode, queueMode as modeForQueue} from '../play-mode-rules.js';
 import {ARENA_FORMAT} from '../play-arena-config.js';
-import { PLAY_MODES, playPage, playRoute, playHref, playQuizHref } from "../play-navigation.js?v=custom-lobby";
+import { PLAY_MODES, playPage, playRoute, playHref, playQuizHref } from "../play-navigation.js";
 import { loadOnce, loadStylesheet } from "../route-resources.js";
 import { loadQuizTitleDisplay, quizAnimeTitle } from "../quiz-title-display.js";
 import { readApiResponse } from "../api-response.js";
@@ -18,11 +18,11 @@ import { authFormHTML } from "../auth-form.js";
 import { cardFrameClass, cardAura } from "../card-frames.js";
 import { rarityClass } from "../card-display.js";
 import { levelLabel } from "../card-values.js";
-import { avatarCropStyle, avatarArtwork } from "../avatar-crop.js?v=gallery-avatar";
+import { avatarCropStyle, avatarArtwork } from "../avatar-crop.js";
 import { roleBadge } from "../role-label.js";
 import {preparationLabel,percentDone} from "../play-setup-progress.js";
 import { installTitleMotion } from "../title-motion.js";
-import { installDetailPopovers } from "../detail-popover.js?v=event-field-results";
+import { installDetailPopovers } from "../detail-popover.js";
 
 installTitleMotion();
 installDetailPopovers(document);
@@ -262,8 +262,10 @@ function showQueue(status){
   if(status.connected&&status.startsAt>Date.now())queueTimer=setInterval(update,250);
   box.querySelector('[data-action="leave-queue"]').disabled=!status.connected||['preparing','matched'].includes(status.type);
 }
+const loadOverviewStyles = loadOnce(() => loadStylesheet(new URL('../play-overview.css?v=centered-overview', import.meta.url)));
+const loadLobbyStyles = loadOnce(() => loadStylesheet(new URL('../play-custom-lobby.css?v=studio', import.meta.url)));
 const loadOverview=loadOnce(async()=>{
-  const [module]=await Promise.all([import('../play-overview.js?v=compact-overview-status'),loadStylesheet(new URL('../play-overview.css?v=centered-overview',import.meta.url))]);
+  const [module]=await Promise.all([import('../play-overview.js?v=compact-overview-status'),loadOverviewStyles()]);
   return module.mountPlayOverview;
 });
 const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=quiz-board"));
@@ -419,8 +421,8 @@ async function openMode(id, push = true, createLobby = false) {
       if(version===viewVersion)closeConsole=mountPlayConsole($('#main'),api,escape,format=>labels[format]||format);
     } else if(id==='custom-lobby'){
       const [{mountCustomLobby}]=await Promise.all([import('../play-custom-lobby.js?v=studio'),accountReady,
-        loadStylesheet(new URL('../play-overview.css?v=centered-overview',import.meta.url)),
-        loadStylesheet(new URL('../play-custom-lobby.css?v=studio',import.meta.url))]);
+        loadOverviewStyles(),
+        loadLobbyStyles()]);
       if(version!==viewVersion)return;
       closeLobbyPage=mountCustomLobby($('#main'),{
         create:new URLSearchParams(location.search).get('create')==='1',

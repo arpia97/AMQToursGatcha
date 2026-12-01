@@ -11,7 +11,6 @@ import {
 } from "../public/auction-odds.js";
 import {
   countdownText,
-  nextDailyReset,
   nextWeeklyReset,
 } from "../public/countdown.js";
 
@@ -60,16 +59,11 @@ test("banner randomly samples three distinct SSS-or-higher cards from both types
     [],
   );
 });
-test("countdowns use KST daily boundaries and the existing UTC Monday weekly schedule including exact rollovers", () => {
+test("countdowns format short intervals and the UTC Monday weekly schedule", () => {
   const now = Date.UTC(2026, 9, 24, 14, 59, 58);
   assert.equal(
-    countdownText(nextDailyReset(now), now),
+    countdownText(now + 2000, now),
     "00 hours 00 minutes 02 seconds",
-  );
-  assert.equal(nextDailyReset(now), Date.UTC(2026, 9, 24, 15));
-  assert.equal(
-    nextDailyReset(Date.UTC(2026, 9, 24, 15)),
-    Date.UTC(2026, 9, 25, 15),
   );
   assert.equal(nextWeeklyReset(now), Date.UTC(2026, 9, 26));
   assert.equal(

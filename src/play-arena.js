@@ -1,17 +1,6 @@
 import {playAnimeGradingKey} from './anime-grading.js';
 import {arenaRules, arenaPlayerCounts} from '../public/play-arena-config.js';
 
-export function arenaBatch(waiters, now) {
-  const count = Math.min(arenaRules.maxPlayers, waiters.length);
-  if (count < 4) return {size: 0};
-  if (count === arenaRules.maxPlayers) return {size: count};
-  const preferred = count >= arenaRules.preferredPlayers;
-  const deadline = preferred
-    ? waiters[arenaRules.preferredPlayers - 1].joined + arenaRules.gatherMs
-    : waiters[3].joined + arenaRules.smallFieldWaitMs;
-  return now >= deadline ? {size: count - count % 4} : {size: 0, deadline};
-}
-
 export function arenaSongCount(playerCount) {
   if (!arenaPlayerCounts.includes(playerCount)) {
     throw new RangeError('Arena requires an even number of two-player teams.');

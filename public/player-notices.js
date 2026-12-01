@@ -3,7 +3,7 @@ import { routeHref } from "./site-navigation.js";
 import { cardFrameClass, cardAura, enhancementBadge } from "./card-frames.js";
 import { quizDuration } from "./quiz-time.js";
 import { quizRarity } from "./quiz-rules.js";
-import { playQuizHref } from "./play-navigation.js?v=play-quiz-links";
+import { playQuizHref } from "./play-navigation.js";
 function formatQuizAttempt(score, durationMs) {
   if (!Number.isInteger(score)) return "";
   const time =

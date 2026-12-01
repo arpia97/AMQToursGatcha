@@ -1,6 +1,6 @@
 import {mountSongMarketplace} from './song-marketplace.js?v=market-controls';
 import {songPoster} from './song-posters.js';
-import {songListButton,songSellButton,songCollectionButton} from './song-tiles.js?v=song-list';
+import {songListButton,songSellButton,songCollectionButton} from './song-tiles.js';
 import {minimumBid} from './community-market-rules.js';
 
 export const itemKinds=[['character','Characters'],['seiyuu','Seiyuus'],['both','Both'],['song','Song']];

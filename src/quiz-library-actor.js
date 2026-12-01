@@ -81,7 +81,14 @@ export class QuizLibrary extends DurableObject {
         catch(error){ console.warn('Official catalog comparison unavailable',error.message); }
         return Response.json({...inventory,coverage});
       }
-      if(request.method==='GET' && path==='/play-catalog')return Response.json(await this.play.catalog());
+      if (request.method === 'GET' && path === '/play-catalog') {
+        const catalog = await this.play.catalog();
+        const current = catalog.version?.endsWith('+quiz-sheets-amq-plus');
+        return Response.json(catalog, {headers: {
+          'Cache-Control': current ? 'public,max-age=600' : 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        }});
+      }
       if (request.method !== "POST")
         return new Response("Method Not Allowed", { status: 405 });
       const raw = await request.text();
@@ -132,26 +139,19 @@ export class QuizLibrary extends DurableObject {
     }
   }
 }
-export async function quizLibraryRequest(env, path, body, key, name="quiz-song-library-v1") {
+export function quizLibraryResponse(env, path, body, key, name = "quiz-song-library-v1") {
   if (!env.QUIZ_LIBRARY) return null;
-  const stub = env.QUIZ_LIBRARY.get(
-      env.QUIZ_LIBRARY.idFromName(name),
-    ),
-    r = await stub.fetch(
-      new Request(
-        "https://quiz-library.internal" + path,
-        body
-          ? {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                ...(key ? { "Idempotency-Key": key } : {}),
-              },
-              body: JSON.stringify(body),
-            }
-          : {},
-      ),
-    );
+  const stub = env.QUIZ_LIBRARY.getByName(name);
+  return stub.fetch(new Request("https://quiz-library.internal" + path, body ? {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) },
+    body: JSON.stringify(body),
+  } : undefined));
+}
+
+export async function quizLibraryRequest(env, path, body, key, name) {
+  const r = await quizLibraryResponse(env, path, body, key, name);
+  if (!r) return null;
   const data = await r.json();
   if (!r.ok)
     throw Object.assign(

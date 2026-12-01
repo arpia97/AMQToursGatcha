@@ -1,6 +1,6 @@
 import { routeHref } from "./site-navigation.js";
 import { tourWinnerRewardDefault } from "./site-defaults.js";
-import { pickemVoteChart, pickemParticipationTag, pickemShare, pickemVoteVisibilityField } from "./pickem-votes.js?v=pickem-vote-visibility";
+import { pickemVoteChart, pickemParticipationTag, pickemShare, pickemVoteVisibilityField } from "./pickem-votes.js";
 import { pickemTeams } from "./tour-winner.js";
 import { deadlineFields, reopenPickemForm } from "./host-defaults.js";
 import { countdownMarkup } from "./countdown.js";

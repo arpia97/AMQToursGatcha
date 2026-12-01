@@ -1,7 +1,7 @@
-import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js?v=marketplace';
+import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js';
 import {songPoster} from './song-posters.js';
 
-import {songQuickActions,songCollectionButton,songAddButton} from './song-tiles.js?v=market-controls';
+import {songQuickActions,songCollectionButton,songAddButton} from './song-tiles.js';
 
 // Buying refreshes the wallet and remounts the shop. Retain each listing tab's
 // applied filters and page for this signed-in viewer across those renders.

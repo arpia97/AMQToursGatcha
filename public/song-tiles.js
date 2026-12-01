@@ -1,5 +1,5 @@
 import {musicVolume,setMusicVolume} from './music-volume.js';
-import {SONG_EXCHANGE_COST,SONG_SELL_PRICE} from './song-pack-rules.js?v=song-sell';
+import {SONG_EXCHANGE_COST,SONG_SELL_PRICE} from './song-pack-rules.js';
 import {songPoster} from './song-posters.js';
 import {cardActionIcon} from './card-quick-actions.js';
 
