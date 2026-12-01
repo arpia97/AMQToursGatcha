@@ -30,6 +30,7 @@ import { catalogProgressHTML } from "./catalog-progress.js";
 import { cardSizeControl, installCardSize } from "./card-preferences.js";
 import {
   cardSurface,
+  cardRoleTag,
   installCardSurfaces,
   syncCardFlags,
 } from "./card-surface.js";
@@ -755,19 +756,12 @@ function cardHTML(c, a = null, item = null, extraActions = "", { packResult = fa
     {
       level: level || 1,
       showLevel: !!level,
-      mineStatus: item?.mineStatus,
+      mineStatus: a?.mineStatus ?? item?.mineStatus,
       ...(item?.ownerFlags || cardFlags(c)),
       forTrade: !!(item?.ownerFlags?.forTrade ?? item?.for_trade ?? cardFlags(c).forTrade),
       protectedCard: !!(item?.ownerFlags?.protectedCard ?? item?.protected ?? cardFlags(c).protectedCard),
       wishlisted: !!(item?.ownerFlags?.wishlisted ?? cardFlags(c).wishlisted),
-      tag:
-        c.kind === "seiyuu"
-          ? "SEIYUU"
-          : c.role === "main"
-            ? "MAIN"
-            : c.role === "unknown"
-              ? "UNSORTED"
-              : "SUPPORTING",
+      tag: cardRoleTag(c),
       actions,
       meta,
       details: a?.extra_copies

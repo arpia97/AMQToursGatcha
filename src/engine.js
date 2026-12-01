@@ -22,7 +22,7 @@ import { CardTitles } from "./card-titles.js";
 import { Quiz } from "./quiz.js";
 import { installAnimeCompletion,noteCharacter } from './anime-completion.js';
 import { featuredSong,installSongbook } from "./songbook.js";
-import {addCollectionMineStatus,enhanceMineCard,installMine} from './credit-mine.js';
+import {addCollectionMineStatus,addListingMineStatus,enhanceMineCard,installMine} from './credit-mine.js';
 import {checkSongBuyer,listedSongName} from './song-market.js';
 import {installMusic,clearPlayerMusic} from './music.js';
 import { Friends } from "./friends.js";
@@ -1365,6 +1365,7 @@ export class Engine {
           ),
         ]
       : [];
+    addListingMineStatus(this, myListings);
     for (const listing of myListings) references.add(listing.card);
     const shop = this.all(
       "SELECT * FROM weekly_shop WHERE starts<=? AND ends>? AND buyer IS NULL ORDER BY id",

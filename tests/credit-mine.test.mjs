@@ -146,6 +146,19 @@ test('a marketplace sale transfers a worn base, its fresh spare stays behind, an
   assert.equal(cardWear(e,'a',card,'card',1),0);
   changeMine(e,'b',{card,op:'assign'});assert.equal(mineView(e,'b').shifts[0].debt,5.6);
 });
+test('Shop shows the fatigue of the listed copy and reflects recovery before purchase',()=>{
+  const {e,act,advance}=fixture(),card='community-mine0';
+  e.addCard('a',card);
+  act('assign',0);
+  advance(12*hour);
+  for(const variant of ['extra','card'])e.action('a','list-card',{card,variant,venue:'shop',price:1});
+  const statuses=()=>e.economy.market('shop','both',1,{sort:'oldest'},'b').items.map(l=>l.mineStatus);
+  assert.deepEqual(statuses(),[undefined,'Sad']);
+  advance(20*hour);
+  assert.deepEqual(statuses(),[undefined,'Tired']);
+  advance(40*hour);
+  assert.deepEqual(statuses(),[undefined,undefined]);
+});
 test('auction cancellation and trade settlement keep wear on the exact spare consumed in an upgrade',()=>{
   const {e,act,advance}=fixture(),card='community-mine0',other='community-mine1';
   e.addCard('b',card);act('assign',0);advance(8*hour);act('recall',0,{start:mineView(e,'a').shifts[0].start});

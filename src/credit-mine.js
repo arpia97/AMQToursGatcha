@@ -159,6 +159,17 @@ export function addCollectionMineStatus(e,player,items){
     if(status)item.mineStatus=status;
   }
 }
+// A listed copy rests from the moment its wear was captured in escrow.
+export function addListingMineStatus(e, listings) {
+  const now = e.now();
+  for (const listing of listings) {
+    const wear = listing.artwork && JSON.parse(listing.artwork).wear;
+    if (!wear) continue;
+    const debt = recover(e, wear.debt, wear.at, now);
+    const {status} = mineCondition(debt, listing.level);
+    if (status) listing.mineStatus = status;
+  }
+}
 function settleShift(e,row,now,recall){
   const {available,hits}=earned(e,row,now);
   if(recall&&row.ends===OPEN)store(e,row.player,row.card,0,debtAt(row,now));

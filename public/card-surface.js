@@ -3,6 +3,12 @@ import { cardFrameClass, cardAura } from "./card-frames.js";
 import { levelLabel } from "./card-values.js";
 import { rarityClass } from "./card-display.js";
 
+export function cardRoleTag(card) {
+  if (card.kind === "seiyuu") return "SEIYUU";
+  if (card.role === "main") return "MAIN";
+  return card.role === "unknown" ? "UNSORTED" : "SUPPORTING";
+}
+
 // Two-state presentation inspired by suleymanlaarabidev's Uiverse card.
 // Keep all clipping inside the frame so enhancement halos remain untouched.
 export function cardSurface(c, options, h) {

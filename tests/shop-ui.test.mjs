@@ -126,7 +126,9 @@ test("shop exposes enhanced instant quotes, fixed-price listings, withdrawals, a
   assert.match(html, /data-action="wishlist-toggle" data-id="a" aria-pressed="true"/);
   assert.match(html, /Card &lt;A>/);
   ui.shopSection = "market";
+  ui.marketData.items[0].mineStatus = "Despaired";
   html = shop.render();
+  assert.match(html, /class="card-tag">SUPPORTING<.*data-mood="Despaired"/);
   assert.match(html, /data-action="buy-listing"/);
   assert.match(html, /No listing fee or selling fee/);
   assert.match(html, /data-action="wishlist-toggle" data-id="a" aria-pressed="true"/);

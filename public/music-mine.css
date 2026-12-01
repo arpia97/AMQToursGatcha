@@ -186,11 +186,11 @@
 .mine-shift-rules div {display:grid;grid-template-columns:6rem minmax(0,1fr);gap:.6rem}
 .mine-shift-rules dt {font-weight:650}.mine-shift-rules dd {margin:0;color:var(--muted)}
 .collection-card-badges {
-  position:absolute;inset:6px 6px auto;z-index:3;display:flex;flex-flow:row-reverse wrap;
+  position:absolute;inset:6px 6px auto;z-index:3;display:flex;flex-direction:row-reverse;
   align-items:flex-start;gap:3px;pointer-events:none;container-type:inline-size;
 }
 .collection-card-labels {
-  display:inline-flex;align-items:stretch;gap:3px;margin-right:auto;white-space:nowrap;
+  display:flex;flex-direction:column;align-items:flex-start;gap:3px;margin-right:auto;white-space:nowrap;
 }
 .collection-card-badges .grade-badge,.collection-card-labels > :is(.collection-mine-status,.card-tag) {position:static}
 .collection-card-labels > :is(.collection-mine-status,.card-tag) {display:inline-flex;align-items:center;line-height:1.2;padding:3px 4px}

@@ -2,7 +2,7 @@ import {loginDay,streakReward,weeklyRewards,weeklySignInStarts} from "../public/
 import {lockSongListing,releaseSongListing,listedSongName,checkSongBuyer} from './song-market.js';
 import {receiveArtwork} from './card-gallery.js';
 import {transferCardState} from './transfer-card-state.js';
-import {receiveMineCard,takeMineBase} from './credit-mine.js';
+import {addListingMineStatus,receiveMineCard,takeMineBase} from './credit-mine.js';
 import { cardMatcher } from "../public/search.js";
 import { MARKET_SORTS, sortMarketItems } from "../public/market-sort.js";
 import { cardInvestment, MAX_CARD_LEVEL } from "../public/card-values.js";
@@ -1093,6 +1093,7 @@ export class Economy {
         (page - 1) * 40,
       );
     const items = rows.slice(0, 40);
+    addListingMineStatus(e, items);
     return {
       items,
       page,

@@ -2,7 +2,7 @@ import { collectorsButton } from "./card-collectors.js";
 import { cardQuickActions } from "./card-quick-actions.js";
 import { wishlistButton } from "./profile-cards-ui.js";
 import { marketSortControl } from "./market-sort.js";
-import { cardSurface } from "./card-surface.js";
+import { cardRoleTag, cardSurface } from "./card-surface.js";
 import { levelLabel } from "./card-values.js";
 import { roleBadge } from "./role-label.js";
 import { collectionView, collectionPage, reverseCardSortOptions } from "./card-display.js";
@@ -60,6 +60,8 @@ export function createShopUI(h, ui) {
       {
         level: l.level || 1,
         showLevel: l.level > 1,
+        tag: weekly ? "" : cardRoleTag(c),
+        mineStatus: l.mineStatus,
         meta: price,
         actions: `<p class="form-hint">${weekly ? (s.communityMarket?.active ? "Flash Selection · 1 Shared Copy" : "Weekly Selection · 1 Shared Copy") : `By <a href="${profileURL(l.seller)}">${e(l.seller_name || (mine ? s.me.name : l.seller))}</a> ${roleBadge(s.roles?.[l.seller])} · ${levelLabel(l.level)}`}</p>${l.extra_copies ? `<p class="form-hint">Includes ${n(l.extra_copies)} spare copies.</p>` : ""}<div class="card-price flash-card-price">${price}</div>${control}${collectorsButton(c, e)}${s.me ? wishlistButton(c, s.wishlist || [], e, s) : ""}`,
       },
