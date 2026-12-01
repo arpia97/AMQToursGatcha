@@ -2138,7 +2138,7 @@ dialog.batch-dialog { width: 836px; padding: 0; overflow: hidden; }
 .batch-review p { margin: 0; color: var(--muted); line-height: 1.5; }
 .batch-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 18px 22px; }
 .batch-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill,minmax(min(130px,100%),1fr)); gap: 12px; margin: 0; padding: 0; }
-.batch-card { overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: #171921; }
+.batch-card { --frame-surface: #171921; overflow: hidden; border: 2px solid var(--frame-colour, var(--border)); border-radius: 8px; background: var(--frame-surface); }
 .batch-portrait { position: relative; aspect-ratio: 5/6; overflow: hidden; background: radial-gradient(ellipse at center,#383c50,#242731); }
 .batch-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
 .batch-portrait .grade-badge { top: 6px; right: 6px; padding: 2px 5px; min-width: 22px; }

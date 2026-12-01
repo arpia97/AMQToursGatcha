@@ -1,3 +1,4 @@
+import { rarityClass } from "./card-display.js";
 import { levelLabel } from "./card-values.js";
 
 export function batchSaleReview(quote, mode, { cardBy, image, gradeBadge, escape, number }) {
@@ -13,7 +14,7 @@ export function batchSaleReview(quote, mode, { cardBy, image, gradeBadge, escape
     }
     const breakdown = [...levels].sort(([a],[b]) => b-a)
       .map(([level,count]) => count + " × " + levelLabel(level)).join(" · ");
-    return `<li class="batch-card"><div class="batch-portrait">${image(card)}${gradeBadge(card)}
+    return `<li class="batch-card enhancement-frame tier-${rarityClass(card.rarity)}"><div class="batch-portrait">${image(card)}${gradeBadge(card)}
       <span class="batch-count" aria-label="${item.count} copies">×${number(item.count)}</span></div>
       <div class="batch-caption"><strong>${escape(card.name)}</strong>
       ${breakdown ? `<small>${breakdown}</small>` : ""}

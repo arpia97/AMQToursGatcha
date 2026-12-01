@@ -155,7 +155,8 @@
     .hero-card,
     .trade-notice-portrait,
     .showcase-order-portrait,
-    .alchemy-material-slot
+    .alchemy-material-slot,
+    .batch-card
   ).enhancement-frame.tier-ag {
   border-color: transparent;
   background:
