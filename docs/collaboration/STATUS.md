@@ -1,5 +1,13 @@
 # Shared Status and Handoff
 
+## Featured song timestamps
+
+Source 26a2911 deployed to amqtours-gatcha as Worker fe482c73-e7aa-4641-baaa-8c09ced20492. Live stylesheet verified. Moved both timestamps down 4px. Verified the seek bar and play button remain centered at 375px and 1280px.
+
+## Mine fatigue on marketplace cards
+
+Deployed with 26a2911. All five live assets matched the release. Both public listing endpoints returned 40 items on the first page with no fatigue badges in those samples. Card fatigue sits below the role tag. Player sale and auction listings calculate the condition of the listed copy from its escrow snapshot when viewed. Browser checks passed for 16 desktop/mobile layouts. All 747 tests, syntax checks and the production dry build passed.
+
 ## Weekly sign-in header calendar
 
 Source df36be5 deployed to amqtours-gatcha as Worker 9ae1500e-31b0-4022-91c1-f97808adc783. Verified both live shells and their calendar scripts and styles. Local signed-in desktop and mobile fixtures opened the rewards panel on both sites. All 44 economy tests passed.
