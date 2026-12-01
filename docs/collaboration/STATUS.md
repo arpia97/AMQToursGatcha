@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Bottom music player layout
+
+Local commit `fce7de3` reserves space for player controls and scrolls overflowing track titles back and forth. Chrome verified identical player and control bounds for short and long metadata at 320, 640, 770, and 1300 pixels in the Songbook bar and floating dock. Reduced-motion behavior, syntax checks, and all 28 focused tests passed. Ready for deployment.
+
 ## Song tiles in Sell Cards
 
 Deployed `4258ef9` in Worker version `2cf68331-cc6b-449a-9f49-aa557760c71d`. The update aligns owned song tiles with marketplace artwork and separates the actions from the song information. Players can unprotect a song independently or confirm removal of protection as part of a marketplace, auction, or trade listing. Verified browser interactions at desktop and mobile sizes, transactional failure and retry behavior, all 761 tests, syntax checks, and the Worker dry build. All six changed public assets matched the release on the live Gacha site.
