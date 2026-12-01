@@ -206,7 +206,8 @@ const escape = (s) =>
       ],
   );
 const number = (n) => Number(n || 0).toLocaleString("en-US");
-const songbookUI=createSongbookUI({api,modal,escape,execute,balance:()=>state.me?.balance||0});
+const songbookUI=createSongbookUI({api,modal,escape,execute,balance:()=>state.me?.balance||0,
+  rememberCards,avatarHTML,profileURL:id=>profileURL(id),number});
 const musicUI=createMusicUI({api,modal,escape,toast,avatar:avatarHTML,rememberCards,routeHref});
 const profilePlayer=createFeaturedPlayer();
 installSongPreviews(toast);
@@ -4740,7 +4741,7 @@ document.addEventListener("change", (ev) => {
   }
   if (ev.target.id === "collector-friends-only") {
     const box=ev.target;
-    handleFeatureClick("card-collectors",{dataset:{id:box.dataset.card,view:box.dataset.view,page:"1",friends:box.checked?"1":"0"}}).catch(err=>toast(err.message,true));
+    handleFeatureClick(box.dataset.filterAction,{dataset:{...box.dataset,page:"1",friends:box.checked?"1":"0"}}).catch(err=>toast(err.message,true));
   }
   if (ev.target.id === "quiz-friends-only")quizUI.setFriendsOnly(ev.target.checked).catch(err=>toast(err.message,true));
   if (ev.target.matches('[data-answer-autolock]'))quizUI.setAutolock(ev.target.checked);

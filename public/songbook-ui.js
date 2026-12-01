@@ -1,4 +1,4 @@
-import {routeHref} from './site-navigation.js';
+import {collectionPeoplePanel} from './card-collectors.js';
 import {songListingForm} from './song-listing-form.js';
 import {DUPLICATE_NOTES,SONG_SELL_PRICE,SONG_EXCHANGE_COST,SONG_PACK_PRICE,SONG_PACK_SIZE} from './song-pack-rules.js';
 import {songTile} from './song-tiles.js';
@@ -6,7 +6,7 @@ import {songTile} from './song-tiles.js';
 import {quantityInput} from './quantity-input.js';
 
 const packArt = '<span class="song-pack-art" aria-hidden="true"><span class="song-pack-disc"></span><span class="song-pack-sleeve">✦</span></span>';
-const volumeControl = '<label class="song-preview-volume">Volume <input type="range" data-song-volume min="0" max="1" step=".05" value=".5"></label>';
+const volumeControl = '<label class="song-preview-volume">Volume <input type="range" data-song-volume min="0" max="1" step=".01" value=".5"></label>';
 
 export function songPackTile(catalogueHref){
   return `<section class="songbook-tile"><div><h2>Song Pack</h2><p>${SONG_PACK_SIZE} recordings per pack · ${DUPLICATE_NOTES} Note per duplicate</p><div class="song-pack-buttons"><button class="button" data-action="songbook-review">✦ ${SONG_PACK_PRICE} · Open pack</button><a class="button secondary" href="${catalogueHref}&amp;choose=1">Choose a song · ${SONG_EXCHANGE_COST} Notes</a><a class="text-button" href="${catalogueHref}">Song Catalogue</a></div></div>${packArt}</section>`;
@@ -16,7 +16,7 @@ export function songProgress({themes,inserts,linked}){
   if(!themes[1]&&!inserts[1])return '<small>No collectible songs are linked to this anime yet.</small>';
   return `<div class="songbook-progress"><strong>Songs · ${themes[0]} / ${themes[1]} OP &amp; ED</strong><progress aria-label="Opening and ending collection" max="${themes[1]||1}" value="${themes[0]}"></progress><small>Inserts · ${inserts[0]} / ${inserts[1]}</small></div>`;
 }
-export function createSongbookUI({api,modal,escape:e,execute,balance}){
+export function createSongbookUI({api,modal,escape:e,execute,balance,rememberCards,avatarHTML,profileURL,number}){
   let current={owned:false,series:'',q:'',page:1}, version='';
   let opening=null;
   const button=(action,label,attrs='')=>`<button class="button secondary" data-action="${action}" ${attrs}>${label}</button>`;
@@ -91,23 +91,22 @@ export function createSongbookUI({api,modal,escape:e,execute,balance}){
     if(action==='songbook-owned')return browse({owned:true,venue:t.dataset.venue||'shop'});
     if(action==='songbook-page')return browse({...current,page:Number(t.dataset.page)});
     if(action==='songbook-collection'){
-      const {id,index,listing,version,key,title,duplicate,group='owners'}=t.dataset;
+      const {id,index,listing,version,key,title,duplicate}=t.dataset;
+      const group=t.dataset.view==='wanted'?'wishlist':'owners',friends=t.dataset.friends||'0';
       const page=Number(t.dataset.page)||1;
       const identity=listing?{listing}:index===undefined?{id}:{index,version,key};
-      const attrs=Object.entries({...identity,title,duplicate}).map(([k,v])=>`data-${k}="${e(v)}"`).join(' ');
-      const switchView=(label,target,p=1,extra='')=>button(action,label,`${attrs} data-group="${target}" data-page="${p}" ${extra}`);
+      const attrs=Object.entries({...identity,title,duplicate}).filter(([,v])=>v!==undefined).map(([k,v])=>`data-${k}="${e(v)}"`).join(' ');
       modal('<p class="song-collection-loading" role="status">Loading collection…</p>');
       const placeholder=document.querySelector('.song-collection-loading');
       let data;
-      try{data=await api('songbook?'+new URLSearchParams({view:'collection',...identity,group,page}));}
+      try{data=await api('songbook?'+new URLSearchParams({view:'collection',...identity,group,page,friends}));}
       catch(err){if(placeholder?.isConnected)placeholder.textContent=err.message;return;}
       if(!placeholder?.isConnected||!placeholder.closest('dialog').open)return;
       const buy=index===undefined?'':button('songbook-choice',`Buy for ${SONG_EXCHANGE_COST} Notes`,attrs+(data.notes<SONG_EXCHANGE_COST?' disabled':''));
-      modal(`<header class="songbook-heading"><h2>${e(title)}</h2></header>
-        <nav class="songbook-tabs" aria-label="Song collection">${switchView('Owners','owners',1,`aria-pressed="${group==='owners'}"`)}${switchView('Wishlisted','wishlist',1,`aria-pressed="${group==='wishlist'}"`)}</nav>
-        <ul class="music-rows">${data.rows.map(row=>`<li><a href="${e(routeHref('player/'+encodeURIComponent(row.id)))}">${e(row.name)}</a></li>`).join('')||`<li>${group==='owners'?'No public owners yet.':'Nobody has wishlisted this song yet.'}</li>`}</ul>
-        ${page>1||data.hasMore?`<div class="songbook-pagination">${page>1?switchView('Previous',group,page-1):''} Page ${page} ${data.hasMore?switchView('Next',group,page+1):''}</div>`:''}
-        ${buy?`<footer class="songbook-footer">${notes(data.notes)}${buy}</footer>`:''}`);
+      rememberCards(data.cards);
+      const panel=collectionPeoplePanel(data,{escape:e,number,avatarHTML,profileURL,signedIn:true,
+        kind:'song',heading:e(title),identity:attrs,action});
+      modal(panel+(buy?`<footer class="songbook-footer">${notes(data.notes)}${buy}</footer>`:''),true);
       return;
     }
     if(action==='songbook-flag'){

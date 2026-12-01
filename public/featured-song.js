@@ -1,4 +1,5 @@
 import {playerIcon} from './music-player.js';
+import {musicVolume,audibleMusicVolume,setMusicVolume} from './music-volume.js';
 import {songPoster} from './song-posters.js';
 
 const autoplayKey='amqtours-profile-song-autoplay';
@@ -28,7 +29,7 @@ export function featuredSongPanel(song,own,e){
       <div class="featured-timeline"><input type="range" aria-label="Song position" min="0" max="1" value="0" step="0.1" data-seek disabled>
       <div><span data-elapsed>0:00</span><span data-length>—</span></div></div>
       <div class="featured-volume"><button type="button" aria-label="Mute featured song" data-mute>${playerIcon('volume')}</button>
-      <input type="range" aria-label="Featured song volume" min="0" max="1" step=".05" data-volume></div>
+      <input type="range" aria-label="Featured song volume" min="0" max="1" step=".01" data-volume></div>
     </div>${change}</section>`;
 }
 function clock(seconds){
@@ -41,9 +42,9 @@ export function createFeaturedPlayer(){
   const audio=new Audio();
   audio.hidden=true;
   audio.preload='metadata';
-  audio.volume=.5;
+  audio.volume=musicVolume();
   document.body.append(audio);
-  let panel=null, owner=null, source='', lastVolume=.5;
+  let panel=null, owner=null, source='';
   function paint(){
     if(!panel)return;
     const duration=Number.isFinite(audio.duration)?audio.duration:0;
@@ -81,16 +82,12 @@ export function createFeaturedPlayer(){
     panel.onclick=ev=>{
       if(ev.target.closest('[data-listen]')){if(audio.paused)play();else audio.pause();}
       if(ev.target.closest('[data-mute]')){
-        const turnOn=audio.muted||audio.volume===0;
-        audio.muted=!turnOn;
-        if(turnOn&&!audio.volume)audio.volume=lastVolume;
+        setMusicVolume(musicVolume()===0?audibleMusicVolume():0);
       }
     };
     panel.oninput=ev=>{
       if(ev.target.matches('[data-volume]')){
-        audio.volume=ev.target.valueAsNumber;
-        audio.muted=false;
-        if(audio.volume>0)lastVolume=audio.volume;
+        setMusicVolume(ev.target.valueAsNumber);
       }
       if(ev.target.matches('[data-seek]')&&Number.isFinite(audio.duration))audio.currentTime=ev.target.valueAsNumber;
       paint();
@@ -99,6 +96,7 @@ export function createFeaturedPlayer(){
     if(changed&&autoplayEnabled())play();
   }
   for(const name of ['timeupdate','loadedmetadata','durationchange','pause','ended','volumechange','error'])audio.addEventListener(name,paint);
+  window.addEventListener('music-volume-change',()=>{audio.volume=musicVolume();paint();});
   audio.addEventListener('play',()=>{
     paint();
     document.dispatchEvent(new CustomEvent('music-playback-start',{detail:audio}));

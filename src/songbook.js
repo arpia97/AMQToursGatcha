@@ -202,12 +202,18 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
         if(!aliases.length)fail('Choose a song you own.',404);
       }
       aliases=equivalentAliases(aliases);
-      const wanted=params.get('group')==='wishlist';
-      const rows=e.all(`SELECT p.id,COALESCE(p.display_name,p.name) AS name FROM
-        (SELECT DISTINCT player FROM ${wanted?'songbook_wishlist':'songbook_alias'} WHERE alias IN (SELECT value FROM json_each(?))) a
-        JOIN players p ON p.id=a.player ${wanted?'':'WHERE COALESCE(p.private_collection,0)=0'}
-        ORDER BY name COLLATE NOCASE,p.id LIMIT 26 OFFSET ?`,JSON.stringify(aliases),(page-1)*25);
-      return {rows:rows.slice(0,25),hasMore:rows.length>25,notes:notes(e,player)};
+      const view=params.get('group')==='wishlist'?'wanted':'owned', friendsOnly=params.get('friends')==='1';
+      const scope=e.friends.filter('p.id',player,friendsOnly);
+      const people=kind=>`FROM (SELECT DISTINCT player FROM ${kind==='wanted'?'songbook_wishlist':'songbook_alias'} WHERE alias IN (SELECT value FROM json_each(?))) a
+        JOIN players p ON p.id=a.player WHERE ${kind==='wanted'?'1':'COALESCE(p.private_collection,0)=0'}${scope.sql}`;
+      const args=[JSON.stringify(aliases),...scope.args];
+      const counts=e.one(`SELECT (SELECT count(*) ${people('owned')}) AS owned,(SELECT count(*) ${people('wanted')}) AS wanted`,...args,...args);
+      const all=e.all(`SELECT p.id,COALESCE(p.display_name,p.name) AS name,p.avatar_card,p.avatar_crop,
+        (SELECT level FROM inventory i WHERE i.player=p.id AND i.card=p.avatar_card) AS avatar_level ${people(view)}
+        ORDER BY name COLLATE NOCASE,p.id LIMIT 26 OFFSET ?`,...args,(page-1)*25);
+      const rows=all.slice(0,25);
+      return {rows,counts,view,page,friendsOnly,hasMore:all.length>25,notes:notes(e,player),
+        cards:e.catalogStore.cards(rows.map(p=>p.avatar_card).filter(Boolean))};
     }
     const filters=songFilters(url.searchParams);
     const series=url.searchParams.get('series');

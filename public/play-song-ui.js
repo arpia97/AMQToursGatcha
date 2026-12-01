@@ -1,3 +1,4 @@
+import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
 import {playSongProgressHTML} from './play-song-progress.js';
 import {POTATO_FORMAT,POTATO_COOP,isPotato,isPotatoCoop,potatoLabel,canAnswerPotato} from './hot-potato.js';
 import {potatoTeams,potatoTurn} from './hot-potato-ui.js';
@@ -98,7 +99,13 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
   function selectField(field){selectedField=field;if(match?.format==='1-team')try{localStorage.setItem('amqtours-1team-field',field);}catch{}}
   function savedServer(){try{const saved=localStorage.getItem('amqtours-quiz-server');if(['EU','NAE','NAW'].includes(saved))server=saved;}catch{}}
   savedServer();
-  function savedVolume(){try{const value=localStorage.getItem('amqtours-quiz-volume');if(value!==null&&Number.isFinite(Number(value)))volume=Math.min(100,Math.max(0,Math.round(Number(value))));}catch{}audio.volume=volume/100;}
+  function applyVolume(level){
+    volume=Math.round(level*100);audio.volume=level;
+    const slider=root.querySelector('#sa-volume');
+    if(slider){slider.value=volume;root.querySelector('#sa-volume-value').textContent=volume+'%';}
+  }
+  function savedVolume(){applyVolume(gameplayVolume());}
+  window.addEventListener('music-volume-change',()=>applyVolume(musicVolume()));
   savedVolume();audio.preload='auto';
   const volumeHTML=()=>'<label class="quiz-volume-control sa-volume">Volume<input id="sa-volume" type="range" min="0" max="100" step="1" value="'+volume+'" aria-label="Game Volume"><output id="sa-volume-value">'+volume+'%</output></label>';
   const player=()=>match?.players.find(p=>p.id===match.me);
@@ -1113,7 +1120,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
       root.querySelector('[data-lobby-action=settings]').disabled=false;
       root.querySelector('[data-lobby-action=start]').disabled=true;
     }
-    if(event.target.id==='sa-volume'){volume=Math.min(100,Math.max(0,Number(event.target.value)||0));audio.volume=volume/100;root.querySelector('#sa-volume-value').textContent=volume+'%';try{localStorage.setItem('amqtours-quiz-volume',String(volume));}catch{}return;}const field=event.target.dataset.saField;if(!field)return;draft[field]=event.target.value;delete chosen[field];timeoutSuggestions.delete(field);findSuggestions(field,draft[field]);scheduleDraft();});
+    if(event.target.id==='sa-volume'){setMusicVolume(Number(event.target.value)/100);return;}const field=event.target.dataset.saField;if(!field)return;draft[field]=event.target.value;delete chosen[field];timeoutSuggestions.delete(field);findSuggestions(field,draft[field]);scheduleDraft();});
   root.addEventListener('focusin',event=>{
     const field=event.target.dataset.saField;
     if(field&&field!==searchKind){hideSuggestions();searchKind=field;}

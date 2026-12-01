@@ -364,6 +364,12 @@ test('song listings isolate card categories and transfer exactly once on purchas
   assert.deepEqual(owners.rows.map(row=>row.id),['p']);
   const wishes=await buyer('songbook?view=collection&group=wishlist&listing='+listing);
   assert.deepEqual(wishes.rows.map(row=>row.id),['q']);
+  assert.deepEqual({...wishes.counts},{owned:1,wanted:1});
+  assert.deepEqual({...((await buyer('songbook?view=collection&listing='+listing+'&friends=1')).counts)},{owned:0,wanted:0});
+  e.run("INSERT INTO player_friends(player,friend,created) VALUES('q','p',?)",e.now());
+  const friends=await buyer('songbook?view=collection&listing='+listing+'&friends=1');
+  assert.deepEqual(friends.rows.map(row=>row.id),['p']);
+  assert.deepEqual({...friends.counts},{owned:1,wanted:0});
   await assert.rejects(buyer('songbook-flag',{listing,flag:'favorite',enabled:true}),/own/);
   await buyer('songbook-flag',{listing,flag:'wishlist',enabled:false});
   const before=e.player('p').balance,b={listing:fixed.listing};

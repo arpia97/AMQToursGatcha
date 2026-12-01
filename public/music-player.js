@@ -28,7 +28,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
       <button type="button" data-control="previous"></button><button type="button" data-control="listen"></button><button type="button" data-control="party" hidden></button><button type="button" data-control="next">Next</button>
       <button type="button" data-control="close" aria-label="Stop playback">×</button>
     </div>
-    <div class="music-player-volume" role="group" aria-label="Volume"><button type="button" data-control="sound"></button><input aria-label="Volume" type="range" data-control="volume" min="0" max="1" step=".05" value=".5"></div>`;
+    <div class="music-player-volume" role="group" aria-label="Volume"><button type="button" data-control="sound"></button><input aria-label="Volume" type="range" data-control="volume" min="0" max="1" step=".01" value=".5"></div>`;
   document.body.append(dock);
   const control=id=>dock.querySelector('[data-control="'+id+'"]');
   const seek=control('seek');

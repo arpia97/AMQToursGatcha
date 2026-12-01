@@ -1,3 +1,4 @@
+import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
 import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js?v=chanting';
 import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=eligible-decades';
 import {imageControl, tableImageData, copySongImage} from './song-list-image.js';
@@ -142,17 +143,14 @@ export function createQuizUI({
     bank = null,
     timeoutAttempted = false,
     errorMessage = "";
-  let volume = 30;
   try {
     storage = storage || globalThis.localStorage;
     favoritesFirst = storage?.getItem("amqtours-quiz-favorites-first") === "1";
     hidePerfect = storage?.getItem("amqtours-quiz-hide-perfect") === "1";
     const savedServer = storage?.getItem("amqtours-quiz-server");
     if (QUIZ_SERVERS.includes(savedServer)) server = savedServer;
-    const saved = storage?.getItem("amqtours-quiz-volume");
-    if (saved !== null && saved !== undefined && Number.isFinite(Number(saved)))
-      volume = Math.min(100, Math.max(0, Math.round(Number(saved))));
   } catch {}
+  let volume = Math.round(gameplayVolume(storage)*100);
   const monotonicNow = () => (time.monotonicNow || time.now)();
   const serverNow = () => serverAnchor
     ? serverAnchor.server + monotonicNow() - serverAnchor.local
@@ -1163,16 +1161,21 @@ export function createQuizUI({
     highlight = -1;
     drawSuggestions(input);
   }
-  function setVolume(value) {
+  function applyVolume(value) {
     volume = Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
     eventQuiz.setVolume(volume);
     if (audio) audio.volume = volume / 100;
     if (upcoming?.element) upcoming.element.volume = volume / 100;
     const label = document.getElementById("quiz-volume-value");
     if (label) label.textContent = volume + "%";
-    try {
-      storage?.setItem("amqtours-quiz-volume", String(volume));
-    } catch {}
+    const slider = document.getElementById("quiz-volume");
+    if (slider) slider.value = volume;
+  }
+  globalThis.window?.addEventListener?.('music-volume-change',()=>applyVolume(Math.round(musicVolume()*100)));
+  function setVolume(value) {
+    const percent=Math.min(100,Math.max(0,Math.round(Number(value)||0)));
+    setMusicVolume(percent/100,storage);
+    if(volume!==percent)applyVolume(percent);
   }
   function showError(error) {
     errorMessage = error.message || String(error);

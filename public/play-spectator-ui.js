@@ -1,3 +1,4 @@
+import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
 import {playSongProgressHTML} from './play-song-progress.js';
 import {potatoTeams} from './hot-potato-ui.js';
 import {openMatchChat} from './play-match-chat.js';
@@ -59,8 +60,9 @@ export function watchPlayMatch({root,api,apiBase,title,id,viewer,donator,esc,ani
   try{
     const stored=localStorage.getItem('amqtours-quiz-server');
     if(['EU','NAE','NAW'].includes(stored))server=stored;
-    updateVolume(localStorage.getItem('amqtours-quiz-volume')??30);
-  }catch{updateVolume(30);}
+  }catch{}
+  updateVolume(Math.round(gameplayVolume()*100));
+  window.addEventListener('music-volume-change',()=>updateVolume(Math.round(musicVolume()*100)),{signal:controller.signal});
 
   function setMarkup(selector,html){
     const node=board.querySelector(selector);
@@ -134,8 +136,7 @@ export function watchPlayMatch({root,api,apiBase,title,id,viewer,donator,esc,ani
   }
   root.addEventListener('input',event=>{
     if(event.target!==slider)return;
-    updateVolume(slider.value);
-    try{localStorage.setItem('amqtours-quiz-volume',slider.value);}catch{}
+    setMusicVolume(Number(slider.value)/100);
   },{signal:controller.signal});
   root.addEventListener('click',event=>{
     const copy = event.target.closest('.broadcast-history [data-copy-song-image]');
