@@ -101,7 +101,7 @@ export class Trades {
     if (b.expectedLevel !== level)
       fail("This card changed. Choose it again before trading.", 409);
     const artwork=transferCardState(this.e,player,card,variant,item.copies);
-    return { card, artwork, level: this.e.economy.take(player, card, variant, {escrow:true}) };
+    return { card, artwork, level: this.e.economy.take(player, card, variant, {escrow:true,expectedCompanion:b.expectedCompanion}) };
   }
   takeSong(player, id) {
     const card = lockSongListing(this.e, player, id);

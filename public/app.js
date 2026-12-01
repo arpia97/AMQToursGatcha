@@ -4229,8 +4229,8 @@ async function handleFeatureClick(a, t) {
     }
     if (a === "listing-venue") {
       const variant =
-        $("#listing-form [name=variant]")?.value ||
-        $("#instant-sell-form [name=variant]")?.value;
+        $("#listing-form")?.elements.variant?.value ||
+        $("#instant-sell-form")?.elements.variant?.value;
       listingForm(t.dataset.id, t.dataset.venue, variant);
       return true;
     }
@@ -4404,6 +4404,7 @@ async function handleFeatureSubmit(f, b) {
           card: b.card,
           variant: b.variant,
           expectedLevel: level,
+          ...(b.expectedCompanion ? {expectedCompanion:b.expectedCompanion} : {}),
         },
         null,
         f,
@@ -4419,6 +4420,7 @@ async function handleFeatureSubmit(f, b) {
       {
         card: b.card,
         variant: b.variant,
+        ...(b.expectedCompanion ? {expectedCompanion:b.expectedCompanion} : {}),
         venue: b.venue,
         price: Number(b.price),
         ...(b.venue === "auction" ? { hours: Number(b.hours) } : {}),

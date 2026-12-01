@@ -154,6 +154,57 @@ test('a second copy reaches MAX in inventory while the original stays equipped a
   assert.equal(e.state('p').inventory[0].unlockedImages,0);
 });
 
+test("MAX listing picker compares copies and escrows the chosen artwork and wear", t => {
+  const {e,act}=fixture(t);
+  const card="community-00";
+  for (const owner of ["p","q"]) {
+    e.addCard(owner,card);
+    e.run("UPDATE inventory SET level=6 WHERE player=? AND card=?",owner,card);
+  }
+  e.run("INSERT INTO player_portraits VALUES(?,?,?)","p",card,"primary-art");
+  const artwork=JSON.stringify({images:["other-art"],selected:"other-art",wear:{debt:40,at:e.now()}});
+  const id="copy:test-max";
+  e.run("INSERT INTO enhanced_copies VALUES(?,?,?,?,?,?)","p",card,id,6,15,artwork);
+  const item=e.state("p").inventory.find(row=>row.card===card);
+  assert.equal(item.enhancedCopies[0].portrait,"other-art");
+  assert.equal(item.enhancedCopies[0].unlockedImages,1);
+  assert.ok(item.enhancedCopies[0].mineStatus);
+  for (const venue of ["shop","auction","trade","store"]) {
+    const form=listingModalHTML({card:e.catalogStore.card(card),item,venue});
+    assert.equal((form.match(/type="radio"/g)||[]).length,2);
+    assert.doesNotMatch(form,/ checked/);
+    assert.match(form,/Copy 1 · MAX/);
+    assert.match(form,/other-art/);
+    assert.match(form,new RegExp(item.enhancedCopies[0].mineStatus));
+  }
+  act("list-card",{venue:"shop",card,variant:id,price:1});
+  const listing=e.one("SELECT * FROM market_listings WHERE seller='p'");
+  assert.equal(JSON.parse(listing.artwork).selected,"other-art");
+  assert.equal(JSON.parse(listing.artwork).wear.debt,40);
+  assert.throws(()=>act("trade-list",{card,variant:"card",expectedLevel:6,expectedCompanion:id}),/no longer/);
+  assert.equal(e.state("p").inventory[0].unlockedImages,1);
+  e.wallet("q",1,"test");
+  e.action("q","buy-listing",{listing:listing.id});
+  const buyer=e.state("q").inventory.find(row=>row.card===card);
+  assert.equal(buyer.level,6);
+  assert.equal(buyer.copies,1);
+  assert.equal(buyer.enhancedCopies[0].portrait,"other-art");
+  assert.equal(buyer.enhancedCopies[0].mineStatus,item.enhancedCopies[0].mineStatus);
+  const second = buyer.enhancedCopies[0].id;
+  const primaryListing = {card, variant:"card", expectedCompanion:second, expectedLevel:6};
+  e.action("q","trade-list",primaryListing);
+  const promoted = e.state("q").inventory.find(row=>row.card===card);
+  assert.equal(promoted.portrait,"other-art");
+  assert.equal(promoted.mineStatus,item.enhancedCopies[0].mineStatus);
+  assert.throws(()=>e.action("q","trade-list",primaryListing),/no longer/);
+  const trade = e.one("SELECT id FROM trade_listings WHERE seller='q'");
+  e.action("q","trade-cancel",{listing:trade.id});
+  assert.equal(e.state("q").inventory[0].enhancedCopies.length,1);
+  // Older listings can contain a MAX card without a separate-copy flag.
+  e.economy.acquire("q",card,6);
+  assert.equal(e.state("q").inventory[0].enhancedCopies.length,2);
+});
+
 test("failed enhancement cannot award a title or consume copies", (t) => {
   const { e, act } = fixture(t);
   e.addCard("p", "community-00");

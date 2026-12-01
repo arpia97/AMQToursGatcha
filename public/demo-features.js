@@ -909,6 +909,8 @@ export function demoFeatures(d, path, b) {
     const i = s.inventory.find((i) => i.card === id);
     if (!i) throw Error("You do not own that card.");
     if (i.protected) throw Error("This card is protected. Unprotect it first.");
+    if (variant === 'card' && b?.expectedCompanion && !i.enhancedCopies?.some(copy=>copy.id===b.expectedCompanion))
+      throw Error("This copy is no longer in your collection. Refresh and choose again.");
     if (variant?.startsWith('copy:')) {
       const index = i.enhancedCopies?.findIndex(copy=>copy.id===variant) ?? -1;
       if(index<0) throw Error('That copy is unavailable.');
@@ -1036,16 +1038,17 @@ export function demoFeatures(d, path, b) {
     for (const c of rows) {
       const i = s.inventory.find((i) => i.card === c.card),
         same = rows.filter((x) => x.card === c.card);
+      const listedCopy = !l && i?.enhancedCopies?.find(copy=>copy.id === c.variant);
       if (
         !i ||
         i.protected ||
-        !["extra", "card"].includes(c.variant) ||
+        (!listedCopy && !["extra", "card"].includes(c.variant)) ||
         same.length > i.copies ||
         same.filter((x) => x.variant === "card").length > 1 ||
         same.filter((x) => x.variant === "extra").length > i.copies - 1
       )
         throw Error("Not enough unprotected copies.");
-      if (c.expectedLevel !== (c.variant === "extra" ? 1 : i.level))
+      if (c.expectedLevel !== (c.variant === "extra" ? 1 : listedCopy?.level ?? i.level))
         throw Error("The selected card changed.");
     }
     const credits =
@@ -1057,7 +1060,7 @@ export function demoFeatures(d, path, b) {
       s.balance -= credits;
     }
     const held = new Array(rows.length);
-    for (const variant of ["extra", "card"])
+    for (const variant of (l ? ["extra", "card"] : [b.variant]))
       rows.forEach((c, index) => {
         if (c.variant === variant)
           held[index] = { card: c.card, level: take(c.card, c.variant) };

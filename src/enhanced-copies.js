@@ -1,6 +1,6 @@
 import { fail } from './engine.js';
 import { enhancementCost, MAX_CARD_LEVEL, MIN_TITLE_UPGRADE_CARDS } from '../public/card-values.js';
-import { spareWear, restingWear, fatigueCapacity } from './credit-mine.js';
+import { spareWear, restingWear, fatigueCapacity, mineCondition } from './credit-mine.js';
 
 export function installEnhancedCopies(e) {
   e.run('CREATE TABLE IF NOT EXISTS enhanced_copies(player TEXT NOT NULL, card TEXT NOT NULL, id TEXT NOT NULL, level INTEGER NOT NULL, spent INTEGER NOT NULL, artwork TEXT, PRIMARY KEY(player,card,id))');
@@ -11,9 +11,16 @@ export function installEnhancedCopies(e) {
 export function withEnhancedCopies(e, player, items) {
   if (!items.length) return items;
   const byCard = new Map(items.map(i => [i.card, i]));
-  for (const {card,id,level} of e.all('SELECT card,id,level FROM enhanced_copies WHERE player=? ORDER BY rowid', player)) {
+  for (const {card,id,level,artwork} of e.all('SELECT card,id,level,artwork FROM enhanced_copies WHERE player=? ORDER BY rowid', player)) {
     const item = byCard.get(card);
-    if (item) (item.enhancedCopies ||= []).push({id,level});
+    if (!item) continue;
+    const data = JSON.parse(artwork || '{}');
+    const copy = {id, level};
+    if (data.images?.length) copy.unlockedImages = data.images.length;
+    if (data.selected) copy.portrait = data.selected;
+    const status = mineCondition(restingWear(e, data.wear), level).status;
+    if (status) copy.mineStatus = status;
+    (item.enhancedCopies ||= []).push(copy);
   }
   return items;
 }

@@ -1048,6 +1048,14 @@ dialog.listing-modal {
   margin-top: 0;
   gap: 14px;
 }
+.listing-copies {display:grid;gap:6px;min-width:0;margin:0;padding:0;border:0}
+.listing-copies legend {margin-bottom:6px}
+.listing-copies .listing-copy {display:flex;align-items:center;gap:10px;margin:0;padding:8px 10px;border:1px solid var(--border,#414653);border-radius:6px;cursor:pointer}
+.listing-copy:has(:checked) {background:#a6dfc414;border-color:#a6dfc4}
+.listing-copy input[type=radio] {width:16px;height:16px;flex:none;margin:0}
+.listing-copy img {width:30px;height:40px;object-fit:cover;border-radius:3px}
+.listing-copy span {display:grid;gap:2px}
+.listing-copy small {opacity:.8}
 .listing-content .form-hint {
   margin: 0;
 }

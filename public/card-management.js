@@ -57,7 +57,7 @@ export function batchSaleQuote(inventory, cardBy, filters) {
           level: i.level,
           rarity: i.c.rarity || "Pending",
           count,
-          ...(enhanced.length ? {enhancedCopies:enhanced} : {}),
+          ...(enhanced.length ? {enhancedCopies:enhanced.map(({id,level})=>({id,level}))} : {}),
           price: enhanced.reduce((sum,copy)=>sum+instantSalePrice(i.c,copy.level),0) +
             instantSalePrice(i.c, 1) * (i.copies - 1) +
             (mode === "all" ? instantSalePrice(i.c, i.level) : 0),

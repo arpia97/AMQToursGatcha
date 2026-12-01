@@ -1,4 +1,5 @@
 import {
+  MAX_CARD_LEVEL,
   instantSalePrice,
   levelLabel,
   cardInvestment,
@@ -17,8 +18,10 @@ export function listingModalHTML({
   const currentVenue = ["shop", "auction", "trade", "store"].includes(venue)
     ? venue
     : "shop";
-  const chosenVariant = variant || (item.copies > 1 ? "extra" : "card");
   const enhanced = item.enhancedCopies || [];
+  const maxCopies = enhanced.filter(copy => copy.level === MAX_CARD_LEVEL);
+  const chooseCopy = maxCopies.length + Number(item.level === MAX_CARD_LEVEL) >= 2;
+  const chosenVariant = variant || (chooseCopy ? "" : item.copies > 1 ? "extra" : "card");
   const level = chosenVariant === "extra" ? 1 : enhanced.find(copy=>copy.id===chosenVariant)?.level ?? item.level;
   const price = instantSalePrice(c, level);
 
@@ -30,7 +33,26 @@ export function listingModalHTML({
     `<button class="tab ${currentVenue === "store" ? "active" : ""}" data-action="listing-venue" data-id="${escape(c.id)}" data-venue="store">Sell to Store</button>` +
     `</div>`;
 
-  const copySelect = (label) =>
+  function copyPicker(label) {
+    const choices = [
+      {...item, id:"card", label:"Copy 1"},
+      ...enhanced.map((copy,index)=>({...copy, label:"Copy " + (index+2)})),
+    ];
+    if (item.copies > 1) choices.push({id:"extra",label:"Extra copy",level:1});
+    const rows = choices.map(copy => {
+      const portrait = copy.portrait || c.image;
+      const images = copy.unlockedImages || 0;
+      const details = copy.id === "extra" ? "Level 1 spare" :
+        (copy.id === "card" ? "Primary · " : "") + images + " alt image" + (images === 1 ? "" : "s") + " · " + (copy.mineStatus || "Rested");
+      return `<label class="listing-copy"><input type="radio" name="variant" value="${escape(copy.id)}" ${copy.id===chosenVariant?"checked":""} required>
+        ${portrait ? `<img src="${escape(portrait)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
+        <span><strong>${escape(copy.label)} · ${levelLabel(copy.level)}</strong><small>${escape(details)}</small></span></label>`;
+    }).join("");
+    return `<fieldset class="listing-copies"><legend>${label}</legend>${rows}</fieldset>
+      <input type="hidden" name="expectedCompanion" value="${escape(maxCopies[0].id)}">`;
+  }
+
+  const copySelect = (label) => chooseCopy ? copyPicker(label) :
     `<label>${label}<select name="variant">` +
     (item.copies > 1
       ? `<option value="extra" ${chosenVariant === "extra" ? "selected" : ""}>Extra copy · Lv. 1</option>`
@@ -43,7 +65,7 @@ export function listingModalHTML({
   let form = "";
 
   if (currentVenue === "store") {
-    heading = `<h2>Sell to Store</h2><p>Receive <strong class="money">✦ ${number(price)} credits</strong> immediately. This consumes the selected copy permanently.</p>`;
+    heading = !chosenVariant ? `<h2>Sell to Store</h2><p>Choose the copy to see its sale price.</p>` : `<h2>Sell to Store</h2><p>Receive <strong class="money">✦ ${number(price)} credits</strong> immediately. This consumes the selected copy permanently.</p>`;
     form =
       `<form id="instant-sell-form" class="stack">` +
       `<input type="hidden" name="card" value="${escape(c.id)}">` +
@@ -53,7 +75,7 @@ export function listingModalHTML({
       copySelect("Copy to sell") +
       `<p class="form-hint">50% of the shop rarity price for ${escape(c.rarity || "Pending")} × ${number(cardInvestment(level))} invested card${level === 1 ? "" : "s"}. ${chosenVariant === "card" && item.copies > 1 ? "Other copies keep their levels." : ""} Pending uses the D price. Sale proceeds do not increase Cumulative earned credits.</p>` +
       `<div class="form-error" role="alert"></div>` +
-      `<button class="button full" type="submit">Sell permanently for ✦ ${number(price)}</button>` +
+      `<button class="button full" type="submit" ${chosenVariant ? "" : "disabled"}>${chosenVariant ? "Sell permanently for ✦ " + number(price) : "Choose a copy"}</button>` +
       `</form>`;
   } else if (currentVenue === "trade") {
     heading = `<h2>List for Trade</h2><p>${escape(c.name)} · your enhanced card keeps its level.</p>`;

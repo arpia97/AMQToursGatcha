@@ -428,8 +428,8 @@ export class Economy {
       ),
       highest = Math.max(current?.level || 1, level);
     const transferred = artwork && JSON.parse(artwork);
-    if (current && transferred?.separate && level>1) {
-      saveEnhancedCopy(this.e,player,card,level,artwork,transferred.upgrader===player ? transferred.spent || 0 : 0);
+    if (current && level > 1 && (transferred?.separate || (level === MAX_CARD_LEVEL && current.level === MAX_CARD_LEVEL))) {
+      saveEnhancedCopy(this.e,player,card,level,artwork,transferred?.upgrader===player ? transferred.spent || 0 : 0);
       if(extraCopies) this.e.addCard(player,card,extraCopies);
       return;
     }
@@ -454,7 +454,7 @@ export class Economy {
     receiveArtwork(this.e,player,card,artwork,current?.level>=MAX_CARD_LEVEL);
     if(!current)noteCharacter(this.e,player,card);
   }
-  take(player, id, variant, { escrow = false } = {}) {
+  take(player, id, variant, { escrow = false, expectedCompanion } = {}) {
     const e = this.e,
       item = e.one(
         "SELECT * FROM inventory WHERE player=? AND card=?",
@@ -483,7 +483,11 @@ export class Economy {
       );
       return 1;
     }
+    // Listing the base promotes the highest-level spare. A stale picker must
+    // never silently list the promoted card in place of the previous base.
     const replacement = e.one('SELECT * FROM enhanced_copies WHERE player=? AND card=? ORDER BY level DESC,rowid LIMIT 1',player,id);
+    if (expectedCompanion && replacement?.id !== expectedCompanion)
+      fail('This copy is no longer in the same collection slot. Refresh and choose again.',409);
     if (replacement) {
       takeMineBase(e,player,id,1);
       // Passing through level one clears artwork belonging to the outgoing base.
@@ -781,7 +785,7 @@ export class Economy {
           "This card’s rarity, level or sale value changed. Refresh and review the new price.",
           409,
         );
-      this.take(player, id, variant);
+      this.take(player, id, variant, {expectedCompanion:b.expectedCompanion});
       e.wallet(
         player,
         price,
@@ -905,7 +909,7 @@ export class Economy {
       const variant = b.variant || "extra";
       this.consumeRelist(player,this.listingKey({kind:c.kind,card:id}),true);
       const artwork = song?null:transferCardState(e,player,id,variant);
-      const level = song?1:this.take(player,id,variant,{escrow:true});
+      const level = song?1:this.take(player,id,variant,{escrow:true,expectedCompanion:b.expectedCompanion});
       if (venue === "shop")
         e.run(
           "INSERT INTO market_listings(seller,card,kind,level,price,created,artwork) VALUES(?,?,?,?,?,?,?)",

@@ -114,6 +114,7 @@ export function createShopUI(h, ui) {
         ? `<div class="card-grid shop-card-grid paged-twentyfour-grid">${data.items
             .map((item) => {
               const c = item.c,
+                count = item.copies + (item.enhancedCopies?.length || 0),
                 extra = item.copies > 1,
                 level = extra ? 1 : item.level;
               const wanted = f.sort?.startsWith("wishlisted") && f.wishlistCounts
@@ -124,8 +125,8 @@ export function createShopUI(h, ui) {
                   level: item.level,
                   unlockedImages: item.unlockedImages,
                   showLevel: true,
-                  meta: `${n(item.copies)} ${item.copies === 1 ? "Copy" : "Copies"}${item.protected ? " · Protected" : ""}${wanted == null ? "" : " · " + n(wanted) + (wanted === 1 ? " wishlist" : " wishlists")}`,
-                  actions: `<p class="form-hint">${item.protected ? "🔒 Protected · " : ""}${n(item.copies)} ${item.copies === 1 ? "copy" : "copies"} · ${extra ? "extra Lv. 1 copy selected" : "your " + levelLabel(item.level) + " card"}</p>${btn("Sell now · ✦ " + n(instantSalePrice(c, level)), "instant-sell", `data-id="${e(c.id)}" ${item.protected ? "disabled" : ""}`, "secondary")}${btn("List for sale", "sell-card", `data-id="${e(c.id)}" ${item.protected ? "disabled" : ""}`, "mint")}${collectorsButton(c,e)}${cardQuickActions(c, {wishlist: s.wishlist?.includes(c.id) ?? false, protect: !!item.protected, trade: !!item.for_trade, favorite: s.cardFavorites?.includes(c.id) ?? false}, e)}`,
+                  meta: `${n(count)} ${count === 1 ? "Copy" : "Copies"}${item.protected ? " · Protected" : ""}${wanted == null ? "" : " · " + n(wanted) + (wanted === 1 ? " wishlist" : " wishlists")}`,
+                  actions: `<p class="form-hint">${item.protected ? "🔒 Protected · " : ""}${n(count)} ${count === 1 ? "copy" : "copies"} · ${item.enhancedCopies?.length ? "choose a copy to list" : extra ? "extra Lv. 1 copy selected" : "your " + levelLabel(item.level) + " card"}</p>${btn("Sell now · ✦ " + n(instantSalePrice(c, level)), "instant-sell", `data-id="${e(c.id)}" ${item.protected ? "disabled" : ""}`, "secondary")}${btn("List for sale", "sell-card", `data-id="${e(c.id)}" ${item.protected ? "disabled" : ""}`, "mint")}${collectorsButton(c,e)}${cardQuickActions(c, {wishlist: s.wishlist?.includes(c.id) ?? false, protect: !!item.protected, trade: !!item.for_trade, favorite: s.cardFavorites?.includes(c.id) ?? false}, e)}`,
                 },
                 h,
               );
