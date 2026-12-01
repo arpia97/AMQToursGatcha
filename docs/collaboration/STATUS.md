@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Winter Jam leaderboards
+
+Pushed 93c4a8f and deployed Worker 4fb780d8-c0f8-48ba-bce3-90885e4f2f84. Each song and difficulty keeps a top 20 and personal rank from completed, server-scored input replays. Verified a full Hard chart through the results and leaderboard modal in local Chrome, and checked that Easy stayed empty. The full suite passed 759 tests. Verified all four changed live assets and signed-out access rejection.
+
 ## Winter Jam controls and long notes
 
 Deployed d94dafa as Worker e38aedf1-0b19-470c-af97-dcacebc1693f. Verified all four updated rhythm assets in production. Browser checks covered rebinding, resetting, swapping and saving keys, narrow-screen reload, input on a remapped lane, and rendered tail orientation. The full suite passed 758 tests including timing boundaries and early releases.
