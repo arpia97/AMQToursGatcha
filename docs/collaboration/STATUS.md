@@ -2,7 +2,7 @@
 
 ## Marketplace, songbook, mine and Quiz leaderboard release
 
-Seller/title relist cooldown, listing timestamps, remembered shop tabs, alternate artwork counts, bilingual song lookup, official recording reconciliation, wishlist owner counts, bulk mine controls and quiz leaderboard dialogs. Disposable economy regressions cover the rolling 24-hour boundary, stale price quotes and repeat recalls. A catalogue rebuild with the bundled sources reconciled 28 additional entries. The regular leaderboard dialog passed desktop and mobile browser checks. Release evidence follows after publication.
+Seller/title relist cooldown, listing timestamps, remembered shop tabs, alternate artwork counts, bilingual song lookup, official recording reconciliation, wishlist owner counts, bulk mine controls and quiz leaderboard dialogs. Disposable economy regressions cover the rolling 24-hour boundary, stale price quotes and repeat recalls. A catalogue rebuild with the bundled sources reconciled 28 additional entries. The regular leaderboard dialog passed desktop and mobile browser checks. Source 6d33d90 passed 751 tests, syntax checks and the Wrangler build. Deployed as Worker c9a3289b-0865-469c-a7c7-9652be12b69f. Live checks verified the Shop, Auctions and Quiz entry points and the released marketplace, mine, trade picker and leaderboard scripts.
 
 ## Featured song timestamps
 
