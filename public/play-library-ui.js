@@ -46,6 +46,16 @@ export function libraryPanel() {
       </header>
       <small data-source-status="official" role="status"></small>
       <dl>${coverageRows.map(([key,label])=>`<div><dt>${label}</dt><dd data-coverage="${key}">—</dd></div>`).join('')}</dl>
+      <details class="missing-songs" data-missing-list>
+        <summary>Songs missing from our database</summary>
+        <p data-missing-status role="status">Loading comparison…</p>
+        <button type="button" class="button secondary" data-missing-retry hidden>Retry</button>
+        <div data-missing-content hidden>
+          <input class="search" type="search" aria-label="Search missing songs" placeholder="Search by song, artist or AMQ ID" data-missing-search>
+          <div class="missing-table-wrap"><table><thead><tr><th>Song</th><th>Artist</th><th>AMQ ID</th><th>Gameplay eligible</th></tr></thead><tbody></tbody></table></div>
+          <nav aria-label="Missing songs pages"><button type="button" class="button secondary" data-missing-prev>Previous</button><span></span><button type="button" class="button secondary" data-missing-next>Next</button></nav>
+        </div>
+      </details>
     </section>
   </section>`;
 }
@@ -63,6 +73,69 @@ export function mountPlayLibrary(root, host) {
   const button=source=>root.querySelector('[data-refresh="'+source+'"]');
   const status=(source,value)=>{root.querySelector('[data-source-status="'+source+'"]').textContent=value;};
   function active(){return !closed&&root.isConnected;}
+  const list=root.querySelector('[data-missing-list]'), search=list.querySelector('input');
+  const listStatus=list.querySelector('[role=status]'), content=list.querySelector('[data-missing-content]');
+  const retry=list.querySelector('[data-missing-retry]'), prev=list.querySelector('[data-missing-prev]'), next=list.querySelector('[data-missing-next]');
+  let listVersion=null, songs=null, listPending=null, page=1;
+  const pageSize=50;
+  function drawList() {
+    const query=search.value.trim().toLowerCase();
+    const matches=query?songs.filter(song=>[song.title,song.artist,String(song.id)].some(value=>value.toLowerCase().includes(query))):songs;
+    const pages=Math.max(1,Math.ceil(matches.length/pageSize));
+    page=Math.min(page,pages);
+    const body=list.querySelector('tbody');
+    body.replaceChildren();
+    for (const song of matches.slice((page-1)*pageSize,page*pageSize)) {
+      const row=body.insertRow();
+      for (const value of [song.title||'Unknown title',song.artist||'—',song.id,song.eligible?'Yes':'No']) row.insertCell().textContent=value;
+    }
+    content.hidden=!songs.length;
+    listStatus.textContent=!songs.length?'All official AMQ recordings are covered.':
+      query?matches.length.toLocaleString()+' matching recordings':'Missing recordings: '+songs.length.toLocaleString();
+    prev.disabled=page<=1;
+    next.disabled=page>=pages;
+    list.querySelector('nav span').textContent='Page '+page+' of '+pages;
+  }
+  async function loadList() {
+    if (!list.open || !listVersion || root.hidden || songs || listPending) return;
+    const version=listVersion;
+    listPending=version;
+    retry.hidden=true;
+    listStatus.textContent='Loading missing songs…';
+    try {
+      const report=await host('play-library',{view:'missing-songs'});
+      if (!active() || version!==listVersion) return;
+      if (report?.version!==version || !Array.isArray(report.songs)) throw Error('The comparison changed. Retry to load the latest list.');
+      songs=report.songs;
+      drawList();
+    } catch(error) {
+      if (active() && version===listVersion) {
+        listStatus.textContent=error.message;
+        retry.hidden=false;
+      }
+    } finally {
+      if (listPending===version) listPending=null;
+    }
+  }
+  function syncList(version) {
+    if (version!==listVersion) {
+      listVersion=version;
+      listPending=null;
+      songs=null;
+      page=1;
+      content.hidden=true;
+    }
+    if (!version) {
+      content.hidden=true;
+      listStatus.textContent='Missing-song comparison unavailable.';
+      retry.hidden=false;
+    } else void loadList();
+  }
+  list.ontoggle=()=>void loadList();
+  search.oninput=()=>{page=1;drawList();};
+  prev.onclick=()=>{page--;drawList();};
+  next.onclick=()=>{page++;drawList();};
+  retry.onclick=()=>void inventory().catch(()=>{retry.hidden=false;});
   async function inventory(refresh=false, attempt=0) {
     clearTimeout(timers.get("inventory"));
     const id=++generation, message=root.querySelector('[data-inventory-status]');
@@ -79,6 +152,7 @@ export function mountPlayLibrary(root, host) {
       for(const field of root.querySelectorAll('[data-coverage]')){
         field.textContent=counts.coverage?.[field.dataset.coverage]?.toLocaleString()??'—';
       }
+      syncList(counts.coverage?.listVersion || null);
       root.querySelector('[data-official-export]').textContent=counts.coverage
         ? 'AMQ export '+counts.coverage.officialVersion+(counts.coverage.checkedAt?' · Last checked '+date(counts.coverage.checkedAt):'')
           +(counts.coverage.source==='mirror'?' · Copy verified against AMQ '+date(counts.coverage.sourceCheckedAt):'')
@@ -93,6 +167,7 @@ export function mountPlayLibrary(root, host) {
         timers.set('inventory',setTimeout(()=>void inventory(false,attempt+1).catch(()=>{}),inventoryRetryMs));
         return;
       }
+      syncList(null);
       message.textContent=updating?'Song Library is still updating. Reopen this tab to try again.':'Song counts unavailable · '+error.message;
       throw error;
     }

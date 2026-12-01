@@ -525,6 +525,7 @@ export class Game extends DurableObject {
         return json(result);
       }
       if(path==='host/play-library'){
+        if (post && b.view==='missing-songs') return json(await quizLibraryRequest(this.env,'/play-missing-songs'));
         const refreshOfficial=post && b.source==='official';
         const inventory=refreshOfficial
           ? await quizLibraryRequest(this.env,'/refresh-official',{},undefined,officialActorName)

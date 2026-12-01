@@ -4,16 +4,17 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
 import {OfficialReferenceStore} from '../src/official-reference-store.js';
 import {QuizLibraryCore} from '../src/quiz-library.js';
-import {compareAmqPlus,compareLocalSources} from '../src/official-song-coverage.js';
+import {compareAmqPlus,compareLocalSources,missingSongList,saveCoverage} from '../src/official-song-coverage.js';
 
 test('coverage counts unique recordings and separates quiz coverage and upload eligibility',async()=>{
-  const ref={version:'example',ids:[1,2,-3,4,5,-6,7],ann:{44:4},exact:{},loose:{'22\tending\tduo':2}};
+  const ref={version:'example',ids:[1,2,-3,4,5,-6,7],ann:{44:4},exact:{'30\ttrack\tsinger':[6,7],'31\ttrack\tsinger':6},loose:{'22\tending\tduo':2}};
   const plus=[[0,[{amqSongId:1},{amqSongId:99,annSongId:100},{amqSongId:99,annSongId:101},
     {amqSongId:88,annSongId:0},{amqSongId:88,annSongId:44}]]];
   const master={recordings:[['Ending!','Duo',22],['Other','Duo',23]],keys:{'a:3':1}};
   const quiz={rows:[{sourceIds:{amqSongIds:['2','5'],annSongIds:[]}}, // Ambiguous; cannot credit both.
     {sourceIds:{amqSongIds:['2']}},{sourceIds:{amqSongIds:['5']}},{sourceIds:{amqSongIds:['5']}}]};
-  const counts=compareLocalSources(ref,await compareAmqPlus(ref,plus),master,quiz);
+  const {counts,songs}=compareLocalSources(ref,await compareAmqPlus(ref,plus),master,quiz);
+  assert.deepEqual(songs,[{id:6,title:'track',artist:'singer',eligible:false},{id:7,title:'track',artist:'singer',eligible:true}]);
   assert.deepEqual(counts,{officialVersion:'example',missing:5,sheets:2,remaining:2,eligible:1,plusOnly:1});
 });
 
@@ -25,7 +26,14 @@ test('host refresh publishes the new reference once and retains it after failed 
     one:(query,...args)=>sql.prepare(query).get(...args),
     tx:action=>{sql.exec('BEGIN');try{action();sql.exec('COMMIT');}catch(error){sql.exec('ROLLBACK');throw error;}},
   };
-  const store=new OfficialReferenceStore(new QuizLibraryCore(db,null));
+  const core=new QuizLibraryCore(db,null);
+  const songs=Array.from({length:405},(_,i)=>({id:i+1,title:'Song '+i,artist:'Artist',eligible:i%2===0}));
+  saveCoverage(core,'old',{counts:{remaining:songs.length},songs});
+  assert.deepEqual(missingSongList(core),{version:'old',songs});
+  saveCoverage(core,'new',{counts:{remaining:0},songs:[]});
+  assert.deepEqual(missingSongList(core),{version:'new',songs:[]});
+  assert.equal(db.one("SELECT COUNT(*) AS n FROM library_meta WHERE key LIKE 'host-missing-songs-%'").n,0);
+  const store=new OfficialReferenceStore(core);
   const source={masterListId:'20990101000000-1',songMap:{1:{name:'Track',songArtistId:1}},artistMap:{1:{name:'Artist'}},groupMap:{},
     animeMap:{1:{annId:2,songLinks:{OP:[{songId:1,annSongId:10,uploaded:true}]}}}};
   let downloads=0;
@@ -36,6 +44,7 @@ test('host refresh publishes the new reference once and retains it after failed 
   assert.equal(downloads,1);
   const saved=store.status(),snapshot=store.snapshot(saved.revision);
   assert.deepEqual(JSON.parse(snapshot).ids,[1]);
+  assert.deepEqual(JSON.parse(snapshot).labels[1],['Track','Artist']);
   const checked=await store.refresh(async(_,options)=>{
     assert.equal(options.headers['If-None-Match'],'"export-1"');
     return new Response(null,{status:304});

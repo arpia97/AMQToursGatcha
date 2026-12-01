@@ -203,6 +203,14 @@ html:has(> .play-viewport, > .play-site #play-mobile-menu[open]) { overflow:hidd
 .console-library dt {font-size:12px;color:var(--muted)}
 .console-library dd {margin:4px 0 0;font-weight:700;font-size:clamp(17px,2.1vw,25px);font-variant-numeric:tabular-nums}
 .console-library-header dd {color:var(--mint)}
+.missing-songs {margin-top:16px}
+.missing-songs summary {width:fit-content;cursor:pointer;font-weight:650}
+.missing-songs input {width:min(100%,26rem);margin-bottom:10px}
+.missing-table-wrap {overflow-x:auto}
+.missing-songs table {width:100%;border-collapse:collapse}
+.missing-songs th,.missing-songs td {text-align:left;padding:6px 10px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.missing-songs th {color:var(--muted)}
+.missing-songs nav {display:flex;align-items:center;justify-content:center;gap:12px;margin-top:12px}
 .console-library-coverage {margin-top:24px}
 .console-library-coverage small {color:var(--muted)}
 .console-amq-registration {display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:12px 0 0}

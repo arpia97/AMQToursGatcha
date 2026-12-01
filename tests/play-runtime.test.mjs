@@ -301,6 +301,15 @@ test('multiplayer Workers authenticate sockets, form all formats, preload, score
   const refreshedInventory=await (await mf.dispatchFetch(inventoryURL,{headers:refreshRequest.headers})).json();
   assert.equal(refreshedInventory.coverage.checkedAt,updated.checkedAt);
   assert.equal(refreshedInventory.coverage.officialVersion,updated.version);
+  const missingRequest={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({view:'missing-songs'})};
+  assert.equal((await mf.dispatchFetch(inventoryURL,missingRequest)).status,401);
+  missingRequest.headers.Authorization=refreshRequest.headers.Authorization;
+  const missingResponse=await mf.dispatchFetch(inventoryURL,missingRequest);
+  assert.equal(missingResponse.status,200);
+  const missingList=await missingResponse.json();
+  assert.equal(missingList.version,refreshedInventory.coverage.listVersion);
+  assert.equal(missingList.songs.length,refreshedInventory.coverage.remaining);
+  assert.equal(missingList.songs.filter(song=>song.eligible).length,refreshedInventory.coverage.eligible);
   const listUpdate=(body,cookie)=>mf.dispatchFetch(base+'/api/play-anime-list',{method:'POST',headers:{'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(body)});
   const listBody={provider:'myanimelist',username:'https://myanimelist.net/animelist/Local'};
   assert.equal((await listUpdate(listBody)).status,401);

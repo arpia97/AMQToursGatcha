@@ -3,7 +3,7 @@ import { QuizLibraryCore } from "./quiz-library.js";
 import { PlayLibrary } from './play-library.js';
 import { SongbookCatalog } from './songbook-catalog.js';
 import {PlayAnswerRegistry} from './play-answer-registry.js';
-import {libraryCoverage} from './official-song-coverage.js';
+import {libraryCoverage,missingSongList} from './official-song-coverage.js';
 import {OfficialReferenceStore,officialActorName} from './official-reference-store.js';
 import {SheetRefresh,currentSheet} from "./play-sheet.js";
 export class QuizLibrary extends DurableObject {
@@ -69,6 +69,7 @@ export class QuizLibrary extends DurableObject {
         try { return Response.json(await this.officialStore.refresh()); }
         catch(error){return Response.json({error:'Official AMQ update failed. '+error.message},{status:502});}
       }
+      if(path==='/play-missing-songs' && request.method==='GET')return Response.json(missingSongList(this.core));
       if(path==='/play-inventory'&&['GET','POST'].includes(request.method)){
         const inventory=await this.play.inventory(request.method==='POST');
         let coverage;

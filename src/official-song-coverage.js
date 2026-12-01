@@ -82,9 +82,49 @@ export function compareLocalSources(reference,comparison,master,quizzes) {
     const id=resolve(ids.amqSongIds||[],ids.annSongIds||[],[fileKey(row.audio)?.toLowerCase()],ids.annIds||[],row.title,row.artist);
     if (missing.has(id) && !sheet.has(id)) quiz.add(id);
   }
-  const eligible=comparison.missing.filter(id=>id>0 && !sheet.has(id) && !quiz.has(id)).length;
-  return {officialVersion:reference.version, missing:missing.size, sheets:sheet.size,
-    remaining:missing.size-sheet.size-quiz.size, eligible, plusOnly:comparison.plusOnly};
+  const rows=new Map();
+  for (const signed of comparison.missing) {
+    const id=Math.abs(signed);
+    if (sheet.has(id) || quiz.has(id)) continue;
+    const [title='',artist='']=reference.labels?.[id] || [];
+    rows.set(id,{id,title,artist,eligible:signed>0});
+  }
+  // Older stored and bundled references retain names in their exact match keys.
+  if (rows.size && !reference.labels) {
+    for (const key in reference.exact) {
+      const ids=reference.exact[key];
+      for (const id of Array.isArray(ids)?ids:[ids]) {
+        const row=rows.get(id);
+        if (!row || row.title) continue;
+        [,row.title,row.artist]=key.split('\t');
+      }
+    }
+  }
+  const songs=[...rows.values()].sort((a,b)=>a.title.localeCompare(b.title)||a.artist.localeCompare(b.artist)||a.id-b.id);
+  const counts={officialVersion:reference.version,missing:missing.size,sheets:sheet.size,
+    remaining:songs.length,eligible:songs.filter(song=>song.eligible).length,plusOnly:comparison.plusOnly};
+  return {counts,songs};
+}
+
+const coverageKey='host-official-coverage-v2';
+const chunkSize=200;
+const chunkKey=i=>'host-missing-songs-'+i;
+
+export function saveCoverage(core,key,{counts,songs}) {
+  const chunks=Math.ceil(songs.length/chunkSize);
+  core.db.tx(()=>{
+    const previous=core.get(coverageKey);
+    for (let i=0;i<chunks;i++) core.set(chunkKey(i),songs.slice(i*chunkSize,(i+1)*chunkSize));
+    for (let i=chunks;i<(previous?.chunks||0);i++) core.db.run('DELETE FROM library_meta WHERE key=?',chunkKey(i));
+    core.set(coverageKey,{key,chunks,counts});
+  });
+}
+export function missingSongList(core) {
+  const saved=core.get(coverageKey);
+  if (!saved) throw Error('Refresh Song Library to compare the official export first.');
+  const songs=[];
+  for (let i=0;i<saved.chunks;i++) songs.push(...core.get(chunkKey(i)));
+  return {version:saved.key,songs};
 }
 
 export async function libraryCoverage(play,source,readSnapshot) {
@@ -92,8 +132,8 @@ export async function libraryCoverage(play,source,readSnapshot) {
   const core=play.core, master=await play.sheetSource(), manifest=await core.active(), quizzes=play.quizzes;
   const key=JSON.stringify([referenceKey,manifest.version,master.version,play.quizVersion]);
   if (play.comparing?.key === key) return play.comparing.result;
-  const cacheKey='host-official-coverage-v1', saved=core.get(cacheKey);
-  if (saved?.key===key) return saved.counts;
+  const saved=core.get(coverageKey);
+  if (saved?.key===key) return {...saved.counts,listVersion:key};
   const result=(async()=>{
     const url='https://quiz-assets.invalid/quiz-library/official-coverage.json';
     const ref=source.revision ? JSON.parse(await readSnapshot()) : await libraryJSON(await core.assets.fetch(new Request(url)),16000000);
@@ -105,9 +145,9 @@ export async function libraryCoverage(play,source,readSnapshot) {
       plus={version:plusVersion,comparison};
       core.set(plusCacheKey,plus);
     }
-    const counts=compareLocalSources(ref,plus.comparison,master,quizzes);
-    core.set(cacheKey,{key,counts});
-    return counts;
+    const report=compareLocalSources(ref,plus.comparison,master,quizzes);
+    if (play.comparing?.key===key) saveCoverage(core,key,report);
+    return {...report.counts,listVersion:key};
   })();
   play.comparing={key,result};
   try { return await result; }
