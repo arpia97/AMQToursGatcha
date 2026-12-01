@@ -104,9 +104,9 @@ dialog.play-lobby-dialog {width:min(370px,calc(100vw - 24px));}
 .one-team-survival .sa-song-panel .sa-answer-row {padding:0;border:0;background:none;gap:0}
 .one-team-survival .sa-lock {width:auto;min-height:43px;margin:0}
 .one-team-survival .answer-search-controls,.one-team-survival .sa-locked-answer {grid-column:1/-1}
-.one-team-ballot {box-sizing:border-box;height:96px;max-width:670px;margin:8px auto 0;padding:2px}
+.one-team-ballot {box-sizing:border-box;height:96px;margin:8px 0 0}
 .one-team-ballot small {color:var(--muted);font-size:11px}
-.one-team-ballot-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:5px;box-sizing:border-box;max-height:100%;overflow-y:auto;padding:2px;scrollbar-width:thin}
+.one-team-ballot-options {display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:5px;box-sizing:border-box;max-height:100%;overflow-y:auto;padding:2px;scrollbar-width:thin}
 .one-team-ballot .ballot-option {margin:0;gap:0;min-width:0;border:1px solid var(--border);border-radius:6px;background:var(--bg)}
 .one-team-ballot .ballot-option:has([aria-pressed=true]) {border-color:var(--mint);background:#20312c}
 .one-team-ballot button[data-ballot] {display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:0;background:transparent;padding:5px 9px;min-height:36px}
@@ -115,7 +115,6 @@ dialog.play-lobby-dialog {width:min(370px,calc(100vw - 24px));}
 .one-team-choice small {font-weight:400;line-height:1.1}
 .one-team-ballot .ballot-withdraw {width:28px;border:0;border-left:1px solid var(--border);border-radius:0;background:transparent}
 .one-team-votes {white-space:nowrap;font-size:11px;font-variant-numeric:tabular-nums;color:var(--mint)}
-@media(max-width:560px){.one-team-ballot-options{grid-template-columns:minmax(0,1fr)}}
 .one-team-picked {display:flex;flex-wrap:wrap;gap:6px 10px;margin:10px 0 0;font-size:12px}
 .one-team-picked span {color:var(--muted)}
 @media(max-width:600px){
