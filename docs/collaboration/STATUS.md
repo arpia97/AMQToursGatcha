@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Batch sale review preview
+
+Local commit `c7ba97c` replaces the inline text review in Sell Cards with a portrait grid dialog. Chrome demo checks covered opening, canceling, reopening, and confirming a batch with nine spare copies across five titles. Captured desktop and mobile previews. Syntax checks and all eight card-management tests passed. Held for design review before deployment.
+
 ## Gacha MAX copy selection
 
 Local commit `e103513` adds explicit copy selection for duplicate MAX cards across marketplace, auction, trade and store sale. Verified selection at desktop and mobile widths in Chrome and tested purchase, return, and stale forms with isolated SQLite inventory. All 760 tests, syntax checks and the Worker dry build passed. The change awaits release.
