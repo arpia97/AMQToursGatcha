@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Gacha batch sale and MAX copy listing release
+
+Deployed `df85255` to `amqtours-gatcha`, Worker version `19d4b762-a592-4f90-a1de-cf5b614f4550`. Batch sale tiles use collection rarity borders, including the AG ring. This release includes the reviewed portrait dialog and MAX copy listing picker below. Verified the computed borders for every grade, desktop and mobile layouts, and a sale with disposable demo inventory. All 760 tests and the dry build passed. Confirmed the production modules and styles match the release.
+
 ## Batch sale review preview
 
 Local commit `c7ba97c` replaces the inline text review in Sell Cards with a portrait grid dialog. Chrome demo checks covered opening, canceling, reopening, and confirming a batch with nine spare copies across five titles. Captured desktop and mobile previews. Syntax checks and all eight card-management tests passed. Held for design review before deployment.
