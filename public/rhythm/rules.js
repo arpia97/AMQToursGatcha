@@ -1,4 +1,4 @@
-const windows = [20, 45, 80, 115, 150];
+const windows = [30, 60, 95, 130, 175];
 export const grades = ['Perfect', 'Great', 'Good', 'OK', 'Meh', 'Miss'];
 const points = [300, 250, 200, 100, 50, 0];
 export const hitWindow = windows.at(-1);
@@ -7,7 +7,7 @@ export function judge(offset) {
   return grade < 0 ? grades.length - 1 : grade;
 }
 
-// Each object scores once. A hold uses the worse of its head and release.
+// Each hold keeps its head grade when completed. Cap the grace period for short holds.
 export function createRun(chart) {
   const lanes = Array.from({length:4}, () => []);
   const notes = chart.notes.map(([lane, start, end = start]) => {
@@ -23,11 +23,12 @@ export function createRun(chart) {
     cursor[note.lane]++;
     run.counts[grade]++;
     run.completed++;
+    run.completedAt=time;
     run.combo = points[grade] ? run.combo+1 : 0;
     run.best = Math.max(run.best,run.combo);
     run.earned += points[grade];
     run.score = Math.round(1_000_000 * run.earned / (notes.length*300));
-    run.last = {grade,time};
+    if (note.head===null || grade===5) run.last = {grade,time};
   }
   function advance(time) {
     for (let lane=0;lane<4;lane++) {
@@ -52,7 +53,10 @@ export function createRun(chart) {
   run.release = (lane,time) => {
     advance(time);
     const note=current(lane);
-    if (note?.head!=null) finish(note,Math.max(note.head,judge(time-note.end)),time);
+    if (note?.head!=null) {
+      const graceMs=Math.min(150,(note.end-note.start)/4);
+      finish(note,time<note.end-graceMs ? 5 : note.head,time);
+    }
   };
   return run;
 }

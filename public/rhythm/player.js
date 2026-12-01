@@ -2,7 +2,18 @@ import {createRun, grades, hitWindow} from './rules.js';
 import {drawBoard,loadSkin} from './board.js';
 import {gameplayVolume,setMusicVolume} from '../music-volume.js';
 
-const codes=['KeyD','KeyF','KeyJ','KeyK'];
+const defaultKeys=['KeyD','KeyF','KeyJ','KeyK'];
+const keyNames={
+  Backquote:'`',Minus:'−',Equal:'=',BracketLeft:'[',BracketRight:']',Backslash:'\\',
+  Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',
+  ShiftLeft:'L Shift',ShiftRight:'R Shift',Space:'Space',Enter:'Enter',IntlBackslash:'Intl \\'
+};
+function keyLabel(code){
+  if(typeof code!=='string')return '';
+  if(/^(Key[A-Z]|Digit[0-9])$/.test(code))return code.slice(-1);
+  if(/^Numpad([0-9]|Enter|Add|Subtract|Multiply|Divide|Decimal)$/.test(code))return 'Num '+code.slice(6);
+  return Object.hasOwn(keyNames,code)?keyNames[code]:'';
+}
 const titleCase=s=>s.charAt(0).toUpperCase()+s.slice(1);
 export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
   const listeners=new AbortController(), options={signal:listeners.signal};
@@ -10,9 +21,10 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
   let load,revision=0,phase='select',frame=0,run,start,canvas,countdown;
   let decodedUrl,decodedBuffer;
   const settingsKey='amqtours-winter-jam-settings-'+playerId;
-  let timingMs=0,scrollSpeed=1;
+  let timingMs=0,scrollSpeed=1,codes=[...defaultKeys],laneLabels;
   try {
     const saved=JSON.parse(localStorage.getItem(settingsKey));
+    if(Array.isArray(saved?.codes) && saved.codes.length===4 && new Set(saved.codes).size===4 && saved.codes.every(keyLabel)) codes=saved.codes;
     if(Number.isInteger(saved?.timingMs) && Math.abs(saved.timingMs)<=500) timingMs=saved.timingMs;
     if(Number.isFinite(saved?.scrollSpeed) && saved.scrollSpeed>=0.5 && saved.scrollSpeed<=4) scrollSpeed=saved.scrollSpeed;
   } catch {}
@@ -22,8 +34,48 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
     speed.value=scrollSpeed;
     readout.textContent=scrollSpeed.toFixed(1)+'×';
     function save(){
-      try{localStorage.setItem(settingsKey,JSON.stringify({timingMs,scrollSpeed}));}catch{}
+      try{localStorage.setItem(settingsKey,JSON.stringify({timingMs,scrollSpeed,codes}));}catch{}
     }
+    const group=document.createElement('fieldset');
+    group.className='rhythm-bindings';
+    group.innerHTML='<legend>Lane keybinds</legend><div class="rhythm-keys"></div><small role="status"></small><button type="button" class="text-button" data-reset>Reset keys</button>';
+    panel.append(group);
+    const row=group.querySelector('.rhythm-keys'),hint=group.querySelector('small');
+    let editing=-1;
+    function updateKeys(){
+      Array.from(row.children).forEach((button,lane)=>{
+        const label=keyLabel(codes[lane]);
+        button.textContent=editing===lane?'…':label;
+        button.setAttribute('aria-label','Change lane '+(lane+1)+' key, currently '+label);
+        button.setAttribute('aria-pressed',String(editing===lane));
+      });
+    }
+    for(let lane=0;lane<codes.length;lane++){
+      const button=document.createElement('button');
+      button.type='button';button.className='tab';
+      button.onclick=()=>{
+        button.focus();editing=lane;updateKeys();hint.textContent='Press a key for lane '+(lane+1)+'. Esc cancels.';
+      };
+      button.onblur=()=>{editing=-1;updateKeys();hint.textContent='';};
+      button.onkeydown=e=>{
+        if(editing!==lane || e.code==='Tab')return;
+        e.preventDefault();e.stopPropagation();
+        if(e.repeat)return;
+        if(e.code==='Escape'){editing=-1;updateKeys();hint.textContent='';return;}
+        if(!keyLabel(e.code) || e.altKey || e.ctrlKey || e.metaKey){
+          hint.textContent='Choose a letter, number, arrow, punctuation key, Shift, Space or Enter.';return;
+        }
+        const previous=codes.indexOf(e.code);
+        if(previous!==-1)codes[previous]=codes[lane];
+        codes[lane]=e.code;editing=-1;save();updateKeys();
+        hint.textContent=previous!==-1 && previous!==lane?'Swapped the two lane keys.':'Key saved.';
+      };
+      row.append(button);
+    }
+    updateKeys();
+    group.querySelector('[data-reset]').onclick=()=>{
+      codes=[...defaultKeys];editing=-1;save();updateKeys();hint.textContent='Default keys restored.';
+    };
     offset.onchange=()=>{
       if(Number.isFinite(offset.valueAsNumber)) timingMs=Math.max(-500,Math.min(500,Math.round(offset.valueAsNumber)));
       offset.value=timingMs;save();
@@ -62,7 +114,7 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
       list.append(el);
     }
     if(!song){list.textContent='No charts available.';return;}
-    const button=list.querySelector('[data-ready]'),status=list.querySelector('[role=status]');
+    const button=list.querySelector('[data-ready]'),status=list.querySelector('.rhythm-status');
     attachSettings(list.querySelector('.rhythm-settings'));
     if(message)status.textContent=message;
     async function prepare(){
@@ -114,8 +166,8 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
     if(phase!=='playing')return;
     const elapsed=time(),ms=elapsed-Math.max(0,timingMs);
     countdown.textContent=elapsed<0?String(Math.min(3,Math.ceil(-elapsed/1000))):'';
-    run.advance(ms);drawBoard(canvas,skin,run,ms,held,scrollSpeed);
-    if(run.completed===run.notes.length && ms-run.last.time>500){finish();return;}
+    run.advance(ms);drawBoard(canvas,skin,run,ms,held,scrollSpeed,laneLabels);
+    if(run.completed===run.notes.length && ms-run.completedAt>500){finish();return;}
     frame=requestAnimationFrame(tick);
   }
   async function ready(){
@@ -129,14 +181,15 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
       gain??=context.createGain();
       gain.disconnect();gain.connect(context.destination);gain.gain.value=gameplayVolume();
       run=createRun(chart);
-      root.innerHTML='<section class="rhythm-game"><header><div><small>'+esc(titleCase(difficulty))+' · 4 keys</small><h2>'+esc(chart.title)+'</h2></div><button class="text-button" data-back>Charts</button></header><div class="rhythm-stage"><canvas tabindex="0" aria-label="Four lanes. Use D, F, J and K, or touch a lane. Hold long notes to the end."></canvas><b class="rhythm-count" aria-live="off"></b></div><footer><span>Hold long notes to the tail</span><label>Volume <input type="range" min="0" max="100"></label></footer></section>';
+      laneLabels=codes.map(keyLabel);
+      root.innerHTML='<section class="rhythm-game"><header><div><small>'+esc(titleCase(difficulty))+' · 4 keys</small><h2>'+esc(chart.title)+'</h2></div><button class="text-button" data-back>Charts</button></header><div class="rhythm-stage"><canvas tabindex="0" aria-label="Four lanes. Use '+esc(laneLabels.join(', '))+', or touch a lane. Hold long notes to the end."></canvas><b class="rhythm-count" aria-live="off"></b></div><footer><span>Hold long notes to the tail</span><label>Volume <input type="range" min="0" max="100"></label></footer></section>';
       canvas=root.querySelector('canvas');countdown=root.querySelector('.rhythm-count');
       root.querySelector('[data-back]').onclick=()=>select();
       const slider=root.querySelector('input');slider.value=Math.round(gain.gain.value*100);
       slider.oninput=()=>{gain.gain.value=Number(slider.value)/100;setMusicVolume(gain.gain.value);};
       canvas.focus({preventScroll:true});
       canvas.onpointerdown=e=>{
-        e.preventDefault();const box=canvas.getBoundingClientRect();
+        e.preventDefault();canvas.focus({preventScroll:true});const box=canvas.getBoundingClientRect();
         const lane=Math.max(0,Math.min(3,Math.floor((e.clientX-box.left)*4/box.width)));
         canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,lane);
         input(lane,e.pointerId,true);
@@ -161,7 +214,8 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
   }
   for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
     const lane=codes.indexOf(e.code);
-    if(phase!=='playing'||lane<0||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]'))return;
+    if(phase!=='playing'||lane<0)return;
+    if(type==='keydown' && (e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]')||document.activeElement!==canvas))return;
     e.preventDefault();if(!e.repeat)input(lane,e.code,type==='keydown');
   },options);
   function interrupt(){if(phase==='playing'||phase==='starting')select('Run interrupted. Ready up to restart.');}

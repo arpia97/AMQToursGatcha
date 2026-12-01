@@ -15,7 +15,7 @@ export function loadSkin() {
   return cached;
 }
 const sprites = ['300g-2','300','200','100','50','0'];
-export function drawBoard(canvas,skin,run,time,pressed,scrollSpeed) {
+export function drawBoard(canvas,skin,run,time,pressed,scrollSpeed,laneLabels='DFJK') {
   const w=canvas.clientWidth,h=canvas.clientHeight;
   if (!w || !h) return;
   const dpr=Math.min(window.devicePixelRatio || 1,2);
@@ -33,7 +33,7 @@ export function drawBoard(canvas,skin,run,time,pressed,scrollSpeed) {
     const down=pressed[lane].size>0;
     ctx.drawImage(skin['mania-key'+style+(down?'D':'')],0,down?60:56,64,24,lane*width,line-3,width,Math.min(20,width*.25));
     ctx.fillStyle='#adb4bf';ctx.textAlign='center';ctx.font='600 12px system-ui';
-    ctx.fillText('DFJK'[lane],(lane+.5)*width,h-8);
+    ctx.fillText(laneLabels[lane],(lane+.5)*width,h-8,width-4);
   }
   for(const note of run.notes){
     if(note.done)continue;
@@ -46,7 +46,14 @@ export function drawBoard(canvas,skin,run,time,pressed,scrollSpeed) {
       const tail=line-(note.end-time)*speed;
       const top=Math.max(-noteHeight,tail);
       ctx.drawImage(skin[image+'L'],x,top,width,Math.max(1,head-top));
-      if(tail>=-noteHeight)ctx.drawImage(skin[image+'T'],x,tail-noteHeight/2,width,noteHeight);
+      if(tail>=-noteHeight){
+        // Both cap sprites point down in this skin. Mirror the tail around its join with the body.
+        ctx.save();
+        ctx.translate(x,tail);
+        ctx.scale(1,-1);
+        ctx.drawImage(skin[image+'T'],0,-noteHeight/2,width,noteHeight);
+        ctx.restore();
+      }
       ctx.drawImage(skin[image+'H'],x,head-noteHeight/2,width,noteHeight);
     }else ctx.drawImage(skin[image],x,head-noteHeight/2,width,noteHeight);
   }

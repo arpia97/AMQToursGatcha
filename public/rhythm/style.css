@@ -17,6 +17,13 @@
 .rhythm-settings input[type=range] {align-self:center;height:32px;accent-color:var(--mint)}
 .rhythm-settings output {color:var(--mint);font-variant-numeric:tabular-nums}
 .rhythm-settings small {grid-column:1/-1;color:var(--muted);letter-spacing:normal;font-size:12px}
+.rhythm-bindings {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 10px;padding:0;margin:6px 0 0;min-width:0;border:0}
+.rhythm-bindings legend {padding:0;margin-bottom:5px;font-size:13px;font-weight:600}
+.rhythm-keys {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.rhythm-keys button {min-width:0;padding:5px 2px;border:1px solid var(--border)}
+.rhythm-keys [aria-pressed=true] {border-color:var(--mint);color:var(--mint)}
+.rhythm-bindings [data-reset] {grid-column:2;grid-row:1}
+.rhythm-bindings small:empty {display:none}
 .rhythm-status:empty {display:none}
 .rhythm-game {width:min(100%,430px);margin:0 auto}
 .rhythm-game header,.rhythm-game footer {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}

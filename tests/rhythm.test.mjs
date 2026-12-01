@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRun} from '../public/rhythm/rules.js';
+import {createRun,judge} from '../public/rhythm/rules.js';
 import {rhythmLibrary,rhythmChart} from '../src/rhythm-charts.js';
 import {playRuntimeFixture} from './play-runtime-fixture.mjs';
 
@@ -23,6 +23,27 @@ test('both imported charts support full combos and handle missed long notes',()=
   const earlyRelease=createRun({notes:[[0,1000,1800]]});
   earlyRelease.press(0,1000);earlyRelease.release(0,1200);
   assert.equal(earlyRelease.counts[5],1);
+});
+
+test('hit windows are symmetric and forgiving at their boundaries',()=>{
+  for(const [grade,edge] of [30,60,95,130,175].entries()){
+    for(const sign of [-1,1]){
+      assert.equal(judge(sign*edge),grade);
+      assert.equal(judge(sign*(edge+1)),grade+1);
+    }
+  }
+});
+
+test('a held note keeps the head grade, except for an early release',()=>{
+  for(const [duration,release,expected] of [[1000,850,1],[1000,849,5],[1000,1250,1],[120,90,1],[120,89,5]]){
+    const run=createRun({notes:[[0,1000,1000+duration]]});
+    run.press(0,1040);
+    run.release(0,1000+release);
+    run.advance(3000);
+    assert.equal(run.completed,1);
+    assert.equal(run.counts[expected],1);
+    assert.equal(run.last.time,expected===5?1000+release:1040);
+  }
 });
 
 test('only hosts can retrieve the library or the chart notes',async t=>{
