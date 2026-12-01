@@ -1,0 +1,31 @@
+import { levelLabel } from "./card-values.js";
+
+export function batchSaleReview(quote, mode, { cardBy, image, gradeBadge, escape, number }) {
+  const copies = number(quote.count) + (quote.count === 1 ? " copy" : " copies");
+  const tiles = quote.items.map(item => {
+    const card = cardBy(item.card);
+    const levels = new Map();
+    if (mode === "all") {
+      const add = (level, count) => levels.set(level, (levels.get(level) || 0) + count);
+      add(item.level, 1);
+      if (item.copies > 1) add(1, item.copies - 1);
+      for (const copy of item.enhancedCopies || []) add(copy.level, 1);
+    }
+    const breakdown = [...levels].sort(([a],[b]) => b-a)
+      .map(([level,count]) => count + " × " + levelLabel(level)).join(" · ");
+    return `<li class="batch-card"><div class="batch-portrait">${image(card)}${gradeBadge(card)}
+      <span class="batch-count" aria-label="${item.count} copies">×${number(item.count)}</span></div>
+      <div class="batch-caption"><strong>${escape(card.name)}</strong>
+      ${breakdown ? `<small>${breakdown}</small>` : ""}
+      <span class="batch-value">✦ ${number(item.price)}</span></div></li>`;
+  }).join("");
+  const summary = mode === "extras" ? "Selling spare copies only. Your base cards stay in your collection."
+    : "Selling all matching copies, including enhanced cards.";
+  return `<form id="batch-sell-form" class="batch-review" aria-labelledby="batch-review-title">
+    <header><h2 id="batch-review-title">Review Batch Sale</h2><p>${summary} Protected cards are excluded.</p></header>
+    <div class="batch-scroll" role="region" aria-label="Cards included in sale" tabindex="0"><ul class="batch-grid">${tiles}</ul></div>
+    <div class="batch-footer">${quote.hasMore ? "<p>This batch includes the first 200 matching card titles.</p>" : ""}
+      <div class="form-error" role="alert"></div><div class="batch-actions"><div><small>Sale total · ${copies}</small><strong>✦ ${number(quote.total)} credits</strong></div>
+      <button type="button" class="button secondary" data-close-dialog>Cancel</button><button class="button" type="submit">Sell ${copies}</button></div></div>
+    </form>`;
+}

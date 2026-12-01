@@ -2117,18 +2117,6 @@ dialog.account-modal {
   flex-wrap: wrap;
   margin: 18px 0 24px;
 }
-.batch-sale-review {
-  max-height: 320px;
-  overflow: auto;
-  margin: 20px 0;
-}
-.batch-sale-review > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line, #353641);
-}
 .check-label {
   display: flex;
   align-items: center;
@@ -2142,18 +2130,34 @@ dialog.account-modal {
   accent-color: var(--mint);
 }
 
-.batch-review-panel {
-  padding: 24px;
-  margin: 20px 0 32px;
-  border: 1px solid var(--mint);
-  border-radius: 14px;
-  background: var(--panel, #191c23);
-  scroll-margin-top: 90px;
-}
-.batch-review-panel p {
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--muted);
+dialog.batch-dialog { width: 836px; padding: 0; overflow: hidden; }
+.batch-review { display: flex; flex-direction: column; margin: 0; max-height: min(84dvh,800px); }
+.batch-review header, .batch-review .batch-footer { padding: 18px 22px; flex: none; }
+.batch-review header { padding-right: 48px; border-bottom: 1px solid var(--border); }
+.batch-review h2 { margin: 0 0 5px; }
+.batch-review p { margin: 0; color: var(--muted); line-height: 1.5; }
+.batch-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 18px 22px; }
+.batch-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill,minmax(min(130px,100%),1fr)); gap: 12px; margin: 0; padding: 0; }
+.batch-card { overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: #171921; }
+.batch-portrait { position: relative; aspect-ratio: 5/6; overflow: hidden; background: radial-gradient(ellipse at center,#383c50,#242731); }
+.batch-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; }
+.batch-portrait .grade-badge { top: 6px; right: 6px; padding: 2px 5px; min-width: 22px; }
+.batch-count { position: absolute; bottom: 6px; left: 6px; padding: 2px 6px; background: #12141ce6; border-radius: 4px; font-weight: 700; font-size: 12px; }
+.batch-caption { display: grid; gap: 4px; padding: 8px 9px; overflow-wrap: anywhere; }
+.batch-caption strong { font-size: 13px; }
+.batch-caption small, .batch-actions small { color: var(--muted); }
+.batch-value { font-size: 12px; color: var(--yellow); }
+.batch-review .batch-footer { border-top: 1px solid var(--border); }
+.batch-review .batch-footer p, .batch-review .form-error:not(:empty) { margin: 0 0 8px; }
+.batch-review .form-error:empty { display: none; }
+.batch-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.batch-actions > div { display: grid; gap: 2px; margin-right: auto; }
+.batch-actions strong { color: var(--yellow); }
+@media (max-width:600px) {
+  .batch-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .batch-scroll, .batch-review .batch-footer { padding: 12px; }
+  .batch-review header { padding: 14px 40px 14px 12px; }
+  .batch-actions .button { padding-inline: 12px; }
 }
 
 .role-title {

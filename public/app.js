@@ -252,7 +252,8 @@ let state,
   profileResults = [],
   searchTimer;
 import { batchSaleQuote, enhancementTarget } from "./card-management.js";
-let pendingBatchSale = null;
+import { batchSaleReview } from "./batch-sale-review.js";
+const batchQuotes = new WeakMap();
 const ui = {
   profileView: "overview",
   profileCardsPage: 1,
@@ -2226,8 +2227,6 @@ async function refresh() {
     pinnedAnimeDrag.cancel();
     pinnedAnimeEditor.close();
     ui.pickemDrafts = {};
-    ui.shopBatchReview = null;
-    pendingBatchSale = null;
     alchemyUI.clear();
     ui.rouletteDraft = { choice: "red", stake: 100 };
     ui.mahjongHistoryData = null;
@@ -4013,7 +4012,6 @@ async function handleFeatureClick(a, t) {
         "protect-toggle",
         "trade-toggle",
         "batch-sell",
-        "batch-cancel",
         "sell-card",
         "instant-sell",
         "listing-venue",
@@ -4129,12 +4127,6 @@ async function handleFeatureClick(a, t) {
       }
       return true;
     }
-    if (a === "batch-cancel") {
-      ui.shopBatchReview = null;
-      pendingBatchSale = null;
-      render();
-      return true;
-    }
     if (a === "batch-sell") {
       const filters = {
         kind: tab,
@@ -4149,13 +4141,8 @@ async function handleFeatureClick(a, t) {
         toast("No unprotected cards match this sale.", true);
         return true;
       }
-      pendingBatchSale = { filters, expectedItems: quote.items };
-      ui.shopBatchReview = { filters, quote };
-      render();
-      $("#batch-sale-review")?.scrollIntoView({
-        block: "start",
-        behavior: "smooth",
-      });
+      modal(batchSaleReview(quote, filters.mode, {cardBy, image, gradeBadge, escape, number}), false, "batch-dialog");
+      batchQuotes.set($("#batch-sell-form"), { filters, expectedItems: quote.items });
       return true;
     }
     if (a === "showcase-buy-slots") {
@@ -4350,13 +4337,9 @@ async function handleFeatureSubmit(f, b) {
   }
   if (arcadePage && await arcadePage.submit(f, b)) return true;
   if (formIdentifier(f) === "batch-sell-form") {
-    if (!pendingBatchSale) throw Error("Review the batch first.");
-    const result = await execute("sell-batch", pendingBatchSale);
-    if (result) {
-      pendingBatchSale = null;
-      ui.shopBatchReview = null;
-      render();
-    }
+    const reviewed = batchQuotes.get(f);
+    if (!reviewed) throw Error("Review the batch first.");
+    if (await execute("sell-batch", reviewed, null, f)) batchQuotes.delete(f);
     return true;
   }
   if (formIdentifier(f) === "instant-sell-form") {
@@ -4458,8 +4441,6 @@ async function handleFeatureSubmit(f, b) {
 document.addEventListener("input", (ev) => {
   if (ev.target.id !== "shop-search") return;
   const position = ev.target.selectionStart;
-  ui.shopBatchReview = null;
-  pendingBatchSale = null;
   ui.shopSell.query = ev.target.value;
   ui.shopSell.page = 1;
   render();
@@ -4479,8 +4460,6 @@ document.addEventListener("change", async (ev) => {
   };
   const key = fields[ev.target.id];
   if (!key) return;
-  ui.shopBatchReview = null;
-  pendingBatchSale = null;
   if (key === "page") {
     const value = Number(ev.target.value);
     if (!Number.isSafeInteger(value) || value < 1) return;
