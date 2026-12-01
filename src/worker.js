@@ -19,6 +19,7 @@ export { QuizSession } from "./quiz-session.js";
 import { stampQuizAnswer, QUIZ_ARRIVAL_HEADER } from "./quiz-ingress.js";
 import { AKINO_RETIREMENT_ID, AKINO_RETIREMENT_SCOPE, quizRetirementPreview, retireAkinoQuiz } from "./quiz-retirement.js";
 import { isPlayerRoute } from "../public/site-navigation.js";
+import {issueRhythmTicket,validRhythmTicket} from './rhythm-ticket.js';
 import {RhythmLeaderboard} from './rhythm-leaderboard.js';
 import {rhythmLibrary,rhythmChart} from "./rhythm-charts.js";
 import { playRoute, playQuizHref } from "../public/play-navigation.js";
@@ -520,7 +521,11 @@ export class Game extends DurableObject {
         const board=this.rhythmLeaderboard ??= new RhythmLeaderboard(e);
         if(!post)return json(board.read(player,url.searchParams.get('song'),url.searchParams.get('difficulty')));
         if(b.action==='start')return json(board.begin(player,b.song,b.difficulty));
-        if(b.action==='finish')return json(board.finish(player,b));
+        if(b.action==='finish'){
+          if(b.ticket!==undefined && !await validRhythmTicket(this.env.HOST_TOKEN,sessionHash,b.id,b.ticket))
+            fail('Your ranked run authorization is invalid or has expired.',403);
+          return json(board.finish(player,b,b.ticket));
+        }
         fail('Unknown leaderboard action.');
       }
       if (path === "host/console-access" && !post)
@@ -2267,13 +2272,33 @@ export default {
       let forwarded = await registrationForwarding(request, env);
       if (forwarded instanceof Response) return forwarded;
       try {
-        if (url.pathname === "/api/host/rhythm") {
-          if (request.method !== "GET") return json({error:"Use GET to read charts."},405,{Allow:"GET"});
+        const startRhythm=url.pathname==="/api/host/rhythm-start";
+        if (url.pathname === "/api/host/rhythm" || startRhythm) {
+          const method=startRhythm?"POST":"GET";
+          if (request.method!==method) return json({error:"Method not allowed."},405,{Allow:method});
+          const headers=new Headers(request.headers);
+          let session;
+          if(startRhythm){
+            const origin=headers.get("Origin");
+            if(origin && origin!==url.origin)return json({error:"Cross-origin requests are not allowed."},403);
+            if(headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/json")
+              return json({error:"JSON is required."},415);
+            session=headers.get("Cookie")?.match(/(?:^|;\s*)amq_session=([a-f0-9]{48})(?:;|$)/)?.[1];
+            if(!session)return json({error:"Sign in with your host account to start a ranked run."},401);
+            // The ticket must be authorized by the same session that will submit the score.
+            headers.delete("Authorization");
+            headers.delete("Content-Length");
+          }
           // The chart registry ships with this Worker. Ask the account actor only for its established role check.
-          const roleRequest = new Request(new URL("/api/host/console-access",url),{headers:request.headers});
+          const roleRequest = new Request(new URL("/api/host/console-access",url),{headers});
           const access = await durableRead(env.GAME,roleRequest);
           if (!access.ok) return access;
           if ((await access.json()).role !== "Host") return json({error:"Host access is required."},403);
+          if(startRhythm){
+            const song=url.searchParams.get("song"),difficulty=url.searchParams.get("difficulty");
+            if(!rhythmChart(song,difficulty))return json({error:"Chart not found."},404);
+            return json(await issueRhythmTicket(env.HOST_TOKEN,await digest(session),song,difficulty));
+          }
           if (!url.searchParams.has("song")) return json({songs:rhythmLibrary()});
           const chart = rhythmChart(url.searchParams.get("song"),url.searchParams.get("difficulty"));
           return chart ? json(chart) : json({error:"Chart not found."},404);

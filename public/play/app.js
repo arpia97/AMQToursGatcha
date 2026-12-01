@@ -425,7 +425,7 @@ async function openMode(id, push = true, createLobby = false) {
         return openMode('overview',false);
       }
       const [{songs},{mountRhythm}]=await Promise.all([
-        api('host/rhythm'),import('../rhythm/player.js'),loadRhythmStyles()
+        api('host/rhythm'),import('../rhythm/player.js?v=ranked-ticket'),loadRhythmStyles()
       ]);
       if(version===viewVersion)rhythmView=mountRhythm($('#main'),{songs,api,escape,onStart:signalGameplayAudio,playerId:state.me.id});
     } else if(id==='host'){

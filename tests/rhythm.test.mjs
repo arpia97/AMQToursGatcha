@@ -59,6 +59,7 @@ test('chart boards replay completed runs, keep best results and isolate difficul
   const board=new RhythmLeaderboard(e),song='fuyu-biyori',notes=rhythmChart(song,'easy').notes;
   const events=notes.flatMap(([lane,start,end])=>[[start,lane],[end??start+1,lane+4]]).sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
   const endTime=100000;
+  const stateless={id:crypto.randomUUID(),started:now,song,difficulty:'hard'};
   const {id}=board.begin('p',song,'easy');
   assert.throws(()=>board.finish('q',{id,events,endTime}),/expired/);
   assert.throws(()=>board.finish('p',{id,events,endTime}),/completion time/);
@@ -72,6 +73,10 @@ test('chart boards replay completed runs, keep best results and isolate difficul
   assert.deepEqual(board.finish('p',{...repeat,events:[],endTime}),perfect);
   assert.deepEqual(board.finish('q',{...other,events,endTime}).rows.map(r=>r.rank),[1,1]);
   assert.deepEqual(board.read('p',song,'hard'),{rows:[],mine:null});
+  const ticketResult={id:stateless.id,events:[],endTime};
+  assert.equal(board.finish('q',ticketResult,stateless).mine.score,0);
+  assert.equal(board.finish('q',ticketResult,stateless).rows.length,1);
+  assert.equal(board.read('p',song,'hard').mine,null);
   assert.throws(()=>board.begin('q','missing','easy'),/Chart not found/);
   // The owner should still see their rank below the visible top twenty.
   const contestants=Array.from({length:21},(_,i)=>({id:'r'+i,name:'Ranked '+i}));

@@ -20,7 +20,7 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
   const listeners=new AbortController(), options={signal:listeners.signal};
   let song=songs[0],difficulty=song?.charts[0].difficulty,chart,skin,buffer,context,gain,source;
   let load,revision=0,phase='select',frame=0,run,start,canvas,countdown;
-  let decodedUrl,decodedBuffer,attemptId,events,clockMs;
+  let decodedUrl,decodedBuffer,attempt,events,clockMs;
   const recordedKeys=new Set();
   function leaderboard(){showLeaderboard(root,{song,difficulty,api,escape:esc,playerId});}
   const settingsKey='amqtours-winter-jam-settings-'+playerId;
@@ -167,14 +167,15 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
       '</dl><p data-save role="status"></p><div class="rhythm-actions"><button class="button secondary" data-board-open>Leaderboard</button><button class="button mint" data-replay>Play again</button> <button class="button secondary" data-back>Charts</button></div></section>';
     const status=root.querySelector('[data-save]'),boardButton=root.querySelector('[data-board-open]');
     boardButton.onclick=leaderboard;
-    const result={action:'finish',id:attemptId,events,endTime};
+    const result={action:'finish',id:attempt.id,ticket:attempt,events,endTime};
     async function saveResult(){
       boardButton.disabled=true;status.textContent='Saving score…';
       try{
         const {mine}=await api('host/rhythm-leaderboard',result);
         status.textContent='Personal best · #'+mine.rank+' · '+mine.score.toLocaleString()+' points';
-      }catch{
-        status.textContent='Score could not be saved. ';
+      }catch(error){
+        const updating=[404,405,410].includes(error.status) && Date.now()-result.ticket.started<86400000;
+        status.textContent=updating?'The leaderboard is updating. Keep this result open and retry shortly. ':'Score could not be saved. '+(error.message||'')+' ';
         const retry=document.createElement('button');retry.className='text-button';retry.textContent='Retry';retry.onclick=saveResult;status.append(retry);
       }finally{boardButton.disabled=false;}
     }
@@ -194,14 +195,22 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
     const token=++revision;phase='starting';
     const startButton=root.querySelector('[data-ready],[data-replay]');
     if(startButton){startButton.disabled=true;startButton.textContent='Starting…';}
+    let issue='Audio could not start.';
     try{
       context??=new AudioContext();
-      const [,attempt]=await Promise.all([context.resume(),api('host/rhythm-leaderboard',{action:'start',song:song.id,difficulty})]);
+      await context.resume();
       if(token!==revision)return;
+      issue='Ranked run could not start.';
+      const params=new URLSearchParams({song:song.id,difficulty});
+      const ticket=await api('host/rhythm-start?'+params,{});
+      if(token!==revision)return;
+      if(!ticket.id||!ticket.proof)throw Error('The server is updating. Refresh and try again.');
+      attempt=ticket;
+      issue='Audio could not start.';
       onStart();
       gain??=context.createGain();
       gain.disconnect();gain.connect(context.destination);gain.gain.value=gameplayVolume();
-      attemptId=attempt.id;events=[];clockMs=-Infinity;recordedKeys.clear();
+      events=[];clockMs=-Infinity;recordedKeys.clear();
       run=createRun(chart);
       laneLabels=codes.map(keyLabel);
       root.innerHTML='<section class="rhythm-game"><header><div><small>'+esc(titleCase(difficulty))+' · 4 keys</small><h2>'+esc(chart.title)+'</h2></div><button class="text-button" data-back>Charts</button></header><div class="rhythm-stage"><canvas tabindex="0" aria-label="Four lanes. Use '+esc(laneLabels.join(', '))+', or touch a lane. Hold long notes to the end."></canvas><b class="rhythm-count" aria-live="off"></b></div><footer><span>Hold long notes to the tail</span><label>Volume <input type="range" min="0" max="100"></label></footer></section>';
@@ -224,7 +233,7 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
       start=context.currentTime+3;
       // A negative offset delays audio so even the first note stays playable after the countdown.
       source.start(start+Math.max(0,-timingMs)/1000);tick();
-    }catch{if(token===revision)select('The run could not start. Press Ready to try again.');}
+    }catch(error){if(token===revision)select(issue+' '+(error.message||'Press Ready to try again.'));}
   }
   function input(lane,key,down){
     if(phase!=='playing')return;

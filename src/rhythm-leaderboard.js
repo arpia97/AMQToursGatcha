@@ -45,10 +45,14 @@ export class RhythmLeaderboard {
     });
     return {id};
   }
-  finish(player,{id,events,endTime}){
+  finish(player,{id,events,endTime},verifiedTicket){
     const e=this.e;
     if(typeof id!=='string')fail('Invalid chart run.');
     return e.tx(()=>{
+      if(verifiedTicket){
+        e.run('DELETE FROM rhythm_attempts WHERE started<?',e.now()-day);
+        e.run('INSERT INTO rhythm_attempts(id,player,song,difficulty,started) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING',id,player,verifiedTicket.song,verifiedTicket.difficulty,verifiedTicket.started);
+      }
       const attempt=e.one('SELECT * FROM rhythm_attempts WHERE id=? AND player=?',id,player);
       if(!attempt||e.now()-attempt.started>day)fail('This chart run has expired.',410);
       const {song,difficulty}=attempt;
