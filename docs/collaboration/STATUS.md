@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Gacha MAX copy selection
+
+Local commit `e103513` adds explicit copy selection for duplicate MAX cards across marketplace, auction, trade and store sale. Verified selection at desktop and mobile widths in Chrome and tested purchase, return, and stale forms with isolated SQLite inventory. All 760 tests, syntax checks and the Worker dry build passed. The change awaits release.
+
 ## Winter Jam run startup
 
 Production logs showed three start POSTs returning 404 in the previous Game actor version after the leaderboard Worker deployed. Released db9be92 as Worker 62c4d7b2-4269-40f8-94ed-8eec9faf23ef. The Worker issues a signed run ticket using the established host session check. The leaderboard verifies it and stores the score on completion. Local Chrome with an authenticated Miniflare host completed Hard with the legacy start route unavailable and recovered a delayed score save. All 759 tests passed. Verified the live modules, Winter Jam page and new endpoint rejecting signed-out starts.
