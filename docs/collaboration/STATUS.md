@@ -1,8 +1,12 @@
 # Shared Status and Handoff
 
+## Limited Edition rhythm charts
+
+Hosts can play the Easy and Hard four-key Fuyu Biyori charts. The authenticated host route serves song metadata and notes. Local browser checks covered the host tab, private navigation, countdown, gameplay and return. The full suite passed 756 tests, and the syntax check and dry-run build passed.
+
 ## Independently leveling duplicate cards
 
-My Collection can enhance another copy while the original stays at MAX. Enhanced copies have independent levels and use only level-one spares as material. An additional MAX preserves the original title and its equipment state. Locally verified all five enhancements through My Collection at 390px and 1280px, listing and withdrawal, and persistence across an engine restart. All 754 tests, syntax checks and the Worker dry-run build passed. Pending deployment.
+My Collection can enhance another copy while the original stays at MAX. Enhanced copies have independent levels and use only level-one spares as material. An additional MAX preserves the original title and its equipment state. Locally verified all five enhancements through My Collection at 390px and 1280px, listing and withdrawal, and persistence across an engine restart. All 754 tests, syntax checks and the Worker dry-run build passed. Pushed 17a2eb5 and deployed Worker d0b22228-ec41-4a6f-b038-b1835d0d1c0e. Verified the live card-management module.
 
 ## Song collectors and saved playback volume
 

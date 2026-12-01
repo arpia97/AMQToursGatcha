@@ -1,5 +1,9 @@
 # AMQ Tours Play
 
+## Limited Edition rhythm charts
+
+Hosts can open Limited Edition in Play. To add a finished four-key osu!mania difficulty, run `node tools/import-mania-chart.mjs "path/to/chart.osu" src/rhythm-charts/song-difficulty.json` and register it with its matching audio in `src/rhythm-charts.js`. Serve note data through the host endpoint. The player starts the audio three seconds after Ready and supports D/F/J/K or four touch lanes.
+
 Play uses the existing Gacha login. 1v1 Ranked, Song/Artist, 1-Team, NGMC,
 and Hot Potato offer matchmaking and custom lobbies. 1v1 custom lobbies are
 unranked and support Random and Watched.

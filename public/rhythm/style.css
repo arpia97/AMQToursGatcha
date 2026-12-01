@@ -1,0 +1,28 @@
+.rhythm-library,.rhythm-result {width:min(100%,860px);margin:0 auto}
+.rhythm-library h1,.rhythm-result h1 {margin:0 0 22px}
+.rhythm-songs {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:16px}
+.rhythm-song,.rhythm-result,.rhythm-game {border:1px solid var(--border);border-radius:12px;background:var(--panel);overflow:hidden}
+.rhythm-song {padding:0 20px 20px;max-width:540px}
+.rhythm-song header {padding:25px 20px 17px;margin:0 -20px 16px;background:linear-gradient(110deg,#1d3734,#1b2934);border-bottom:1px solid var(--border)}
+.rhythm-song h2,.rhythm-game h2 {margin:4px 0;font-size:clamp(21px,3vw,32px)}
+.rhythm-song small,.rhythm-game small,.rhythm-result small {color:var(--mint);letter-spacing:.1em}
+.rhythm-song p,.rhythm-result p {color:var(--muted);margin:8px 0 16px}
+.rhythm-song header p {margin:0}
+.rhythm-difficulties {display:flex;gap:5px}
+.rhythm-difficulties .tab {border:1px solid var(--border)}
+.rhythm-difficulties [aria-pressed=true] {background:var(--mint);color:#14251d}
+.rhythm-status:empty {display:none}
+.rhythm-game {width:min(100%,430px);margin:0 auto}
+.rhythm-game header,.rhythm-game footer {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}
+.rhythm-game h2 {font-size:20px}
+.rhythm-stage {position:relative;background:#10131a}
+.rhythm-stage canvas {display:block;width:100%;height:clamp(220px,calc(100dvh - 325px),620px);touch-action:none;user-select:none}
+.rhythm-count {position:absolute;inset:36% 0 auto;text-align:center;font-size:54px;color:white;pointer-events:none}
+.rhythm-game footer {font-size:12px;color:var(--muted);flex-wrap:wrap}
+.rhythm-game footer label {display:flex;align-items:center;gap:8px}
+.rhythm-game input {width:84px}
+.rhythm-result {max-width:480px;padding:24px}
+.rhythm-result h1 {margin:8px 0}
+.rhythm-result>strong {font-size:36px;color:var(--mint)}
+.rhythm-result dl {margin:14px 0 20px}
+.rhythm-result dl div {display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border)}

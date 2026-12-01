@@ -1,0 +1,147 @@
+import {createRun, grades, hitWindow} from './rules.js';
+import {drawBoard,loadSkin} from './board.js';
+import {gameplayVolume,setMusicVolume} from '../music-volume.js';
+
+const codes=['KeyD','KeyF','KeyJ','KeyK'];
+const titleCase=s=>s.charAt(0).toUpperCase()+s.slice(1);
+export function mountRhythm(root,{songs,api,escape:esc,onStart}) {
+  const listeners=new AbortController(), options={signal:listeners.signal};
+  let song=songs[0],difficulty=song?.charts[0].difficulty,chart,skin,buffer,context,gain,source;
+  let load,revision=0,phase='select',frame=0,run,start,canvas,countdown;
+  let decodedUrl,decodedBuffer;
+  const held=Array.from({length:4},()=>new Set());
+  const pointers=new Map();
+  function stop(){
+    cancelAnimationFrame(frame);
+    if(source){source.onended=null;try{source.stop();}catch{}source.disconnect();source=null;}
+    held.forEach(keys=>keys.clear());pointers.clear();
+  }
+  function select(message=''){
+    stop(); load?.abort(); revision++; phase='select';
+    root.innerHTML='<section class="rhythm-library"><h1>Limited Edition</h1><div class="rhythm-songs"></div></section>';
+    const list=root.querySelector('.rhythm-songs');
+    for(const row of songs){
+      const selected=row===song;
+      const el=document.createElement('article');
+      el.className='rhythm-song';
+      el.innerHTML='<header><small>4 KEYS</small><h2>'+esc(row.title)+'</h2><p>'+esc(row.artist)+'</p></header><div class="rhythm-difficulties"></div>';
+      for(const c of row.charts){
+        const b=document.createElement('button');
+        b.className='tab';b.textContent=titleCase(c.difficulty);
+        b.setAttribute('aria-pressed',String(selected&&difficulty===c.difficulty));
+        b.onclick=()=>{song=row;difficulty=c.difficulty;select();};
+        el.querySelector('.rhythm-difficulties').append(b);
+      }
+      if(selected){
+        const c=row.charts.find(c=>c.difficulty===difficulty);
+        el.insertAdjacentHTML('beforeend','<p>'+c.count+' notes · Chart by '+esc(c.creator)+'</p><p class="rhythm-status" role="status"></p><button class="button mint" data-ready disabled>Ready</button>');
+      }
+      list.append(el);
+    }
+    if(!song){list.textContent='No charts available.';return;}
+    const button=list.querySelector('[data-ready]'),status=list.querySelector('[role=status]');
+    if(message)status.textContent=message;
+    async function prepare(){
+      load?.abort();load=new AbortController();
+      const token=++revision,signal=AbortSignal.any([load.signal,AbortSignal.timeout(45000)]);
+      button.disabled=true;button.textContent='Loading…';
+      try{
+        const [map,images]=await Promise.all([
+          api('host/rhythm?'+new URLSearchParams({song:song.id,difficulty}),undefined,undefined,{signal}),
+          loadSkin()
+        ]);
+        if(token!==revision)return;
+        if(decodedUrl!==map.audio){
+          const response=await fetch(map.audio,{signal,credentials:'omit'});
+          if(!response.ok)throw Error();
+          const bytes=await response.arrayBuffer();
+          const decoder=new OfflineAudioContext(2,1,44100);
+          const decoded=await decoder.decodeAudioData(bytes);
+          if(token!==revision)return;
+          decodedBuffer=decoded;decodedUrl=map.audio;
+        }
+        chart=map;skin=images;buffer=decodedBuffer;
+        if ((chart.notes.reduce((end,n)=>Math.max(end,n[2]??n[1]),0)-hitWindow)/1000>buffer.duration) throw Error('Audio ends before the chart.');
+        button.textContent='Ready';button.disabled=false;button.onclick=ready;
+      }catch(error){
+        if(token!==revision)return;
+        status.textContent='The chart or audio could not load. '+(error.status===401?'Sign in again.':'Try again.');
+        button.textContent='Retry';button.disabled=false;button.onclick=prepare;
+      }
+    }
+    void prepare();
+  }
+  function time(){
+    // The output timestamp accounts for the device playback buffer at input and draw time.
+    const stamp=context.getOutputTimestamp?.();
+    const seconds=stamp?.performanceTime>0 && stamp.contextTime>0
+      ? stamp.contextTime+(performance.now()-stamp.performanceTime)/1000 : context.currentTime;
+    return (seconds-start)*1000;
+  }
+  function finish(){
+    if(phase!=='playing')return;
+    stop();phase='results';
+    root.innerHTML='<section class="rhythm-result"><small>'+esc(titleCase(difficulty))+' · Results</small><h1>'+esc(chart.title)+'</h1><p>'+esc(chart.artist)+'</p><strong>'+run.score.toLocaleString()+'</strong><p>Score · '+run.best+' max combo</p><dl>'+
+      grades.map((label,i)=>'<div><dt>'+label+'</dt><dd>'+run.counts[i]+'</dd></div>').join('')+
+      '</dl><div><button class="button mint" data-replay>Play again</button> <button class="button secondary" data-back>Charts</button></div></section>';
+    root.querySelector('[data-replay]').onclick=ready;root.querySelector('[data-back]').onclick=()=>select();
+  }
+  function tick(){
+    if(phase!=='playing')return;
+    const ms=time();
+    countdown.textContent=ms<0?String(Math.min(3,Math.ceil(-ms/1000))):'';
+    run.advance(ms);drawBoard(canvas,skin,run,ms,held);
+    if(run.completed===run.notes.length && ms-run.last.time>500){finish();return;}
+    frame=requestAnimationFrame(tick);
+  }
+  async function ready(){
+    if(phase!=='select'&&phase!=='results')return;
+    const token=++revision;phase='starting';
+    try{
+      context??=new AudioContext();
+      await context.resume();
+      if(token!==revision)return;
+      onStart();
+      gain??=context.createGain();
+      gain.disconnect();gain.connect(context.destination);gain.gain.value=gameplayVolume();
+      run=createRun(chart);
+      root.innerHTML='<section class="rhythm-game"><header><div><small>'+esc(titleCase(difficulty))+' · 4 keys</small><h2>'+esc(chart.title)+'</h2></div><button class="text-button" data-back>Charts</button></header><div class="rhythm-stage"><canvas tabindex="0" aria-label="Four lanes. Use D, F, J and K, or touch a lane. Hold long notes to the end."></canvas><b class="rhythm-count" aria-live="off"></b></div><footer><span>Hold long notes to the tail</span><label>Volume <input type="range" min="0" max="100"></label></footer></section>';
+      canvas=root.querySelector('canvas');countdown=root.querySelector('.rhythm-count');
+      root.querySelector('[data-back]').onclick=()=>select();
+      const slider=root.querySelector('input');slider.value=Math.round(gain.gain.value*100);
+      slider.oninput=()=>{gain.gain.value=Number(slider.value)/100;setMusicVolume(gain.gain.value);};
+      canvas.focus({preventScroll:true});
+      canvas.onpointerdown=e=>{
+        e.preventDefault();const box=canvas.getBoundingClientRect();
+        const lane=Math.max(0,Math.min(3,Math.floor((e.clientX-box.left)*4/box.width)));
+        canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,lane);
+        input(lane,e.pointerId,true);
+      };
+      canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+        const lane=pointers.get(e.pointerId);
+        if(lane!==undefined){input(lane,e.pointerId,false);pointers.delete(e.pointerId);}
+      };
+      phase='playing';source=context.createBufferSource();source.buffer=buffer;source.connect(gain);
+      start=context.currentTime+3;
+      source.start(start);tick();
+    }catch{if(token===revision)select('Audio could not start. Press Ready to try again.');}
+  }
+  function input(lane,key,down){
+    if(phase!=='playing')return;
+    const active=held[lane],ms=time();
+    if(down){
+      if(!active.size && ms>=0)run.press(lane,ms);
+      active.add(key);
+    }else if(active.delete(key)&&!active.size)run.release(lane,ms);
+  }
+  for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
+    const lane=codes.indexOf(e.code);
+    if(phase!=='playing'||lane<0||e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]'))return;
+    e.preventDefault();if(!e.repeat)input(lane,e.code,type==='keydown');
+  },options);
+  function interrupt(){if(phase==='playing'||phase==='starting')select('Run interrupted. Ready up to restart.');}
+  window.addEventListener('blur',interrupt,options);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)interrupt();},options);
+  select();
+  return {interrupt,close(){revision++;phase='closed';load?.abort();listeners.abort();stop();if(context)void context.close();}};
+}

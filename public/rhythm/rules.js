@@ -1,0 +1,58 @@
+const windows = [20, 45, 80, 115, 150];
+export const grades = ['Perfect', 'Great', 'Good', 'OK', 'Meh', 'Miss'];
+const points = [300, 250, 200, 100, 50, 0];
+export const hitWindow = windows.at(-1);
+export function judge(offset) {
+  const grade = windows.findIndex(limit => Math.abs(offset) <= limit);
+  return grade < 0 ? grades.length - 1 : grade;
+}
+
+// Each object scores once. A hold uses the worse of its head and release.
+export function createRun(chart) {
+  const lanes = Array.from({length:4}, () => []);
+  const notes = chart.notes.map(([lane, start, end = start]) => {
+    const note = {lane,start,end,done:false,head:null};
+    lanes[lane].push(note);
+    return note;
+  });
+  const cursor = [0,0,0,0];
+  const run = {notes, combo:0, best:0, earned:0, score:0, completed:0, counts:grades.map(()=>0), last:null};
+  const current = lane => lanes[lane][cursor[lane]];
+  function finish(note, grade, time) {
+    note.done = true;
+    cursor[note.lane]++;
+    run.counts[grade]++;
+    run.completed++;
+    run.combo = points[grade] ? run.combo+1 : 0;
+    run.best = Math.max(run.best,run.combo);
+    run.earned += points[grade];
+    run.score = Math.round(1_000_000 * run.earned / (notes.length*300));
+    run.last = {grade,time};
+  }
+  function advance(time) {
+    for (let lane=0;lane<4;lane++) {
+      let note;
+      while ((note=current(lane))) {
+        if (note.head !== null && time>=note.end) finish(note,note.head,time);
+        else if (note.head === null && time>note.start+hitWindow) finish(note,5,time);
+        else break;
+      }
+    }
+  }
+  run.advance = advance;
+  run.press = (lane,time) => {
+    advance(time);
+    const note = current(lane);
+    if (!note || note.head!==null) return;
+    const grade = judge(time-note.start);
+    if (grade===5) return;
+    if (note.end===note.start) finish(note,grade,time);
+    else { note.head=grade; run.last={grade,time}; }
+  };
+  run.release = (lane,time) => {
+    advance(time);
+    const note=current(lane);
+    if (note?.head!=null) finish(note,Math.max(note.head,judge(time-note.end)),time);
+  };
+  return run;
+}

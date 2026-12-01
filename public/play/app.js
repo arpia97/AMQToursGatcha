@@ -54,7 +54,7 @@ let rankingFormat = "ngmc-ranked", rankingPage = 0, rankingPool = 'random';
 try{if(localStorage.getItem('amqtours-play-ranking-pool')==='watched')rankingPool='watched';}catch{}
 let rankingSort='rank',rankingDirection='asc',rankingFriendsOnly=false;
 let linkedQuiz = null;
-let closeConsole;
+let closeConsole, rhythmView;
 let viewVersion = 0, quiz, songArtist, accountError = "", titleMode = "romaji", toastTimer;
 try { if (storage.getItem("amqtours-title-mode") === "english") titleMode = "english"; } catch {}
 
@@ -90,6 +90,9 @@ function avatarHTML(me = state.me, card = state.avatar) {
 const accountMenu = installPlayAccountMenu({ $, api, modal, escape, number, avatarHTML, gachaHref, state: () => state });
 const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>state,modal);
 function header() {
+  const canSeeRhythm=Boolean(state.me?.is_admin);
+  if (Boolean(document.querySelector('#play-nav [data-play-mode="limited-edition"]'))!==canSeeRhythm) nav();
+  if(rhythmView && !canSeeRhythm) void openMode('overview');
   syncStreakCalendar();
   accountMenu.sync();
   for(const link of document.querySelectorAll('[data-host-page]'))link.hidden=!state.me?.is_admin;
@@ -207,6 +210,7 @@ async function watchMatch(id,title){
   const [{watchPlayMatch}]=await Promise.all([import('../play-spectator-ui.js?v=song-list-image'),loadMultiplayerStyles()]);
   if(watchRequest!==request||version!==viewVersion||state.me?.id!==viewer||songArtist?.inMatch())return;
   stopWatching();
+  rhythmView?.interrupt();
   const root=$('#play-watch');
   $('#main').hidden=true;
   $('.play-live').hidden=true;
@@ -244,7 +248,7 @@ function showQueue(status){
   clearInterval(queueTimer);
   if(!format){
     if(wasQueued&&!multiplayerRoot.isConnected)queueMicrotask(()=>{
-      if(!songArtist?.waiting()&&!multiplayerRoot.isConnected&&(mode==='quiz'||mode==='rankings'||mode==='host'||mode==='custom-lobby'))songArtist?.leave();
+      if(!songArtist?.waiting()&&!multiplayerRoot.isConnected&&(mode==='quiz'||mode==='rankings'||mode==='host'||mode==='custom-lobby'||mode==='limited-edition'))songArtist?.leave();
     });
     return;
   }
@@ -263,6 +267,7 @@ function showQueue(status){
   box.querySelector('[data-action="leave-queue"]').disabled=!status.connected||['preparing','matched'].includes(status.type);
 }
 const loadOverviewStyles = loadOnce(() => loadStylesheet(new URL('../play-overview.css?v=centered-overview', import.meta.url)));
+const loadRhythmStyles = loadOnce(() => loadStylesheet(new URL('../rhythm/style.css',import.meta.url)));
 const loadLobbyStyles = loadOnce(() => loadStylesheet(new URL('../play-custom-lobby.css?v=studio', import.meta.url)));
 const loadOverview=loadOnce(async()=>{
   const [module]=await Promise.all([import('../play-overview.js?v=compact-overview-status'),loadOverviewStyles()]);
@@ -295,6 +300,7 @@ const loadMultiplayer = loadOnce(async () => {
         viewVersion++;
         if(mode==='quiz')quiz?.leave();
         closeLobbyPage?.();closeLobbyPage=null;
+        rhythmView?.close();rhythmView=null;
         overview?.close();overview=null;
         $('#modal').close();
         $('#main').replaceChildren(multiplayerRoot);
@@ -353,9 +359,10 @@ function nav() {
   const link = (item, compact = false) => '<a href="' + playHref(item.id) + '" data-play-mode="' + item.id + '"' +
     (mode === item.id ? ' aria-current="page"' : '') + ' aria-label="' + item.name + '">' + icon(item.icon) +
     '<span>' + (compact ? item.short : item.name) + '</span></a>';
-  $("#play-nav").innerHTML = PLAY_MODES.map(item => link(item)).join("");
-  $("#play-mobile-primary").innerHTML = PLAY_MODES.filter(item => mobileTabs.has(item.id)).map(item => link(item, true)).join("");
-  $("#play-mobile-links").innerHTML = PLAY_MODES.filter(item => !mobileTabs.has(item.id)).map(item => link(item)).join("");
+  const modes = PLAY_MODES.filter(item=>!item.hostOnly || state.me?.is_admin);
+  $("#play-nav").innerHTML = modes.map(item => link(item)).join("");
+  $("#play-mobile-primary").innerHTML = modes.filter(item => mobileTabs.has(item.id)).map(item => link(item, true)).join("");
+  $("#play-mobile-links").innerHTML = modes.filter(item => !mobileTabs.has(item.id)).map(item => link(item)).join("");
   for(const item of document.querySelectorAll('[data-host-page]')){
     if(mode==='host')item.setAttribute('aria-current','page');else item.removeAttribute('aria-current');
   }
@@ -397,6 +404,7 @@ async function openMode(id, push = true, createLobby = false) {
   closeConsole?.(); closeConsole=null;
   stopWatching();
   closeLobbyPage?.();closeLobbyPage=null;
+  rhythmView?.close();rhythmView=null;
   overview?.close();overview=null;
   if (mode === "quiz" && id !== "quiz") quiz?.leave();
   if (!songArtist?.waiting()) songArtist?.leave();
@@ -406,10 +414,21 @@ async function openMode(id, push = true, createLobby = false) {
   if(push&&(location.pathname!==playHref(id)||id==='custom-lobby'&&location.pathname+location.search!==path))history.pushState(null,"",path);
   nav();
   if(id!=='rankings'||!$('#ranking-results'))
-    $("#main").innerHTML = '<p class="loading">' + (id === "host" ? "Loading Host Console…" : id === "quiz" ? "Loading Quizzes…" : id==="rankings"?"Loading Rankings…":id==='overview'?'Loading Overview…':id==='custom-lobby'?'Loading lobbies…':"Loading Matchmaking…") + '</p>';
+    $("#main").innerHTML = '<p class="loading">' + (id === "host" ? "Loading Host Console…" : id === "quiz" ? "Loading Quizzes…" : id==="rankings"?"Loading Rankings…":id==='overview'?'Loading Overview…':id==='limited-edition'?'Loading…':id==='custom-lobby'?'Loading lobbies…':"Loading Matchmaking…") + '</p>';
   try {
-    if(['overview','rankings','quiz','host','custom-lobby'].includes(id))resumeBackgroundQueue(version).catch(fail);
-    if(id==='host'){
+    if(['overview','rankings','quiz','host','custom-lobby','limited-edition'].includes(id))resumeBackgroundQueue(version).catch(fail);
+    if(id==='limited-edition'){
+      await accountReady;
+      if(version!==viewVersion)return;
+      if(!state.me?.is_admin){
+        history.replaceState(null,'',playHref('overview'));
+        return openMode('overview',false);
+      }
+      const [{songs},{mountRhythm}]=await Promise.all([
+        api('host/rhythm'),import('../rhythm/player.js'),loadRhythmStyles()
+      ]);
+      if(version===viewVersion)rhythmView=mountRhythm($('#main'),{songs,api,escape,onStart:signalGameplayAudio});
+    } else if(id==='host'){
       await accountReady;
       if(version!==viewVersion)return;
       if(!state.me?.is_admin){
@@ -717,5 +736,5 @@ document.addEventListener("focusin", (event) => { if (mode === "quiz" && event.t
 window.addEventListener("beforeunload",event=>{
   if(songArtist?.rankedAtRisk()){event.preventDefault();event.returnValue="";}
 });
-window.addEventListener("pagehide", () => { viewVersion++; quiz?.leave(); songArtist?.leave({preserveQueue:true}); });
+window.addEventListener("pagehide", () => { viewVersion++; rhythmView?.close();rhythmView=null; quiz?.leave(); songArtist?.leave({preserveQueue:true}); });
 window.addEventListener('pageshow',event=>{if(event.persisted)openMode(mode,false);});
