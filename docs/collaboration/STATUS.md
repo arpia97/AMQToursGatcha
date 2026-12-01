@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Song collectors and saved playback volume
+
+The song Collection popup shares the card collector layout, counted tabs, Friends Only, linked avatars and paging. Music and Play controls save the listener's volume on the device, including profile song mute and last audible level. Browser checks covered mobile and desktop collectors, profile reloads and cross-tab volume changes. All 753 tests passed. Deployed 8bb9fdc as Worker ee442fa0-3f49-4c94-9099-42c0842867b7 and verified both live shells and nine public modules.
+
 ## One-team answer width
 
 Each submitted anime guess fills a row in the voting panel. Verified single and multiple guesses in custom one-team and survival layouts at 390px and 1520px, including scrolling and stable answer input position. All 11 studio tests passed. Deployed ad491b3 as Worker 2cb1dd13-6db2-48ff-a7f4-2ef25f6af2b9 and verified the live stylesheet.
