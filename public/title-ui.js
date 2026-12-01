@@ -73,14 +73,12 @@ export function titleSettingsPanel(data, e, category='All') {
   const filters='<nav class="tabs title-category-tabs" aria-label="Title categories">'+categories.map(name=>
     '<button type="button" class="tab '+(category===name?'active':'')+'" data-title-category="'+name+'" aria-pressed="'+(category===name)+'">'+name+' <small>'+(name==='All'?titles.length:titles.filter(t=>group(t)===name).length)+'</small></button>').join('')+'</nav>';
   return (
-    '<div class="page-intro"><div><h1>My Titles</h1><p>Choose the titles displayed on your profile.</p></div></div>' +
+    '<div class="title-settings-heading"><div><h1>My Titles</h1><p>Choose the titles displayed on your profile.</p></div>' +
     (role
-      ? '<section class="title-option host-title-option">' +
-        role +
-        '<span>Always Equipped</span><input type="checkbox" checked disabled aria-label="' + e(data.role) + ' Is Always Equipped"></section>'
-      : "") +
+      ? '<div class="host-title-option" role="group" aria-label="' + e(data.role || 'Donator') + ' Is Always Equipped"><small>Always Equipped</small>' + role + '</div>'
+      : "") + '</div>' +
     (titles.length
-      ? '<form id="titles-form" class="stack title-arrange-panel">' + filters + '<div class="toolbar"><p class="form-hint" id="title-drag-help">'+(category==='All'?'Drag titles to change their order, or use arrow keys on a handle.':'Open All to arrange your titles.')+'</p><button type="button" class="text-button" data-action="title-order-reset">Reset Changes</button></div><div class="title-options title-sort-grid" role="list" aria-label="Title Display Order">' +
+      ? '<form id="titles-form" class="stack title-arrange-panel">' + filters + '<p class="form-hint" id="title-drag-help">'+(category==='All'?'Drag titles to change their order, or use arrow keys on a handle.':'Open All to arrange your titles.')+'</p><div class="title-options title-sort-grid" role="list" aria-label="Title Display Order">' +
         visible
           .map(
             (t, index) =>
@@ -113,9 +111,9 @@ export function titleSettingsPanel(data, e, category='All') {
         (data.orderRevision === 1
           ? ""
           : '<p class="notice">Title ordering is updating. Refresh shortly before saving.</p>') +
-        '<div class="form-error" role="alert"></div><button class="button mint" type="submit" ' +
+        '<div class="form-error" role="alert"></div><div class="title-settings-actions"><button class="button mint" type="submit" ' +
         (data.orderRevision === 1 ? "" : "disabled") +
-        '>Save Displayed Titles →</button><span id="title-arrange-status" class="card-order-status" role="status"></span></form>'
+        '>Save Displayed Titles</button><button type="button" class="text-button" data-action="title-order-reset">Reset Changes</button></div><span id="title-arrange-status" class="card-order-status" role="status"></span></form>'
       : '<div class="notice space-top">No Earned Titles Yet. Complete an anime collection, reach MAX with a card, or get a perfect quiz score to unlock a title.</div>')
   );
 }

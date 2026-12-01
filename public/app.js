@@ -1485,7 +1485,10 @@ function home() {
   );
 }
 function collection() {
-  if(tab==='song'&&!collectionEditor.activeFor(state.me?.id))return profileTabs('collection')+intro('My Collection','')+tabs()+(state.me?songPanel('collection',state.me.id,escape):empty('Sign in to view your songs.',''));
+  if (tab === 'song' && !collectionEditor.activeFor(state.me?.id)) {
+    return profileTabs('collection') + '<section class="collection-song-library"><header><h1>My Collection</h1>' +
+      tabs() + '</header>' + (state.me ? songPanel('collection',state.me.id,escape) : empty('Sign in to view your songs.','')) + '</section>';
+  }
   if (
     state.me &&
     (collectionEditor.activeFor(state.me.id) ||

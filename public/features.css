@@ -3571,19 +3571,26 @@ html[data-pack-motion="reduced"] .pack-results .portrait::after {
   accent-color: #b4e2c9;
   flex-shrink: 0;
 }
-.host-title-option {
-  justify-content: flex-start;
-  max-width: 760px;
-  box-sizing: border-box;
-  margin-bottom: 16px;
+.title-settings-heading, .collection-song-library > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
 }
-.host-title-option > span:not(.role-title) {
-  font-size: 12px;
-  color: var(--muted);
+.title-settings-heading { max-width: 760px; margin-bottom: 18px; }
+.title-settings-heading h1, .collection-song-library h1 { margin: 0; }
+.title-settings-heading p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.host-title-option, .title-settings-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
-.host-title-option input {
-  margin-left: auto;
-}
+.host-title-option small { color: var(--muted); }
+.collection-song-library > header .tabs { margin: 0; }
+.collection-song-library .song-category-search .search { width: 100%; max-width: 28rem; }
+[data-song-panel="collection"] .song-sale-status { white-space: nowrap; }
 @media (max-width: 560px) {
   .fusion-review-dialog {
     padding: 18px;
@@ -3605,9 +3612,7 @@ html[data-pack-motion="reduced"] .pack-results .portrait::after {
   .quiz-answer-field .search {
     font-size: 16px;
   }
-  .host-title-option {
-    flex-wrap: wrap;
-  }
+  .title-settings-heading { align-items: start; }
 }
 
 #titles-form {
@@ -5921,8 +5926,42 @@ html[data-title-motion][data-title-hidden] .quiz-premium-title::after { animatio
 .song-category-list small {display:block;color:#abb3c3}
 .song-row-controls {margin-left:auto;text-align:right}
 .song-category-search {display:block;max-width:34rem;margin-top:12px}
-.title-category-tabs {flex-wrap:wrap;align-self:start}
-.title-category-tabs small {opacity:.72;margin-left:.25em}
+.title-category-tabs {
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.title-category-tabs .tab { gap: 6px; white-space: nowrap; }
+.title-category-tabs small { font-variant-numeric: tabular-nums; opacity: .78; }
+#titles-form { gap: 10px; min-width: 0; }
+#title-drag-help { margin: 0; }
+.title-sort-grid {
+  gap: 0;
+  padding: 0 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.title-sort-grid .title-sort-card {
+  min-width: 0;
+  gap: 12px;
+  padding: 10px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.title-sort-card + .title-sort-card { border-top: 1px solid var(--border); }
+.title-option-content .equipped-title { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.title-option-content small { margin-top: 3px; overflow-wrap: anywhere; }
+.title-settings-actions { margin-top: 4px; }
+@media (max-width: 520px) {
+  .title-category-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .title-category-tabs .tab { padding: 8px; }
+}
 .equipped-title.anime-earned-title {
   color: #ffceb7;
   border-color: #c98773;

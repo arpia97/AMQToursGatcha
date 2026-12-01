@@ -27,6 +27,15 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
         (s.protected?unprotect:songSellButton(s,e))+songListButton(s,e,'shop',{allowUnprotect:true});
       return `<li class="song-market-tile">${songMarketTrack(s,e)}<div class="song-sell-footer">${actions}</div></li>`;
     }
+    if (section === 'collection') {
+      let footer = '';
+      if (owner === me) {
+        const status = s.listed ? 'Listed' : s.protected ? 'Protected' : '';
+        const actions = status ? '<span class="song-sale-status">'+status+'</span>' : songSellButton(s,e)+songListButton(s,e);
+        footer = '<div class="song-sell-footer">'+actions+'</div>';
+      }
+      return '<li class="song-market-tile">'+songMarketTrack(s,e)+footer+'</li>';
+    }
     if(profile&&section!=='wishlist'&&owner===me)controls=s.protected?'Protected':s.listed?'Listed':songListButton(s,e)+songSellButton(s,e);
     else if(profile&&section==='wishlist'&&me)controls=songCollectionButton(s,e,libraryVersion);
     else if(!profile){
@@ -52,7 +61,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
       items=data.rows||[];
       libraryVersion=data.version||'';
       results.innerHTML=data.hidden?'<p class="notice">This collection is private.</p>':
-        `<ul class="${selling?'song-market-grid':'song-category-list'}">`+items.map(row).join('')+'</ul>'+
+        `<ul class="${selling||section==='collection'?'song-market-grid':'song-category-list'}">`+items.map(row).join('')+'</ul>'+
         (items.length?'':'<p class="notice">No matching songs.</p>')+
         (page>1||data.hasMore?`<div class="toolbar"><button class="button" data-page="-1" ${page===1?'disabled':''}>Previous</button><span>Page ${page}</span><button class="button" data-page="1" ${data.hasMore?'':'disabled'}>Next</button></div>`:'');
     }catch(err){if(root.isConnected&&seq===version)results.textContent=err.message;}
