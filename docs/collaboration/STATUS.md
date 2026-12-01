@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Marketplace theme for Trades
+
+Local commit `043c76b` uses the Player Listings card and song components on Trades, with matching tabs and filter styling. Verified both types, keyboard reveal, and expanded mixed offers at 320, 390 and 1110 pixels. Syntax checks and 36 focused tests passed. Ready for deployment with Collection Updates.
+
 ## Collection Updates
 
 Local commit `a3599b5` gives sales, buyouts, outbid refunds and trade requests one item-focused layout. New song notices retain artist and poster ID at transaction time. Older notices use a music icon when artwork is unavailable. Verified the layout at 320, 390 and 720 pixels, all 761 tests, syntax and dry build. Ready for deployment.
