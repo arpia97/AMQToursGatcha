@@ -36,7 +36,7 @@ function setup(bar, reload, player) {
   const clearFilters = bar.querySelector('[data-action^="clear-"][data-action$="filters"]');
   const hint = bar.querySelector('.form-hint');
   const fields = group('card-filter-fields');
-  const dropdowns = [...bar.querySelectorAll('select')];
+  const dropdowns = [...bar.querySelectorAll('select:not([hidden])')];
   // Keep Sort By beside the search box in every browser, including Trades.
   const sort = dropdowns.find(select => select.id.endsWith('-sort'));
   if (sort) dropdowns.unshift(...dropdowns.splice(dropdowns.indexOf(sort), 1));
@@ -55,9 +55,9 @@ function setup(bar, reload, player) {
   const checks = group('card-filter-checks');
   checks.setAttribute('role', 'group');
   checks.setAttribute('aria-label', 'Card filters');
-  const originals = bar.querySelectorAll('label:has(input[type="checkbox"])');
+  const originals = bar.querySelectorAll('label:not([hidden]):has(input[type="checkbox"])');
   const strict = scopedCheck('Strict (exact title match)', strictScopes, scope, reload);
-  if (search.id !== 'fusion-search') {
+  if (search.id !== 'fusion-search' && bar.dataset.tradeKind !== 'song') {
     if (player && scope !== 'profile-favorites-search') checks.append(scopedCheck('Favorites Only', favoriteScopes, scope, reload));
     if (!bar.querySelector('#collection-upgradable')) checks.prepend(strict);
   }

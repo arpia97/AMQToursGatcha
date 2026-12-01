@@ -1,3 +1,5 @@
+import {cardSurface, cardRoleTag} from "./card-surface.js";
+import {songMarketTrack} from "./song-tiles.js";
 import {songPoster} from "./song-posters.js";
 import { cardFrameClass, cardAura, enhancementBadge } from "./card-frames.js";
 import { levelLabel, RARITIES } from "./card-values.js";
@@ -63,36 +65,20 @@ export function createTradesUI(h, ui) {
       role = ui.tradeRole || "",
       sort = ui.tradeSort || "newest",
       noResults = !!query && data?.query === query.trim() && !data.items.length;
-    const head = `<div class="section-head"><h2>${kind==="song"?"Song Trades":"Card Trades"}</h2>${kind==="song"?btn("List a Song","songbook-owned",'data-venue="trade"',"mint"):btn("List a Card", "trade-new", "", "mint")}</div><p class="subtext">Offer up to 10 songs or card copies alongside optional credits for one listed ${kind==="song"?"song":"card"}. The lister chooses an offer. All offered items and credits are held until the trade ends; withdrawing returns them. No credit fee.</p><div class="tabs trade-views" role="group" aria-label="Trade views">${[
-      ["browse", "Browse Trades"],
-      ["listings", "Your Trade Listings"],
-      ["offers", "Your Offers"],
-    ]
-      .map(([id, label]) =>
-        btn(
-          label,
-          "trade-view",
-          `data-view="${id}" aria-pressed="${view === id}"`,
-          view === id ? "mint" : "secondary",
-        ),
-      )
-      .join(
-        "",
-      )}${btn("Refresh", "trade-refresh", "", "secondary")}</div><div class="trade-search"><div class="tabs trade-kind-tabs" role="group" aria-label="Card Type">${[
-        ["both", "All Cards"],
-        ["character", "Characters"],
-        ["seiyuu", "Seiyuus"],
-        ["song", "Songs"],
-      ]
-        .map(([id, label]) =>
-          btn(
-            label,
-            "trade-kind",
-            `data-kind="${id}" aria-pressed="${kind === id}"`,
-            kind === id ? "mint" : "secondary",
-          ),
-        )
-        .join("")}</div><input type="search" id="trade-search" class="search ${noResults ? "no-results" : ""}" maxlength="100" aria-label="Search Trades" aria-invalid="${noResults}" placeholder="${kind==='song'?'Search songs, artists or collectors…':'Search cards, anime or collectors…'}" value="${e(query)}">${query ? btn("Clear Search", "trade-search-clear", "", "secondary") : ""}<select ${kind==='song'?'hidden':''} id="trade-rarity" aria-label="Rarity"><option value="">All Rarities</option>${[...RARITIES, "Pending"].map((r) => `<option value="${r}" ${rarity === r ? "selected" : ""}>${r}</option>`).join("")}</select>${kind === "character" ? `<select id="trade-role" aria-label="Role">${[["", "All Roles"], ["main", "Main"], ["supporting", "Supporting"]].map(([v, l]) => `<option value="${v}" ${role === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : ""}<select ${kind==='song'?'hidden':''} id="trade-sort" aria-label="Sort by">${reverseCardSortOptions([["newest", "Newest"], ["rarity", "Highest Rarity"], ["level", "Highest Level"], ["name", "A → Z"]]).map(([v, l]) => `<option value="${v}" ${sort === v ? "selected" : ""}>Sort: ${l}</option>`).join("")}</select><div class="collection-checkboxes"><label ${kind==='song'?'hidden':''} class="trade-wishlist-filter check-label"><input id="trade-wishlist-only" type="checkbox" ${ui.tradeWishlistOnly ? "checked" : ""} ${!s.me ? "disabled" : ""}>My Wishlist Only</label><label class="trade-wishlist-filter check-label"><input id="trade-friends-only" type="checkbox" ${ui.tradeFriendsOnly ? "checked" : ""} ${!s.me ? "disabled" : ""}>Friends Only</label>${view === "listings" || view === "offers" ? `<label class="trade-wishlist-filter check-label"><input id="trade-hide-completed" type="checkbox" ${ui.tradeHideCompleted ? "checked" : ""} ${!s.me ? "disabled" : ""}>Hide Completed Trades</label>` : ""}</div></div>`;
+    const tradeTabs = (action, attribute, selected, options) => options.map(([id,label]) =>
+      `<button type="button" class="tab ${selected === id ? "active" : ""}" data-action="${action}" data-${attribute}="${id}" aria-pressed="${selected === id}">${label}</button>`
+    ).join("");
+    const listAction = kind === "song"
+      ? btn("List a Song", "songbook-owned", 'data-venue="trade"', "secondary")
+      : btn("List a Card", "trade-new", "", "secondary");
+    const head = `<div class="section-head trade-board-heading"><h2>${kind === "song" ? "Song Trades" : "Card Trades"}</h2>${listAction}</div>
+      <details class="trade-rules"><summary>Trade rules</summary><p class="subtext">Offer up to 10 songs or card copies, plus optional credits, for one listed item. The owner chooses an offer. Offered items and credits are held until the trade ends. Withdrawing returns them. There is no trade fee.</p></details>
+      <div class="trade-view-bar"><div class="tabs trade-views" role="group" aria-label="Trade views">${tradeTabs("trade-view","view",view,[
+        ["browse","Browse Trades"],["listings","My Trade Listings"],["offers","My Offers"]
+      ])}</div>${btn("Refresh","trade-refresh","","text-button")}</div>
+      <div class="trade-search" data-trade-kind="${kind === "song" ? "song" : "card"}"><div class="tabs trade-kind-tabs" role="group" aria-label="Item type">${tradeTabs("trade-kind","kind",kind,[
+        ["character","Characters"],["seiyuu","Seiyuus"],["both","Both"],["song","Song"]
+      ])}</div><input type="search" id="trade-search" class="search ${noResults ? "no-results" : ""}" maxlength="100" aria-label="Search Trades" aria-invalid="${noResults}" placeholder="${kind==='song'?'Search songs, artists or collectors…':'Search cards, anime or collectors…'}" value="${e(query)}">${query ? btn("Clear Search", "trade-search-clear", "", "secondary") : ""}<select ${kind==='song'?'hidden':''} id="trade-rarity" aria-label="Rarity"><option value="">All Rarities</option>${[...RARITIES, "Pending"].map((r) => `<option value="${r}" ${rarity === r ? "selected" : ""}>${r}</option>`).join("")}</select>${kind === "character" ? `<select id="trade-role" aria-label="Role">${[["", "All Roles"], ["main", "Main"], ["supporting", "Supporting"]].map(([v, l]) => `<option value="${v}" ${role === v ? "selected" : ""}>${l}</option>`).join("")}</select>` : ""}<select ${kind==='song'?'hidden':''} id="trade-sort" aria-label="Sort by">${reverseCardSortOptions([["newest", "Newest"], ["rarity", "Highest Rarity"], ["level", "Highest Level"], ["name", "A → Z"]]).map(([v, l]) => `<option value="${v}" ${sort === v ? "selected" : ""}>Sort: ${l}</option>`).join("")}</select><div class="collection-checkboxes"><label ${kind==='song'?'hidden':''} class="trade-wishlist-filter check-label"><input id="trade-wishlist-only" type="checkbox" ${ui.tradeWishlistOnly ? "checked" : ""} ${!s.me ? "disabled" : ""}>My Wishlist Only</label><label class="trade-wishlist-filter check-label"><input id="trade-friends-only" type="checkbox" ${ui.tradeFriendsOnly ? "checked" : ""} ${!s.me ? "disabled" : ""}>Friends Only</label>${view === "listings" || view === "offers" ? `<label class="trade-wishlist-filter check-label"><input id="trade-hide-completed" type="checkbox" ${ui.tradeHideCompleted ? "checked" : ""} ${!s.me ? "disabled" : ""}>Hide Completed Trades</label>` : ""}</div></div>`;
     if (!s.me && view !== "browse")
       return (
         head +
@@ -112,13 +98,29 @@ export function createTradesUI(h, ui) {
           ownOffer = l.offers.find(
             (o) => o.proposer === s.me?.id && o.status === "open",
           );
-        return `<article class="trade-listing"${l.created_at?' title="Listed '+e(new Date(l.created_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"}))+'"':''}><header><a href="${profileURL(l.seller)}">${e(l.seller_name)}</a><span class="pill">${e(open ? "Open" : l.status === "completed" ? "Traded" : "Cancelled")}</span></header>${listedItem(l)}${l.extra_copies ? `<p class="form-hint">Includes ${n(l.extra_copies)} spare copies.</p>` : ""}<div class="trade-listing-actions"><span class="subtext">${n(l.offer_count)} ${l.offer_count === 1 ? "offer" : "offers"}</span>${listedCard ? collectorsButton(listedCard, e) + (s.me ? wishlistButton(listedCard, s.wishlist || [], e, s) : "") : ""}${open ? (mine ? btn("Cancel Listing", "trade-cancel", `data-id="${l.id}"`, "secondary") : ownOffer ? btn("Withdraw Offer", "trade-withdraw", `data-id="${ownOffer.id}"`, "secondary") : btn("Make an Offer", "trade-make", `data-id="${l.id}"`, "mint")) : ""}</div>${l.offers.length ? `<details class="trade-offers" ${mine ? "open" : ""}><summary>${mine ? "Review Offers" : "Your Offer History"}</summary>${l.offers.map((o) => `<div class="trade-offer"><div class="trade-offer-heading"><a href="${profileURL(o.proposer)}">${e(o.proposer_name)}</a><span>${e(o.status === "open" ? "Awaiting Decision" : o.status === "accepted" ? "Accepted" : o.status[0].toUpperCase() + o.status.slice(1))}</span></div>${offer(o)}${mine && open && o.status === "open" ? `<div class="trade-offer-actions">${btn("Accept Trade", "trade-accept", `data-id="${o.id}"`, "mint")}${btn("Decline", "trade-decline", `data-id="${o.id}"`, "secondary")}</div>` : ""}</div>`).join("")}</details>` : ""}</article>`;
+        const seller = `<a href="${profileURL(l.seller)}">${e(l.seller_name)}</a>`;
+        const status = open ? "Open" : l.status === "completed" ? "Traded" : "Cancelled";
+        const summary = `${status} · ${n(l.offer_count)} ${l.offer_count === 1 ? "offer" : "offers"}`;
+        let action = "";
+        if (open) {
+          if (mine) action = btn("Cancel Listing","trade-cancel",`data-id="${l.id}"`,"secondary");
+          else if (ownOffer) action = btn("Withdraw Offer","trade-withdraw",`data-id="${ownOffer.id}"`,"secondary");
+          else action = btn("Make an Offer","trade-make",`data-id="${l.id}"`,"mint");
+        }
+        const tile = l.song
+          ? `<div class="song-market-tile">${songMarketTrack(l.song,e)}<div class="song-market-sale"><div><span class="song-market-seller">${seller}</span><strong>${summary}</strong></div>${action}</div></div>`
+          : cardSurface(listedCard, {
+              level:l.level, showLevel:l.level > 1, tag:cardRoleTag(listedCard), meta:summary,
+              actions:`<p class="form-hint">By ${seller} · ${levelLabel(l.level)}</p>${l.extra_copies ? `<p class="form-hint">Includes ${n(l.extra_copies)} spare copies.</p>` : ""}${action}${collectorsButton(listedCard,e)}${s.me ? wishlistButton(listedCard,s.wishlist || [],e,s) : ""}`
+            }, h);
+        const listedAt = l.created_at ? ' title="Listed '+e(new Date(l.created_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"}))+'"' : "";
+        return `<div class="trade-board-entry"${listedAt}>${tile}${l.offers.length ? `<details class="trade-offers" ${mine ? "open" : ""}><summary>${mine ? "Review Offers" : "Your Offer History"}</summary>${l.offers.map((o) => `<div class="trade-offer"><div class="trade-offer-heading"><a href="${profileURL(o.proposer)}">${e(o.proposer_name)}</a><span>${e(o.status === "open" ? "Awaiting Decision" : o.status === "accepted" ? "Accepted" : o.status[0].toUpperCase() + o.status.slice(1))}</span></div>${offer(o)}${mine && open && o.status === "open" ? `<div class="trade-offer-actions">${btn("Accept Trade", "trade-accept", `data-id="${o.id}"`, "mint")}${btn("Decline", "trade-decline", `data-id="${o.id}"`, "secondary")}</div>` : ""}</div>`).join("")}</details>` : ""}</div>`;
       })
       .join("");
     return (
       head +
       (content
-        ? `<div class="trade-listings">${content}</div>`
+        ? `<div class="${kind === "song" ? "song-market-grid" : "card-grid market-card-grid space-top"} trade-board-grid">${content}</div>`
         : empty(
             query
               ? "No Matching Trades."
@@ -128,8 +130,8 @@ export function createTradesUI(h, ui) {
                   ? "No Trade Listings Yet."
                   : "No Offers Yet.",
             query
-              ? "Try another card name, anime or collector, or clear your search."
-              : "List a card or make an offer to another collector.",
+              ? "Try another name or clear your search."
+              : `List a ${kind === "song" ? "song" : "card"} or make an offer to another collector.`,
           )) +
       `<div class="toolbar space-top">${btn("← Previous", "trade-prev", data.page <= 1 ? "disabled" : "", "secondary")}<span class="subtext">Page ${data.page}</span>${btn("Next →", "trade-next", data.hasMore ? "" : "disabled", "secondary")}</div>`
     );

@@ -2556,26 +2556,26 @@ html[data-pack-motion="reduced"] .pack-results .portrait::after {
     width: 100%;
   }
 }
-.trade-views {
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 16px 0 22px;
+.trade-board-heading { flex-wrap: wrap; gap: 8px; }
+.trade-view-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+.trade-views { margin: 0; }
+.trade-rules { font-size: 12px; color: var(--muted); }
+.trade-rules summary { width: fit-content; cursor: pointer; }
+.trade-board-grid { align-items: start; }
+.trade-board-entry { min-width: 0; }
+.trade-board-entry .trade-offers {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 8px;
+  margin: 8px 0 0;
+  padding: 9px;
+  overflow-wrap: anywhere;
 }
-.trade-listings {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-  align-items: start;
-}
-.trade-listing {
-  border: 1px solid var(--border, #333641);
-  background: var(--panel, #191c24);
-  padding: 18px;
-  border-radius: 12px;
-  min-width: 0;
-}
-.trade-listing > header,
-.trade-listing-actions,
+.trade-board-entry .trade-offer-heading { flex-wrap: wrap; gap: 4px; }
+.trade-board-entry .trade-card-mini { gap: 6px; padding: 4px; }
+.trade-board-entry .trade-card-mini img { width: 32px; height: 44px; }
+.trade-board-entry .song-market-sale { grid-template-columns: minmax(0,1fr) auto; }
+.trade-board-entry .song-market-seller a { color: inherit; }
 .trade-offer-heading,
 .trade-offer-actions,
 .trade-confirm-actions {
@@ -2583,13 +2583,6 @@ html[data-pack-motion="reduced"] .pack-results .portrait::after {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-.trade-listing > header {
-  margin-bottom: 16px;
-}
-.trade-listing-actions {
-  margin-top: 16px;
-  flex-wrap: wrap;
 }
 .trade-card-mini {
   display: flex;
@@ -2756,13 +2749,7 @@ html[data-pack-motion="reduced"] .pack-results .portrait::after {
   font-size: 11px;
   padding: 6px 10px;
 }
-@media (max-width: 1200px) {
-  .trade-listings {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (max-width: 650px) {
-  .trade-listings,
   .trade-picker-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4642,11 +4629,6 @@ html[data-pack-motion="reduced"] .pack-results .portrait::after {
 .trade-search .trade-kind-tabs {
   flex: 0 0 auto;
   padding: 3px;
-}
-.trade-search .trade-kind-tabs .button {
-  min-height: 34px;
-  padding: 8px 12px;
-  font-size: 11px;
 }
 .trade-search > .collection-checkboxes {
   align-self: center;
