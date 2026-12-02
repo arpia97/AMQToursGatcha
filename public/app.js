@@ -1,3 +1,4 @@
+import { pickemDirectory } from "./pickem-directory.js";
 import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,installStreakCalendar} from './weekly-streak.js?v=calendar';
 import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v=patreon-page';
 import { communityPortraitUrl } from "./community-portrait.js";
@@ -82,7 +83,6 @@ import {
 } from "./pickem-autosave.js";
 import { minimumBid } from "./community-market-rules.js";
 import {
-  pickemBoard,
   tourSummaries,
   predictionDraft,
   predictionBody,
@@ -1595,32 +1595,16 @@ function auctions() {
   return navigation+tabs()+content;
 }
 function pickems() {
-  return (
-    intro(
-      "Who Takes the Tour?",
-      "Pick the winning team and earn credits for a correct call.",
-    ) +
-    `<div class="notice">Choose one team to win the tour. Your latest choice is saved automatically. Entry is free, and you can change your pick until voting closes. Correct picks earn the tour’s winner reward.</div>` +
-    ((ui.pickemData?.tours || tourSummaries(state.pickems, state.now)).length
-      ? pickemBoard(
-          ui.pickemData?.tours || tourSummaries(state.pickems, state.now),
-          ui.pickemDetail,
-          {
-            escape,
-            number,
-            remaining,
-            now: state.now,
-            focused: ui.pickemData?.focused,
-            drafts: ui.pickemDrafts,
-            signedIn: !!state.me,
-          },
-        )
-      : ui.pickemData?.focused ? empty("Pick’em Not Found", "This link may refer to a deleted Pick’em.") : empty(
-          "Waiting for the Next Tour.",
-          "The host will publish tour pick’ems here.",
-        )) +
-    (ui.pickemData?.focused ? `<a class="button secondary space-top" href="${routeHref("pickems")}">← All Pick’ems</a>` : features.pager("pickems", ui.pickemPage, ui.pickemData?.hasMore))
-  );
+  const tours = ui.pickemData?.tours || tourSummaries(state.pickems, state.now);
+  const focused = !!ui.pickemData?.focused;
+  const navigation = focused
+    ? `<a class="button secondary" href="${routeHref("pickems")}">← All Pick’ems</a>`
+    : features.pager("pickems", ui.pickemPage, ui.pickemData?.hasMore);
+  return pickemDirectory(tours, ui.pickemDetail, {
+    escape, number, now: state.now, focused, drafts: ui.pickemDrafts, signedIn: !!state.me,
+  }, navigation, focused
+    ? empty("Pick’em Not Found", "This link may refer to a deleted Pick’em.")
+    : empty("No Pick’ems Yet", "Tour predictions will appear here when a host opens voting."));
 }
 function ranks() {
   return features.ranks();

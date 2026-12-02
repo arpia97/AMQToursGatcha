@@ -24,15 +24,23 @@ export function winnerCard(
   const open = p && !p.settled && p.ends > now;
   const voters = p?.voteSummary === null ? null : t.voters;
   const kstClose = new Date(p?.ends || 0).toLocaleString("en-GB", { timeZone: "Asia/Seoul" }) + " KST";
-  return `<article class="pickem tour-card"><div class="tour-summary"><div><span class="eyebrow">TOUR WINNER</span><h3><a href="${routeHref("pickems/" + t.newest)}">${e(t.name)}</a></h3><p class="form-hint">Pick one team to win the tour.${Number.isSafeInteger(voters) ? " · " + n(voters) + (voters === 1 ? " voter" : " voters") : ""}</p></div><span class="pickem-status-tags">${pickemParticipationTag(t.participated ?? (expanded ? !!p?.prediction : null), { signedIn, settled: t.settled === t.matches })}<span class="pill ${t.open ? "live" : ""}">${status}</span></span>${focused ? "" : `<button type="button" class="button secondary" data-action="pickem-tour" data-id="${t.key}" aria-expanded="${expanded}" aria-controls="tour-rounds-${t.key}">${expanded ? "Hide ↑" : "View Teams →"}</button>`}</div>${
+  const meta = [];
+  const closesAt = p ? (open && p.ends) : (t.open && t.nextEnds);
+  if (closesAt) meta.push(countdownMarkup(closesAt, {now, compact:true, prefix:"Closes in ", ended:"Voting closed"}));
+  if (Number.isSafeInteger(voters)) meta.push(n(voters) + (voters === 1 ? " voter" : " voters"));
+  const toggle = focused ? "" : `<button type="button" class="button secondary" data-action="pickem-tour" data-id="${t.key}" aria-expanded="${expanded}" aria-controls="tour-rounds-${t.key}">${expanded ? "Hide Teams" : t.open ? "View Teams" : "View Results"}</button>`;
+  return `<article class="pickem tour-card"><div class="tour-summary">
+    <div><h3><a href="${routeHref("pickems/" + t.newest)}">${e(t.name)}</a></h3>
+    <p class="form-hint">Tour Winner${meta.length ? " · " + meta.join(" · ") : ""}</p></div>
+    <div class="pickem-card-actions"><span class="pickem-status-tags">${pickemParticipationTag(t.participated ?? (expanded ? !!p?.prediction : null), {signedIn, settled:t.settled === t.matches})}<span class="pill ${t.open ? "live" : ""}">${status}</span></span>${toggle}${pickemShare(t.newest)}</div></div>${
     p
-      ? `<div class="tour-winner-choice" id="tour-rounds-${t.key}"><p class="form-hint" title="${e(kstClose)}">✦ ${n(p.winner_reward)} for the correct winner · ${p.settled ? "Settled" : open ? countdownMarkup(p.ends, { now, prefix: "Voting closes in ", ended: "Voting closed" }) : "Voting closed"}</p>${
+      ? `<div class="tour-winner-choice" id="tour-rounds-${t.key}"><p class="form-hint" title="${e(kstClose)}">✦ ${n(p.winner_reward)} for the correct winner</p>${
           open
             ? `<form id="tour-prediction-${p.id}" data-inline-prediction="${p.id}" class="tour-winner-form"><input type="hidden" name="pickem" value="${p.id}"><input type="hidden" name="mode" value="tour"><input type="hidden" name="expectedTeams" value="${e(p.teams)}">${pickemVoteChart(p, { escape: e, number: n, selectable: true, selected })}${signedIn ? '<span class="pickem-save-status form-hint" role="status">' + (p.prediction ? "Pick Saved" : "Select a Team to Save Your Pick") + "</span>" : '<button class="button secondary" type="button" data-action="account">Sign In</button>'}<div class="form-error" role="alert"></div></form>`
             : ""
         }${open ? "" : pickemVoteChart(p, { escape: e, number: n, selected })}</div>`
       : ""
-  }${pickemShare(t.newest)}</article>`;
+  }</article>`;
 }
 
 export function winnerCreatePanel() {
