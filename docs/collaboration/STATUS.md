@@ -2303,3 +2303,7 @@ The suite went from 480 to 472 tests. Listing tests exercise venue-specific cont
 Runtime commit 9bf9fa4 is live on the original Worker, version 664ec1f7-3562-4934-89d9-d69e48c1f1a9. During investigation, the public page, health check and protected data endpoints responded. Previously, startup fetched player state, the full host overview and a 16,046,386-byte quiz list in sequence. Returning hosts now request the Credit Rewards section directly. Other sections load when selected. Host quiz summaries link to the versioned cover endpoint and retain draft access checks.
 
 After rollout the live rewards request returned 70,028 bytes in 351 ms and the quiz index returned 48,421 bytes. Guest requests returned 401. A warm headless Chrome check using read-only host authorization displayed the rewards form in 1.17 seconds and rendered all eight tabs. These are individual samples. All 472 tests, syntax checks, dry-run build and both runtime-commit CI workflows passed.
+
+## Pick'ems release (December 2)
+
+8048be7 is live on amqtours-gatcha, version 47e85475-2735-40ba-a38e-5828b3cbff2f. The signed-out production directory rendered at 1440px and 390px with aligned result controls, and an expanded result displayed team votes. Production assets matched the release. All 34 focused tests passed, as did syntax checks and the Worker dry run.
