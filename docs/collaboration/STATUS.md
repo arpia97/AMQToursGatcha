@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Songbook automatic playlists and type completion
+
+Favorites and Protected are separate read-only playlists derived from the signed-in player’s current flags. Songbook shows owned / collectible recordings for OP, ED and IN using the active catalogue. Local desktop and mobile previews rendered with sample counts. Syntax check, 763 tests and dry build passed. Awaiting preview approval for deployment.
+
 ## Marketplace theme for Trades
 
 Local commit `043c76b` uses the Player Listings card and song components on Trades, with matching tabs and filter styling. Verified both types, keyboard reveal, and expanded mixed offers at 320, 390 and 1110 pixels. Syntax checks and 36 focused tests passed. Ready for deployment with Collection Updates.

@@ -1,3 +1,4 @@
+import {cardActionIcon} from './card-quick-actions.js';
 import {jamPollDelay} from './jam-polling.js';
 import {openMatchChat} from './play-match-chat.js?v=party';
 import {songPoster} from './song-posters.js';
@@ -92,6 +93,7 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
     if(!who)return;
     try{
       const inCatalogue=view==='song-catalogue';
+      if(!inCatalogue&&tab==='book'&&!addingSongs)loadProgress();
       const prefs=scope(),params=prefs?songFilterParams(prefs.filters):null;
       params?.set('page',prefs.page);
       if(params&&!inCatalogue&&tab==='book')params.set('owned','1');
@@ -124,8 +126,29 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
       ${catalogue.rows.length?`<ul class="song-tiles song-tiles--catalogue">${catalogue.rows.map(s=>songTile(s,{escape:e,dock:true,catalogue:true,exchange,notes:catalogue.notes,version:catalogue.version,
         badge:s.owned?'<span class="song-badge song-badge--owned">Owned</span>':''})).join('')}</ul>`:'<p class="subtext">No matching songs.</p>'}${pages(catalogue)}`:'<p class="subtext" role="status">Loading songs…</p>'}`;
   }
+  let progressRequest=null,progressHTML='';
+  function loadProgress(){
+    if(progressRequest)return;
+    const request=progressRequest=api('songbook?view=type-progress');
+    request.then(({types})=>{
+      if(progressRequest!==request)return;
+      const names={OP:'Openings',ED:'Endings',IN:'Inserts'};
+      progressHTML='<h3>Collection by song type</h3><div class="music-type-meters">'+types.map(({type,owned,total})=>{
+        const ratio=total?owned/total:0;
+        const percent=ratio>0&&ratio<0.0001?'&lt;0.01%':new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:2}).format(ratio);
+        return `<div class="music-type-meter music-type-meter--${type}"><div><span>${names[type]}</span><strong>${percent}</strong></div>
+          <progress value="${owned}" max="${total||1}" aria-label="${names[type]} collected"></progress>
+          <small>${owned.toLocaleString()} / ${total.toLocaleString()} collected</small></div>`;
+      }).join('')+'</div>';
+    }).catch(()=>{
+      if(progressRequest===request){progressRequest=null;progressHTML=btn('retry-progress','Retry collection progress');}
+    }).finally(()=>{
+      const panel=root.querySelector('.music-type-progress');
+      if(panel&&progressHTML)panel.innerHTML=progressHTML;
+    });
+  }
   function playlistLinks(){
-    return home.lists.map(l=>`<li><button type="button" class="music-playlist-link" data-music="select" data-id="${e(l.id)}"><span class="music-playlist-icon" aria-hidden="true">♫</span><span><strong>${e(l.name)}</strong><small>${l.count} ${l.count===1?'song':'songs'}</small></span></button></li>`).join('') || '<li class="subtext">No playlists yet.</li>';
+    return [...(home.automaticLists||[]),...home.lists].map(l=>`<li><button type="button" class="music-playlist-link" data-music="select" data-id="${e(l.id)}"><span class="music-playlist-icon" aria-hidden="true">${l.automatic?cardActionIcon(l.id==='favorite'?'favorite':'protect'):'♫'}</span><span><strong>${e(l.name)}</strong><small>${l.count} ${l.count===1?'song':'songs'}${l.automatic?' · Automatic':''}</small></span></button></li>`).join('') || '<li class="subtext">No playlists yet.</li>';
   }
   function bookPage(){
     const inPlaylist=addingSongs?new Set(list.tracks.map(song=>song.id)):null;
@@ -141,6 +164,7 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
     }).join('');
     const body=`<section class="music-library-content"><header class="section-head"><h2>${inPlaylist?'Add Songs to '+e(list.name):'My Songs'}</h2>
       ${inPlaylist?btn('playlist-return','← Back to playlist'):''}</header>
+      ${inPlaylist?'':`<section class="music-type-progress" aria-label="Collection by song type">${progressHTML||'Loading collection progress…'}</section>`}
       ${filters('Newest first')}
       ${tracks?`<ul class="music-rows music-library-tracks">${tracks}</ul>`:'<p class="subtext">No matching songs in your Songbook.</p>'}
       ${pages(book)}</section>`;
@@ -157,28 +181,28 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
     const prefs=scope().filters;
     const tracks=list.tracks.map((song,index)=>({song,index})).filter(({song})=>matchesSong(song,prefs)&&matchesSongFlags(song,prefs));
     if(prefs.order)tracks.sort((a,b)=>compareSongs(a.song,b.song,prefs.order)||a.index-b.index);
-    const canReorder=!prefs.order&&tracks.length===list.tracks.length;
+    const canReorder=!list.automatic&&!prefs.order&&tracks.length===list.tracks.length;
     if(!canReorder)rearranging=false;
     const first=list.tracks[0];
     const idle=first?`${songPoster(first)}<div class="music-track"><strong>${e(first.title)}</strong><small>${e(first.artist)}</small></div>
-      <button class="music-start-play" data-music="listen" aria-label="Play playlist">${playerIcon('play')}</button>`:'<p class="subtext">Add songs to play this playlist.</p>';
+      <button class="music-start-play" data-music="listen" aria-label="Play playlist">${playerIcon('play')}</button>`:`<p class="subtext">${list.automatic?(list.id==='favorite'?'Favorite':'Protect')+' a song to see it here.':'Add songs to play this playlist.'}</p>`;
     return `<header class="music-playlist-heading">
       <div class="playlist-identity"><button class="playlist-back" title="All playlists" aria-label="All playlists" data-music="back">‹</button><h2>${e(list.name)}</h2>
         <small>${list.tracks.length} ${list.tracks.length===1?'song':'songs'}</small></div>
-      <div class="music-playlist-tools">${btn('to-book','+ Add songs')}${btn('start','Jam Party',!first||home.room?'disabled':'')}
+      <div class="music-playlist-tools">${list.automatic?'':btn('to-book','+ Add songs')}${btn('start','Jam Party',!first||home.room?'disabled':'')}
         <details class="music-options"><summary aria-label="Playlist options">•••</summary><div>
-          ${btn('shuffle','Shuffle',first?'':'disabled')}${btn('rename','Rename')}${btn('delete','Delete playlist')}</div></details></div>
+          ${btn('shuffle','Shuffle',first?'':'disabled')}${list.automatic?'':btn('rename','Rename')+btn('delete','Delete playlist')}</div></details></div>
     </header>
     <div class="music-session">
       <aside class="music-session-player" aria-label="Playlist player">${playerSlot(list.id,idle)}</aside>
       <section class="music-session-tracks" aria-label="Playlist tracks">
-        <div class="music-track-tools"><h3>Tracks</h3><div class="music-order-tools">${btn('rearrange',rearranging?'Done':'Rearrange',`aria-pressed="${rearranging}" ${canReorder&&tracks.length>1?'':'disabled'}`)}
-        ${!canReorder?'<small>Use playlist order and clear filters to rearrange.</small>':''}</div></div>
+        <div class="music-track-tools"><h3>Tracks</h3><div class="music-order-tools">${list.automatic?'':btn('rearrange',rearranging?'Done':'Rearrange',`aria-pressed="${rearranging}" ${canReorder&&tracks.length>1?'':'disabled'}`)}
+        ${!canReorder&&!list.automatic?'<small>Use playlist order and clear filters to rearrange.</small>':''}</div></div>
         ${filters('Playlist order')}
         <ol class="music-rows music-playlist-rows">${tracks.map(({song,index:i})=>`<li data-row="${i}">
           ${rearranging?`<button class="music-handle" type="button" aria-label="Move ${e(song.title)}. Use up or down arrow keys." data-handle="${i}">⠿</button>`:''}
           ${trackText(song)}<button class="music-row-more" aria-label="Options for ${e(song.title)}" aria-expanded="false">•••</button><div class="music-list-actions">${songQuickActions(song,e)}
-            ${btn('remove','Remove',`data-i="${i}"`)}</div></li>`).join('')||'<li>No matching songs in this playlist.</li>'}
+            ${list.automatic?'':btn('remove','Remove',`data-i="${i}"`)}</div></li>`).join('')||'<li>No matching songs in this playlist.</li>'}
         </ol>
       </section>
     </div>`;
@@ -297,6 +321,7 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
   };
   async function act(t){
     const op=t.dataset.music,id=t.dataset.id,i=Number(t.dataset.i);
+    if(op==='retry-progress'){loadProgress();return;}
     if(op==='rearrange'){rearranging=!rearranging;draw();root.querySelector('[data-music="rearrange"]')?.focus();return;}
     if(op==='tab'||['to-book','from-list','back','playlist-return'].includes(op)){
       rearranging=false;addingSongs=op==='to-book';
@@ -357,7 +382,7 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
     void refresh();
   }
   root.addEventListener('change',ev=>{if(ev.target.matches('select, input[type="checkbox"]')&&ev.target.form?.matches('[data-song-filters]'))applyFilters(ev.target.form);});
-  document.addEventListener('songbook-changed',()=>{if(view==='song-catalogue'||view==='music'&&tab!=='jam')void refresh();});
+  document.addEventListener('songbook-changed',()=>{progressRequest=null;if(view==='song-catalogue'||view==='music'&&tab!=='jam')void refresh();});
   document.addEventListener('submit',ev=>{
     if(ev.target.matches('[data-song-filters]')){ev.preventDefault();applyFilters(ev.target);return;}
     const f=ev.target;if(!f.matches('[data-music-form]'))return;
@@ -373,6 +398,7 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
   return {pick,playSong:song=>player.start([song],false),attach(route,id,member=false){
     if(member!==donator){closePartyChat();donator=member;}
     const changed=account!==id,enter=route!==view;
+    if(enter||changed){progressRequest=null;progressHTML='';}
     if(enter)serial++;
     if(changed){
       closePartyChat();account=id;serial++;syncId++;clearTimeout(timer);timer=null;player.stop();home={lists:[],invites:[],room:null};

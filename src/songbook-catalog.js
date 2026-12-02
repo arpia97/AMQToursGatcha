@@ -76,6 +76,36 @@ export class SongbookCatalog {
     return {title:p.quiz?.title||p.sheet?.title||p.amqTitle,artist:p.quiz?.artist||p.sheet?.artist||p.amqArtist,
       ...this.songMetrics(group),anime:songAnimeNames([...anime.values()],identity),aliases:[...ids].sort(),audio:data.sources[group]};
   }
+  typeProgress(aliases){
+    const types=['OP','ED','IN'];
+    if(!this.typeIndex){
+      const masks=new Map(),byAlias=new Map(),totals=[0,0,0];
+      for(const group of this.groups){
+        const shared=this.sharedIds.has(group)?this.recording(group):null;
+        const rows=this.placements.get(group);
+        const placements=new Set(shared?shared.anime.flatMap(entry=>entry.types):
+          (Array.isArray(rows)?rows:[rows]).map(row=>songTypeKey(row.type)));
+        let mask=0;
+        types.forEach((type,i)=>{if(placements.has(type)){mask|=1<<i;totals[i]++;}});
+        masks.set(group,mask);
+        for(const alias of shared?.aliases||this.sourceAliases(group)){
+          const previous=byAlias.get(alias);
+          if(previous===undefined)byAlias.set(alias,group);
+          else if(Array.isArray(previous))previous.push(group);
+          else byAlias.set(alias,[previous,group]);
+        }
+      }
+      this.typeIndex={byAlias,masks,totals};
+    }
+    const {byAlias,masks,totals}=this.typeIndex,owned=[0,0,0],groups=new Set();
+    for(const alias of aliases){
+      const group=byAlias.get(alias);
+      if(Array.isArray(group))for(const id of group)groups.add(id);
+      else if(group!==undefined)groups.add(group);
+    }
+    for(const id of groups)types.forEach((_,i)=>{if(masks.get(id)&(1<<i))owned[i]++;});
+    return types.map((type,i)=>({type,owned:owned[i],total:totals[i]}));
+  }
   collectionSongs(series){
     return series.map(({key,ids})=>{
       const matches=ids.length?ids:[...(this.malByTitle.get(key)||[])];
@@ -87,6 +117,7 @@ export class SongbookCatalog {
     });
   }
   request({action,count=1,series,index,version,filters=SONG_FILTER_DEFAULTS,page=1,malIds=[],flags=[],wishlist=[]},rand=randomInt){
+    if(action==='type-progress')return {types:this.typeProgress(series)};
     if(action==='metrics'){
       if(!this.metricsByAudio){
         this.metricsByAudio=new Map();

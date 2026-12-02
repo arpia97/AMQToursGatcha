@@ -25,7 +25,18 @@ export function clearPlayerMusic(e,id){
   e.run('DELETE FROM music_guests WHERE player=?',id);
   e.run('DELETE FROM music_lists WHERE player=?',id);
 }
+const automaticLists=new Map([['favorite','Favorites'],['protected','Protected']]);
+function automaticSummaries(e,player){
+  const counts=e.one(`SELECT sum(f.favorite) AS favorite,sum(f.protected) AS protected
+    FROM songbook_flags f JOIN songbook_owned s ON s.id=f.owned AND s.player=f.player WHERE f.player=?`,player);
+  return [...automaticLists].map(([id,name])=>({id,name,automatic:true,count:counts[id]||0}));
+}
 function playlist(e,player,id){
+  if(automaticLists.has(id)){
+    const rows=e.all(`SELECT s.id FROM songbook_flags f JOIN songbook_owned s ON s.id=f.owned AND s.player=f.player
+      WHERE f.player=? AND f.${id}=1 ORDER BY s.acquired DESC,s.id DESC`,player);
+    return {id,name:automaticLists.get(id),automatic:true,tracks:rows.map(row=>row.id)};
+  }
   const r=e.one('SELECT * FROM music_lists WHERE id=? AND player=?',text(id,100),player);
   if(!r)fail('Playlist not found.',404);
   return {...r,tracks:JSON.parse(r.tracks)};
@@ -120,7 +131,7 @@ export function musicRead(e,player,params){
   }
   const id=membership(e,player);
   const invites=e.all('SELECT r.id,coalesce(p.display_name,p.name) AS host,g.joined=2 AS "returning" FROM music_guests g JOIN music_rooms r ON g.room=r.id JOIN players p ON p.id=r.host WHERE g.player=? AND g.joined IN (0,2) AND r.expires>? ORDER BY g.seen DESC',player,e.now());
-  return {...(view==='invites'?{}:{lists:lists(e,player)}),invites,room:id&&e.one('SELECT id FROM music_rooms WHERE id=? AND expires>?',id,e.now())?id:null};
+  return {...(view==='invites'?{}:{lists:lists(e,player),automaticLists:automaticSummaries(e,player)}),invites,room:id&&e.one('SELECT id FROM music_rooms WHERE id=? AND expires>?',id,e.now())?id:null};
 }
 function trackEntry(track,player,name){
   return {key:crypto.randomUUID(),title:track.title,artist:track.artist,audio:track.audio,posterIds:(track.anime||[]).map(entry=>entry.mal),by:player,name};
@@ -136,6 +147,7 @@ export function musicAction(e,player,b){
     return {id};
   }
   if(['rename','delete-list','add','remove','reorder'].includes(op)){
+    if(automaticLists.has(b.list))fail('This playlist follows your song flags.');
     const l=playlist(e,player,b.list);
     if(op!=='add'&&l.rev!==b.rev)fail('Your playlist changed. Reopen it and try again.',409);
     if(op==='delete-list'){e.run('DELETE FROM music_lists WHERE id=?',l.id);return {};}
@@ -159,7 +171,9 @@ export function musicAction(e,player,b){
   const user=e.player(player),name=user.display_name||user.name;
   if(op==='start'){
     if(active)fail('Leave your current party first.',409);
-    const list=playlist(e,player,b.list),queue=recordings(e,player,list.tracks).map(s=>trackEntry(s,player,name));
+    const list=playlist(e,player,b.list);
+    if(list.tracks.length>MAX_TRACKS)fail('Jam Parties support up to '+MAX_TRACKS+' songs.');
+    const queue=recordings(e,player,list.tracks).map(s=>trackEntry(s,player,name));
     if(!queue.length)fail('Add a song before starting a party.');
     const id=crypto.randomUUID();
     e.run('INSERT INTO music_rooms VALUES(?,?,?,1,?)',id,player,JSON.stringify({name:list.name,queue,position:0,since:now,duration:null,votes:[]}),now+DAY);

@@ -498,3 +498,13 @@ test('English and romaji anime titles return the same catalogue and owned song',
     assert.deepEqual(await read('Hagane no Renkinjutsushi: Brotherhood'),en);
   }
 });
+
+test('collection meters count distinct catalogue recordings in each applicable type',async()=>{
+  const {call,e}=fixture();
+  const progress=async()=>(await call('songbook?view=type-progress')).types.map(({type,owned,total})=>[type,owned,total]);
+  assert.deepEqual(await progress(),[['OP',0,1],['ED',0,1],['IN',0,1]]);
+  await call('songbook-pack',{},'pack');
+  assert.deepEqual(await progress(),[['OP',1,1],['ED',1,1],['IN',0,1]]);
+  e.run("DELETE FROM songbook_alias WHERE player='p'");
+  assert.deepEqual(await progress(),[['OP',0,1],['ED',0,1],['IN',0,1]]);
+});

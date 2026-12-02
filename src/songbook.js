@@ -186,6 +186,10 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
   if(path==='songbook'&&!post){
     const tail=url.searchParams.get('owned')==='1'&&!url.searchParams.has('view')&&url.searchParams.get('page')==='last';
     let page=tail?1:integer(Number(url.searchParams.get('page')||1),1,100000);
+    if(url.searchParams.get('view')==='type-progress'){
+      const aliases=e.all('SELECT alias FROM songbook_alias WHERE player=?',player);
+      return library({action:'type-progress',series:aliases.map(row=>row.alias)});
+    }
     if(url.searchParams.get('view')==='collection'){
       const params=url.searchParams;
       let aliases;

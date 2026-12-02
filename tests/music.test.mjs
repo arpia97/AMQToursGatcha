@@ -176,3 +176,20 @@ test('Jam polling pauses only idle hidden tabs and keeps joined sessions alive',
   assert.equal(jamPollDelay({joined:true}),15000);
   assert.equal(jamPollDelay({joined:true,hidden:true}),45000);
 });
+
+test('automatic playlists follow only the current owner’s favorite and protected flags',()=>{
+  const {e,view,act}=fixture();
+  e.run("INSERT INTO songbook_flags VALUES('a',1,1,1),('a',2,0,1),('b',3,1,0)");
+  const tracks=(p,id)=>view(p,'view=playlist&id='+id).tracks.map(s=>s.id);
+  assert.deepEqual(view('a').automaticLists.map(l=>l.count),[1,2]);
+  assert.deepEqual(tracks('a','protected'),[2,1]);
+  assert.deepEqual(tracks('a','favorite'),[1]);
+  assert.deepEqual(tracks('b','favorite'),[3]);
+  e.run("UPDATE songbook_flags SET favorite=0 WHERE owned=1");
+  assert.deepEqual(tracks('a','favorite'),[]);
+  assert.deepEqual(tracks('a','protected'),[2,1]);
+  for(const op of ['rename','remove','reorder','add','delete-list'])
+    assert.throws(()=>act('a',op,{list:'protected'}),/song flags/);
+  act('a','start',{list:'protected'});
+  assert.deepEqual(view('a','view=room').room.queue.map(s=>s.title),['song2','song1']);
+});
