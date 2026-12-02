@@ -2307,3 +2307,7 @@ After rollout the live rewards request returned 70,028 bytes in 351 ms and the q
 ## Pick'ems release (December 2)
 
 8048be7 is live on amqtours-gatcha, version 47e85475-2735-40ba-a38e-5828b3cbff2f. The signed-out production directory rendered at 1440px and 390px with aligned result controls, and an expanded result displayed team votes. Production assets matched the release. All 34 focused tests passed, as did syntax checks and the Worker dry run.
+
+Pick'ems personal result colors and separate 20-tour Results pagination prepared locally. Verified 36 focused tests, syntax checks, win/loss/neutral styling, and full-width final cards in desktop and mobile browser renders. Awaiting deployment.
+
+Deployed 774f750 on the production amqtours-gatcha Worker as version 4d86765b-229c-40ba-af72-17666d433208. All 36 focused tests and CI passed. Verified release assets, green Settled text and neutral guest cards live. After propagation, all 236 settled tours appeared exactly once across 12 pages (11 x 20 and 16 on the final page). Personalized win/loss glows and the odd final-row case were verified with local fixtures.
