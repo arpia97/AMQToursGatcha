@@ -4,7 +4,7 @@
 
 Local source commit 8b3e3bf adds self-registration on Gacha and Play, host review in Players & Access, and server-enforced exchange restrictions for pending accounts. Music uses language-labelled recording and anime names when available. Read-only searches support single characters and live filtering. Trade inventory offers acquisition-date sorting for cards and songs.
 
-All 768 tests, syntax checks and the Worker dry build passed. Local Chrome checked the registration form, one-letter live filtering with focus retention, and English/Romaji Music tiles. Local Worker integration checked reserved names, later alias imports, host-only approval, and permissions in an existing session. Production deployment is pending.
+All 768 tests, syntax checks and the Worker dry build passed. Local Chrome checked the registration form, one-letter live filtering with focus retention, and English/Romaji Music tiles. Local Worker integration checked reserved names, later alias imports, host-only approval, and permissions in an existing session. Production Worker version bccc94f0-dd8d-4997-9649-dea9ed0e7a17 serves this release. Both site entry points returned HTTP 200. The public and Durable Object policies confirmed self-registration and the recovery-code requirement. The live registration, host review, Music, search, trade picker and both app modules matched the release files. The application and demo CI workflows passed on 8d720e7.
 
 ## Songbook automatic playlists and type completion
 
