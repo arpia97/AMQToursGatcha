@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Host-reviewed signup, Music labels, live search and trade sorting
+
+Local source commit 8b3e3bf adds self-registration on Gacha and Play, host review in Players & Access, and server-enforced exchange restrictions for pending accounts. Music uses language-labelled recording and anime names when available. Read-only searches support single characters and live filtering. Trade inventory offers acquisition-date sorting for cards and songs.
+
+All 768 tests, syntax checks and the Worker dry build passed. Local Chrome checked the registration form, one-letter live filtering with focus retention, and English/Romaji Music tiles. Local Worker integration checked reserved names, later alias imports, host-only approval, and permissions in an existing session. Production deployment is pending.
+
 ## Songbook automatic playlists and type completion
 
 Favorites and Protected are separate read-only playlists derived from the signed-in player’s current flags. Songbook shows owned / collectible recordings for OP, ED and IN using the active catalogue. Local desktop and mobile previews rendered with sample counts. Syntax check, 763 tests and dry build passed. Deployed commit 1f07d35 in Worker e66e3576-a289-4cf5-bf90-ef8ccc364567. Verified the live Music route, all six updated assets and sign-in enforcement for both automatic playlists and type progress.
