@@ -7,9 +7,20 @@ import {animeTile} from '../public/anime-completion-ui.js';
 import {SongbookCatalog} from '../src/songbook-catalog.js';
 import {songListingPage} from '../src/song-market.js';
 import {songbookRequest,profileSongPage} from '../src/songbook.js';
+import {musicAnimeTitle,musicSongTitle} from '../public/music-titles.js';
+import {songAnimeNames} from '../src/songbook-identities.js';
 import {musicAction,musicRead} from '../src/music.js';
 import {SONG_PACK_PRICE,SONG_EXCHANGE_COST} from '../public/song-pack-rules.js';
 
+test('Music uses verified language labels for shows and recordings independently',()=>{
+  const [show]=songAnimeNames([{mal:80,name:'Mobile Suit Gundam',types:['OP']}]);
+  assert.equal(musicAnimeTitle(show,'english'),'Mobile Suit Gundam');
+  assert.equal(musicAnimeTitle(show,'romaji'),'Kidou Senshi Gundam');
+  const song={title:'Original recording',titleEnglish:'English track',titleRomaji:'Romaji track',anime:[show]};
+  assert.equal(musicSongTitle(song,'english'),'English track');
+  assert.equal(musicSongTitle(song,'romaji'),'Romaji track');
+  assert.equal(musicSongTitle({title:song.title,anime:[show]},'english'),song.title);
+});
 function fixture(){
   const db=new DatabaseSync(':memory:');
   const e=new Engine((sql,...params)=>db.prepare(sql).all(...params),fn=>{
@@ -149,6 +160,15 @@ test('My Songs can navigate to the last page under its current filters and order
   const filtered=await call('songbook?owned=1&q=Odd&order=title&page=last');
   assert.equal(filtered.page,2);assert.equal(filtered.rows.at(-1).title,'Song 43');
   assert.equal(filtered.hasMore,false);
+});
+test('trade picker sorts by acquisition time across pages, including one-letter searches',async()=>{
+  const {call,e}=fixture();
+  for(let i=0;i<24;i++)e.run('INSERT INTO songbook_owned(player,recording,acquired) VALUES(?,?,?)','p',
+    JSON.stringify({title:'X'+i,artist:'Singer',anime:[]}),(i+7)%24);
+  const ascending=await call('songbook?owned=1&q=x&acquired=oldest');
+  const descending=await call('songbook?owned=1&q=x&acquired=newest&page=2');
+  assert.deepEqual(ascending.rows.map(s=>s.acquired),Array.from({length:20},(_,i)=>i));
+  assert.deepEqual(descending.rows.map(s=>s.acquired),[3,2,1,0]);
 });
 test('three independent draws use one wallet receipt and duplicate Notes, even on retries',async()=>{
   const {call,e}=fixture();

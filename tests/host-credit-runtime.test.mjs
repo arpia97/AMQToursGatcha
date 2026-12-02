@@ -451,4 +451,34 @@ test("live Worker routes protect credit previews/deductions, preserve earned cre
   assert.equal((await post("login",{player:"3",password:"local-test-password"})).status,403);
   assert.equal((await post("daily",{},{Cookie:joined.headers.get("set-cookie").split(";")[0]})).status,401);
   assert.equal((await post("host/grant",{player:"3",amount:100,reason:"other"},host)).status,403);
+  await t.test("self-created account can play, but only a host can unlock exchanges", async () => {
+    const credentials={player:"New Collector",password:"local-self-signup",signupType:"self"};
+    const signup=await post("register",credentials);
+    assert.equal(signup.status,200,await signup.clone().text());
+    assert.equal((await post("register",{...credentials,player:"new collector"})).status,409);
+    assert.equal((await post("register",{...credentials,player:"Local User"})).status,409);
+    const login=await post("login",{player:"NEW COLLECTOR",password:credentials.password});
+    assert.equal(login.status,200,await login.clone().text());
+    const imported=await post("host/players",{players:[{id:"1008",name:"New Collector"}]},host);
+    assert.equal(imported.status,200,await imported.clone().text());
+    assert.equal((await post("login",{player:"New Collector",password:credentials.password})).status,200);
+    assert.equal((await post("login",{player:"alias:New Collector",password:credentials.password})).status,401);
+    const headers={Cookie:login.headers.get("set-cookie").split(";")[0]};
+    const account=async()=>(await (await mf.dispatchFetch("http://game/api/account",{headers})).json()).account;
+    const member=await account();
+    assert.equal(member.unverified,true);
+    const pending=await (await mf.dispatchFetch("http://game/api/host/state?section=players",{headers:host})).json();
+    assert.ok(pending.players.some(p=>p.id===member.id&&p.unverified===1));
+    assert.equal((await post("unprotect-all",{},headers)).status,200);
+    for(const [path,body] of [["list-card",{venue:"auction"}],["list-card",{song:1,venue:"shop"}],
+      ["bid",{}],["buyout",{}],["buy-listing",{}],["trade-offer",{credits:1}],["trade-list",{}]]){
+      assert.equal((await post(path,body,headers)).status,403,path);
+    }
+    assert.equal((await post("host/verify-account",{player:member.id},headers)).status,401);
+    assert.equal((await post("host/verify-account",{player:member.id},{Cookie:hostCookie})).status,200);
+    assert.equal((await account()).unverified,undefined);
+    const after=await post("trade-list",{song:999},headers);
+    assert.notEqual(after.status,403);
+    assert.ok(after.status>=400&&after.status<500);
+  });
 });

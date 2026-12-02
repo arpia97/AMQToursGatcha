@@ -30,7 +30,9 @@ test("signup never substitutes a shared code and requires an individual code at 
   assert.equal(await registrationForwarding(recovery, env), recovery);
   const noSecret = request({ player: "123", password: "example-password" });
   assert.equal((await registrationForwarding(noSecret, {})).status,401);
-  assert.equal(registrationPolicy.registrationCodeRequired, true);
+  const signup = request({player:"NewUser",password:"example-password",signupType:"self"});
+  assert.equal(await registrationForwarding(signup, env), signup);
+  assert.equal(registrationPolicy.registrationCodeRequired, false);
   assert(
     !JSON.stringify(registrationPolicy).includes(env.BETA_REGISTRATION_CODE),
   );

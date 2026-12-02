@@ -95,6 +95,7 @@ export class Engine {
       ["host_access_log", "role", "TEXT NOT NULL DEFAULT 'Host'"],
       ["players", "is_admin", "INTEGER NOT NULL DEFAULT 0"],
       ["players", "access_reset", "INTEGER NOT NULL DEFAULT 0"],
+      ["players", "unverified", "INTEGER NOT NULL DEFAULT 0"],
       ["players", "account_locked", "INTEGER NOT NULL DEFAULT 0"],
       ["players", "autosell_below", "TEXT"],
       ["players", "private_balance", "INTEGER NOT NULL DEFAULT 0"],
@@ -241,7 +242,7 @@ export class Engine {
   }
   player(id) {
     const p = this.one(
-      "SELECT id,COALESCE(display_name,name) AS name,balance,earned,daily,daily_pack,login_days,login_bonus_mask,max(donator_until,COALESCE((SELECT valid_until FROM patreon_links WHERE player=players.id),0),COALESCE((SELECT max(s.expires) FROM paypal_donator_links l JOIN paypal_donator_sales s ON s.link=l.ref WHERE l.player=players.id AND s.revoked=0),0)) AS donator_until,avatar_card,avatar_crop,account_locked,autosell_below,COALESCE(private_balance,0) AS private_balance,COALESCE(private_collection,0) AS private_collection,quiz_hotkeys,notice_preferences,notify_friends_quiz,COALESCE((SELECT slots FROM showcase_capacity WHERE player=players.id),30) AS showcase_slots,is_quiz_maker,CASE WHEN id='368' OR id IN (SELECT player FROM host_delegations) THEN is_admin ELSE 0 END AS is_admin FROM players WHERE id=?",
+      "SELECT id,COALESCE(display_name,name) AS name,balance,earned,daily,daily_pack,login_days,login_bonus_mask,max(donator_until,COALESCE((SELECT valid_until FROM patreon_links WHERE player=players.id),0),COALESCE((SELECT max(s.expires) FROM paypal_donator_links l JOIN paypal_donator_sales s ON s.link=l.ref WHERE l.player=players.id AND s.revoked=0),0)) AS donator_until,avatar_card,avatar_crop,account_locked,unverified,autosell_below,COALESCE(private_balance,0) AS private_balance,COALESCE(private_collection,0) AS private_collection,quiz_hotkeys,notice_preferences,notify_friends_quiz,COALESCE((SELECT slots FROM showcase_capacity WHERE player=players.id),30) AS showcase_slots,is_quiz_maker,CASE WHEN id='368' OR id IN (SELECT player FROM host_delegations) THEN is_admin ELSE 0 END AS is_admin FROM players WHERE id=?",
       id,
     );
     if (!p) fail("Unknown AMQ player ID.", 404);
@@ -317,10 +318,26 @@ export class Engine {
     const card = this.catalogStore.card(m[2]);
     return card ? `${m[1]}: ${card.name}` : reason;
   }
+  createSelfAccount(rawName, passwordHash) {
+    const name = text(rawName, 32);
+    const key = name.toLowerCase();
+    if (!/^[\p{L}\p{N}_ .-]+$/u.test(name) || /^\d+$/.test(name))
+      fail("Choose a username using letters, spaces, numbers, dots, hyphens or underscores. Numeric IDs are reserved.");
+    const reserved = this.one(`SELECT 1 FROM aliases WHERE alias=?
+      UNION ALL SELECT 1 FROM usernames WHERE username=?
+      UNION ALL SELECT 1 FROM players WHERE id=? OR lower(name)=? OR lower(display_name)=?
+      LIMIT 1`, key,key,key,key,key);
+    if (reserved) fail("That username is already reserved. Sign in or choose another name.",409);
+    const id = "self-" + crypto.randomUUID();
+    this.run("INSERT INTO players(id,name,password,unverified) VALUES(?,?,?,1)", id,name,passwordHash);
+    this.run("INSERT INTO usernames(username,player,label,at) VALUES(?,?,?,?)", key,id,name,this.now());
+    return {id};
+  }
   assertAccountUnlocked(id) {
-    const p=this.one("SELECT account_locked FROM players WHERE id=?",id);
+    const p=this.one("SELECT account_locked,unverified FROM players WHERE id=?",id);
     if(!p) fail("Unknown AMQ player ID.",404);
     if(p.account_locked) fail("This account is locked. Contact the host.",403);
+    return p;
   }
   account(id) {
     if (!id) return null;
@@ -331,6 +348,7 @@ export class Engine {
       host: !!player.is_admin,
       owner: player.id === "368",
       locked: !!player.account_locked,
+      ...(player.unverified ? {unverified:true} : {}),
       aliases: this.all(
         "SELECT alias FROM aliases WHERE player=? ORDER BY alias",
         id,
@@ -513,7 +531,9 @@ export class Engine {
   }
   action(player, action, b, context = {}) {
     const now = this.now();
-    this.assertAccountUnlocked(player);
+    const account = this.assertAccountUnlocked(player);
+    if (account.unverified && (action.startsWith("trade-") || ["list-card","buy-listing","reprice-listing","cancel-listing","bid","claim","buyout"].includes(action)))
+      fail("Host verification is required for auctions, player listings and trades.",403);
     if (
       ["quiz-ready", "quiz-answer", "quiz-next"].includes(action)
     )
@@ -867,7 +887,9 @@ export class Engine {
           "SELECT player FROM usernames WHERE username=?",
           alias,
         );
-        if (username && username.player !== id)
+        // Public usernames are independent of subsequently imported Tours identities.
+        // Both accounts retain their own ID, password, inventory and approval state.
+        if (username && username.player !== id && !username.player.startsWith("self-"))
           fail(
             `Alias “${alias}” conflicts with another player’s username history. Resolve this identity conflict before importing.`,
           );
@@ -879,6 +901,12 @@ export class Engine {
     return { message: `Imported ${players.length} players.` };
   }
   host(action, b) {
+    if (action === "verify-account") {
+      const id = text(b.player,100);
+      if (!this.one("SELECT 1 FROM players WHERE id=? AND unverified=1",id)) fail("No pending review for this account.",409);
+      this.run("UPDATE players SET unverified=0 WHERE id=?",id);
+      return {message:"Account verified."};
+    }
     if(action === "account-lock") return setAccountLock(this,b);
     if (action === "participation-batch") return this.participation.grant(b);
     const pickemEvent = this.pickemEvents.action(action, b);

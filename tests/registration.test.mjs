@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { registrationAllowed } from "../src/registration.js";
 import { authFormHTML } from "../public/auth-form.js";
 
-test("every signup requires an unconsumed, unexpired individual host-issued code", () => {
+test("claiming an existing identity requires an unconsumed, unexpired individual host-issued code", () => {
   const player = {
     password: null,
     is_admin: 0,
@@ -40,8 +40,9 @@ test("every signup requires an unconsumed, unexpired individual host-issued code
     false,
   );
 });
-test("signup and recovery require a code while existing-account login does not", () => {
-  assert.match(authFormHTML("register"), /name="code" required/);
+test("self signup is available without a code while recovery requires one", () => {
+  assert.doesNotMatch(authFormHTML("register"), /name="code" required/);
+  assert.match(authFormHTML("register"), /alternate accounts is strictly forbidden/);
   assert.match(authFormHTML("register"), /Host-issued one-use code/);
   assert.doesNotMatch(authFormHTML("login"), /name="code"/);
   assert.match(authFormHTML("recover"), /Account recovery code/);

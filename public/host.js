@@ -1,3 +1,4 @@
+import {liveSearch,preserveSearch} from './live-search.js';
 import { routeHref } from "./site-navigation.js";
 import {playReviewPanel,mountPlayReview} from './play-review-ui.js?v=player-flags';
 import { readApiResponse } from "./api-response.js";
@@ -102,6 +103,20 @@ function report(message, error = false, form = null) {
     }
   }
 }
+liveSearch(document,'#role-search input[name=query]',input=>void searchRoles(input));
+async function searchRoles(input){
+  const query=input.value;
+  try{
+    const response=await fetch("api/catalog?kind=character&q="+encodeURIComponent(query));
+    const data=await readApiResponse(response);
+    if(!input.isConnected||input.value!==query)return;
+    const restore=preserveSearch(document,'#role-search input[name=query]');
+    state.cards=data.cards;
+    render();
+    restore();
+    report(data.cards.length+" results shown (up to 40).");
+  }catch(error){if(input.isConnected&&input.value===query)report(error.message);}
+}
 async function api(path, body, key) {
   const r = await fetch("api/host/" + path, {
     method: body ? "POST" : "GET",
@@ -161,10 +176,10 @@ function render() {
   if (tab === "rewards")
     html = `<section class="host-panel"><h2>Individual Grant</h2><form id="grant" class="stack">${creditPlayerPicker(state, "grant", esc)}<div class="form-grid"><label>Category<select name="reason"><option value="reporting">Reporting</option><option value="counting">Counting</option><option value="participation">Tour participation</option><option value="other">Other</option></select></label>${input("Credit amount", "amount", "number", 'min="1" max="1000000" step="1" value="750"')}</div><label class="reporting-games"><span class="reward-games-label">Rounds played</span><input name="games" type="number" min="1" max="2000" step="1" value="1" required></label><label class="reward-tour-size">Tour Size<select name="tourSize">${TOUR_SIZES.map((size) => `<option value="${size}" ${size === 16 ? "selected" : ""}>${size} Players</option>`).join("")}</select></label><p class="form-hint">Participation: 200 per round for up to 16 players, 300 for 24, 400 for 32 or more. Counting and reporting: a flat 750 each per tour. Custom credit amounts remain editable.</p>${input("Tour identifier (used once per activity count)", "event", "text", 'maxlength="240" placeholder="usual-2026-10-24-42"')}${input("Tour / explanation (audit note)", "note", "text", 'maxlength="240" placeholder="Tour reporting"')}<button class="button" type="submit">Grant credits →</button></form></section>`;
   if (tab === "players")
-    html = `<section class="host-panel"><h2>New Account Codes</h2><p>Issue an individual one-use code for a new player. It expires in seven days and is consumed when they set their password.</p><form id="registration-code" class="stack"><label>Player<select name="player" required><option value="">Choose an unregistered player</option>${players(p => !p.registered && !p.account_locked)}</select></label><button class="button secondary" type="submit">Issue One-Use Code →</button></form></section><section class="host-panel"><h2>Recover Account Access</h2><p>Reset an existing account’s access while preserving its credits and cards. Existing sessions are revoked. The replacement recovery code can be used once and expires in seven days.</p><form id="access" class="stack"><label>Player<select name="player" required><option value="">Choose a player</option>${players()}</select></label><button class="button secondary" type="submit">Reset Account Access →</button></form></section><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Access</th><th>Aliases</th></tr></thead><tbody>${state.players
+    html = `<section class="host-panel"><h2>New Account Codes</h2><p>Issue an individual one-use code for a player already in the Tours registry. It expires in seven days and is consumed when they set their password.</p><form id="registration-code" class="stack"><label>Player<select name="player" required><option value="">Choose an unregistered player</option>${players(p => !p.registered && !p.account_locked)}</select></label><button class="button secondary" type="submit">Issue One-Use Code →</button></form></section><section class="host-panel"><h2>Recover Account Access</h2><p>Reset an existing account’s access while preserving its credits and cards. Existing sessions are revoked. The replacement recovery code can be used once and expires in seven days.</p><form id="access" class="stack"><label>Player<select name="player" required><option value="">Choose a player</option>${players()}</select></label><button class="button secondary" type="submit">Reset Account Access →</button></form></section><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Access</th><th>Aliases</th></tr></thead><tbody>${state.players
       .map(
         (p) =>
-          `<tr><td>${esc(p.id)}</td><td>${esc(p.name)}</td><td>${p.account_locked ? "Locked" : p.registered ? "Registered" : "Awaiting registration"}</td><td>${state.aliases
+          `<tr><td>${esc(p.id)}</td><td>${esc(p.name)}</td><td>${p.account_locked ? "Locked" : p.unverified ? "Unverified" : p.registered ? "Registered" : "Awaiting registration"}</td><td>${state.aliases
             .filter((a) => a.player === p.id)
             .map((a) => esc(a.alias))
             .join(", ")}</td></tr>`,
@@ -575,16 +590,7 @@ document.addEventListener("submit", async (ev) => {
       );
     }
     if (formIdentifier(form) === "role-search") {
-      const response = await fetch(
-        "api/catalog?kind=character&q=" + encodeURIComponent(b.query),
-      );
-      const data = await readApiResponse(response);
-      state.cards = data.cards;
-      render();
-      report(
-        data.cards.length +
-          " results shown (up to 40). Refine the search if needed.",
-      );
+      await searchRoles(form.elements.query);
       return;
     }
     if (formIdentifier(form) === "favorites-refresh")
@@ -627,6 +633,7 @@ document.addEventListener("submit", async (ev) => {
       if (b.tourSize) b.tourSize = Number(b.tourSize);
       result = await api("grant", b, key);
     }
+    if (formIdentifier(form) === "verify-account") result = await api("verify-account", {player:b.player},key);
     if (formIdentifier(form) === "registration-code") result = await api("invite", {player:b.player});
     if (formIdentifier(form) === "account-lock") result = await api("account-lock", {player:b.player,locked:b.locked === "true"},key);
     if (formIdentifier(form) === "access") {

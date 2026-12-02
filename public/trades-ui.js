@@ -153,6 +153,7 @@ export function createTradesUI(h, ui) {
       bundle: [],
       songData: null,
       songQuery: "",
+      songSort: "newest",
       credits: 0,
     };
   }
@@ -185,7 +186,7 @@ export function createTradesUI(h, ui) {
   async function loadSongs(api) {
     const current = picker;
     if (current?.kind !== 'song') return;
-    const params = new URLSearchParams({owned:'1', q:current.songQuery, page:current.page});
+    const params = new URLSearchParams({owned:'1', q:current.songQuery, acquired:current.songSort, page:current.page});
     const request = Symbol();
     current.request = request;
     const data = await api('songbook?' + params);
@@ -245,6 +246,7 @@ export function createTradesUI(h, ui) {
       [
         "query",
         "songQuery",
+        "songSort",
         "kind",
         "rarity",
         "role",
@@ -407,7 +409,7 @@ export function createTradesUI(h, ui) {
       const options = [['','All Cards'],['character','Characters'],['seiyuu','Seiyuus'],['song','Songs']];
       const filters = '<div class="trade-picker-filters trade-song-filters"><select id="trade-picker-kind" aria-label="Item type">' +
         options.map(([v,label]) => '<option value="'+v+'" '+(v==='song'?'selected':'')+'>'+label+'</option>').join('') +
-        '</select><form id="trade-song-search"><input name="q" class="search" aria-label="Search your songs" placeholder="Song, artist or anime" value="'+e(picker.songQuery)+'"><button class="button secondary">Search</button></form></div>';
+        '</select><form id="trade-song-search"><input name="q" class="search" aria-label="Search your songs" placeholder="Song, artist or anime" value="'+e(picker.songQuery)+'"><button class="button secondary">Search</button></form><select id="trade-picker-song-sort" aria-label="Sort by acquisition"><option value="newest">Newest</option><option value="oldest" '+(picker.songSort==='oldest'?'selected':'')+'>Oldest</option></select></div>';
       if (!data) return pickerLayout(filters + '<p data-trade-song-loading role="status">Loading songs…</p>');
       const rows = data.rows.map(song => {
         const reason = song.listed ? 'Already held' : song.protected ? 'Protected' : bundle.some(c => c.song === song.id) ? 'Added' : '';
@@ -454,6 +456,7 @@ export function createTradesUI(h, ui) {
         ["rarity", "Highest Rarity"],
         ["level", "Highest Level"],
         ["copies", "Most Copies"],
+        ["collected", "Newest"],
         ["name", "A → Z"],
       ])
         .map(

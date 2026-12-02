@@ -1,3 +1,4 @@
+import {musicSongTitle} from './music-titles.js';
 import {musicVolume,audibleMusicVolume,setMusicVolume} from './music-volume.js';
 import {posterIds} from './song-posters.js';
 
@@ -75,9 +76,10 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
     if(!s)return;
     const poster=dock.querySelector('song-poster'),ids=posterIds(s).join(',');
     if(poster.dataset.mal!==ids)poster.dataset.mal=ids;
-    if(titleText.textContent!==s.title){
-      titleText.textContent=s.title;
-      titleWindow.title=s.title;
+    const label=musicSongTitle(s);
+    if(titleText.textContent!==label){
+      titleText.textContent=label;
+      titleWindow.title=label;
       for(const animation of titleText.getAnimations())animation.currentTime=0;
     }
     if(artist.textContent!==s.artist){

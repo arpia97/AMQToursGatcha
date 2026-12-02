@@ -1084,7 +1084,7 @@ export class Game extends DurableObject {
           data.currentHost = hostId ? {id:hostId,name:e.player(hostId).name} : null;
         }
         if (needs("rewards", "players", "credit-audit", "resets")) {
-          const fields = needs("players") ? ",earned,is_admin,is_quiz_maker,account_locked,password IS NOT NULL AS registered" : "";
+          const fields = needs("players") ? ",earned,is_admin,is_quiz_maker,account_locked,unverified,password IS NOT NULL AS registered" : "";
           data.players = e.all("SELECT id,COALESCE(display_name,name) AS name,balance" + fields + " FROM players ORDER BY name");
         }
         if (needs("players", "rewards")) data.aliases = e.all("SELECT player,alias FROM aliases ORDER BY alias");
@@ -1318,15 +1318,15 @@ export class Game extends DurableObject {
       this.rate("auth:" + ip, 20);
       const supplied = text(b.player, 110).toLowerCase(),
         alias = supplied.replace(/^(?:alias|id):/, "");
-      const owner = e.one("SELECT player FROM aliases WHERE alias=?", alias);
-      const direct = supplied.startsWith("alias:")
-        ? null
-        : e.one("SELECT * FROM players WHERE id=?", alias);
-      const p =
-        direct ||
-        (!supplied.startsWith("id:") && owner
-          ? e.one("SELECT * FROM players WHERE id=?", owner.player)
-          : null);
+      const direct = !supplied.startsWith("alias:") && e.one("SELECT * FROM players WHERE id=?", alias);
+      let p = direct || null;
+      if (!p && !supplied.startsWith("id:")) {
+        const official = e.one("SELECT player FROM aliases WHERE alias=?", alias);
+        const personal = e.one("SELECT player FROM usernames WHERE username=? AND player LIKE 'self-%'", alias);
+        const owner = supplied.startsWith("alias:") || path==="register" && b.code
+          ? official || personal : personal || official;
+        if (owner) p = e.one("SELECT * FROM players WHERE id=?", owner.player);
+      }
       let expectedPassword;
       if(p?.account_locked) fail("This account is locked. Contact the host.",403);
       if (path === "register") {
@@ -1334,6 +1334,10 @@ export class Game extends DurableObject {
           hash = await passwordHash(b.password);
 
         e.tx(() => {
+          if (b.signupType === "self" && !String(b.code || "").trim()) {
+            p = e.createSelfAccount(b.player, hash);
+            return;
+          }
           const current = p
             ? e.one("SELECT * FROM players WHERE id=?", p.id)
             : null;
@@ -2305,11 +2309,10 @@ export default {
         }
         forwarded = await stampQuizAnswer(forwarded);
         if (forwarded instanceof Response) return forwarded;
-        // Do not permit registrations through an older, still-updating actor
-        // whose policy allowed code-free signup during the deployment window.
+        // Require an actor that enforces host review for new self-created identities.
         if(url.pathname==="/api/register" && request.method==="POST") {
           const policyResponse=await durableRead(env.GAME,new Request(url.origin+"/api/registration-policy-actor"));
-          if(!policyResponse.ok || !(await policyResponse.json()).hostIssuedSingleUse)
+          if(!policyResponse.ok || !(await policyResponse.json()).selfRegistration)
             return json({error:"Registration is updating. Please try again shortly."},503);
         }
         if (url.pathname === "/api/quiz-cover")

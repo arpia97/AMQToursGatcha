@@ -1,3 +1,4 @@
+import {recordingTitles} from '../public/music-titles.js';
 import { correctQuizClock, correctQuizReceipt } from "./quiz-countdown.js";
 import { quizRunView, advanceQuizRun } from "./quiz-run-state.js";
 import { titleOrderKey } from "../public/title-order.js";
@@ -476,6 +477,7 @@ export class Quiz {
           ...(s.verifiedTitles?.length ? { verifiedTitles: s.verifiedTitles } : {}),
           ...(s.workingTitles ? { workingTitles: s.workingTitles } : {}),
           ...(s.answerSource?{answerSource:s.answerSource}:{}),
+          ...recordingTitles(s),
           title: text(s.title || "Unknown Song", 200),
           artist: String(s.artist || "").slice(0, 200),
           ...(s.type?{type:String(s.type).slice(0,80)}:{}),
@@ -640,14 +642,14 @@ export class Quiz {
   suggestions(id, q, player = null) {
     this.definition(id, player);
     const key = quizAnswerKey(q);
-    if (key.length < 2) return { answers: [] };
+    if (!key.length) return { answers: [] };
     const search = searchSql("answer", key);
     return {
       answers: this.e
         .all(
-          `SELECT answer FROM quiz_answers WHERE quiz=? AND (${search.where}) ORDER BY key LIMIT 20`,
+          `SELECT answer FROM quiz_answers WHERE quiz=? AND (${search.where}) ORDER BY key=? DESC,key LIMIT 20`,
           id,
-          ...search.args,
+          ...search.args,key,
         )
         .map((r) => r.answer),
     };

@@ -1,3 +1,4 @@
+import {recordingTitles} from './music-titles.js';
 import { resolveQuizAudio, songIsDub } from "./quiz-rules.js";
 export const LIBRARY_BUCKET_SIZE = 512;
 export const libraryBucket = (id) =>
@@ -36,6 +37,7 @@ export function compactLibrarySong(row, working = []) {
   const artistNames = Array.isArray(row.artists)
     ? creditedArtistNames(row.artists) : libraryTitles([row.artistNames || []]);
   return {
+    ...recordingTitles(row),
     annSongId,
     amqSongId: libraryId(row.amqSongId),
     annId: libraryId(row.annId),

@@ -1,3 +1,4 @@
+import {recordingTitles} from '../public/music-titles.js';
 import animeIdentities from './song-anime-labels.json' with {type:'json'};
 import {ARENA_FORMAT, arenaRules} from '../public/play-arena-config.js';
 import {PLAY_SONG_SOURCE_ORDER, playSongInventory} from './play-song-inventory.js';
@@ -117,7 +118,7 @@ export class PlayLibrary {
         if(row.artist)artists.add(row.artist);
         for(const name of row.artistNames||[])artists.add(name);
         amqOccurrences.push({record,difficulty:row.difficulty,amqSongId:row.amqSongId,annSongId:row.annSongId,annId:row.annId,type:row.type,
-          audio:row.audio,title:row.title,artist:row.artist,titles:row.titles,linkedIds:row.linkedIds});
+          audio:row.audio,title:row.title,...recordingTitles(row),artist:row.artist,titles:row.titles,linkedIds:row.linkedIds});
       }
       catalogBuild.done++;
     }
@@ -127,6 +128,8 @@ export class PlayLibrary {
       group.hasAmqPlus=true;
       group.amqId||=row.amqSongId;
       group.amqTitle||=row.title;
+      if(row.titleEnglish)group.titleEnglish||=row.titleEnglish;
+      if(row.titleRomaji)group.titleRomaji||=row.titleRomaji;
       group.amqArtist||=row.artist;
       for(const title of row.titles||[])group.amqTitles.push(title);
       const url=playAudioSource(row.audio);
@@ -182,7 +185,7 @@ export class PlayLibrary {
       if(registered)registeredMatches++;
       const [source,...mirrors]=audio.values(),groupId=groups.length;
       groups.push(group.ids);sources.push(source);alternates.push(mirrors);
-      preferred.push({quiz,sheet,titles,amqId:group.amqId,amqTitle:group.amqTitle,amqArtist:group.amqArtist});
+      preferred.push({quiz,sheet,titles,...recordingTitles(group),amqId:group.amqId,amqTitle:group.amqTitle,amqArtist:group.amqArtist});
       // A single occurrence can use the preferred catalog's type. Shared tracks
       // keep the individual type for each anime and use (for example OP and ED).
       const first=group.ngmc[0];
@@ -270,7 +273,7 @@ export class PlayLibrary {
         data={...data,groups:[...data.groups],sources:[...data.sources],preferred:[...data.preferred],extras:new Map(data.extras),occurrenceAnime:new Map(data.occurrenceAnime)};
         for(const row of studioMeta.dubs){
           const id=-(data.extras.size+1);data.extras.set(id,row);data.occurrenceAnime.set(id,row.annId);
-          data.groups.push([id]);data.sources.push(row.audio);data.preferred.push({titles:row.titles,amqTitle:row.title,amqArtist:row.artist});
+          data.groups.push([id]);data.sources.push(row.audio);data.preferred.push({titles:row.titles,...recordingTitles(row),amqTitle:row.title,amqArtist:row.artist});
         }
       }
     }

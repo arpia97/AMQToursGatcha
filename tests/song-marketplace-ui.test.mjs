@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mountSongMarketplace} from '../public/song-marketplace.js';
 
 test('marketplace renders older listing responses and preserves navigation until exact counts arrive',async()=>{
-  const results={addEventListener(){},setAttribute(){},removeAttribute(){}}, toolbar={};
+  const results={addEventListener(){},setAttribute(){},removeAttribute(){}}, toolbar=new EventTarget();
   const root={dataset:{songPanel:'market'},isConnected:true,querySelector:s=>s.includes('toolbar')?toolbar:results};
   const song={listing:1,price:125,title:'Theme',artist:'Singer',anime:[],seller:'seller',sellerName:'Seller'};
   const pages=[], responses=[

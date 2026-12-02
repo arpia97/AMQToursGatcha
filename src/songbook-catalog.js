@@ -73,7 +73,7 @@ export class SongbookCatalog {
     for(const member of this.members.get(group)||[group])for(const alias of this.sourceAliases(member))ids.add(alias);
     const identity=this.sharedIds.get(group);
     if(identity)for(const alias of recordingAliases(identity))ids.add(alias);
-    return {title:p.quiz?.title||p.sheet?.title||p.amqTitle,artist:p.quiz?.artist||p.sheet?.artist||p.amqArtist,
+    return {...this.metadata(group),
       ...this.songMetrics(group),anime:songAnimeNames([...anime.values()],identity),aliases:[...ids].sort(),audio:data.sources[group]};
   }
   typeProgress(aliases){
@@ -180,7 +180,12 @@ export class SongbookCatalog {
   }
   metadata(index){
     const p=this.data.preferred[index];
-    return {title:p.quiz?.title||p.sheet?.title||p.amqTitle,artist:p.quiz?.artist||p.sheet?.artist||p.amqArtist};
+    return {
+      title: p.quiz?.title || p.sheet?.title || p.amqTitle,
+      artist: p.quiz?.artist || p.sheet?.artist || p.amqArtist,
+      titleEnglish: p.quiz?.titleEnglish || p.sheet?.titleEnglish || p.titleEnglish,
+      titleRomaji: p.quiz?.titleRomaji || p.sheet?.titleRomaji || p.titleRomaji,
+    };
   }
   songMetrics(group){
     const rows=[].concat(this.placements.get(group));

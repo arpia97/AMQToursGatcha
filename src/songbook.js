@@ -39,6 +39,7 @@ export function installSongbook(e){
   e.run('CREATE TABLE IF NOT EXISTS songbook_featured(player TEXT PRIMARY KEY,owned INTEGER NOT NULL)');
   e.run('CREATE TABLE IF NOT EXISTS songbook_owned (id INTEGER PRIMARY KEY, player TEXT NOT NULL, recording TEXT NOT NULL, acquired INTEGER NOT NULL)');
   e.run('CREATE INDEX IF NOT EXISTS songbook_player ON songbook_owned(player,id DESC)');
+  e.run('CREATE INDEX IF NOT EXISTS songbook_acquisition ON songbook_owned(player,acquired,id)');
   e.run('CREATE TABLE IF NOT EXISTS songbook_alias (player TEXT NOT NULL, alias TEXT NOT NULL, owned INTEGER NOT NULL, PRIMARY KEY(player,alias))');
   e.run('CREATE TABLE IF NOT EXISTS songbook_notes (player TEXT PRIMARY KEY, balance INTEGER NOT NULL CHECK(balance>=0))');
   e.run('CREATE INDEX IF NOT EXISTS songbook_alias_owned ON songbook_alias(player,owned)');
@@ -54,10 +55,10 @@ function notes(e,player){
 function ownership(e,player,aliases){
   return new Map(e.all('SELECT alias,owned FROM songbook_alias WHERE player=? AND alias IN (SELECT value FROM json_each(?))',player,JSON.stringify(aliases)).map(r=>[r.alias,r.owned]));
 }
-function publicSong({title,artist,anime,difficulty,popularity}){return {title,artist,anime,difficulty:difficulty??null,popularity:popularity??null};}
+function publicSong({title,titleEnglish,titleRomaji,artist,anime,difficulty,popularity}){return {title,...(titleEnglish?{titleEnglish}:{}),...(titleRomaji?{titleRomaji}:{}),artist,anime,difficulty:difficulty??null,popularity:popularity??null};}
 export function featuredSong(e,player){
   const row=e.one('SELECT recording FROM songbook_featured f JOIN songbook_owned s ON s.id=f.owned AND s.player=f.player WHERE f.player=?',player);
-  if(row){const {title,artist,audio,anime}=JSON.parse(row.recording);return {title,artist,audio,anime};}
+  if(row){const song=storedSong(row.recording);return {...publicSong(song),audio:song.audio};}
   return null;
 }
 const ownedSelect=`SELECT s.id,s.acquired,s.recording,EXISTS(SELECT 1 FROM songbook_featured sf WHERE sf.player=s.player AND sf.owned=s.id) AS showcased,EXISTS(SELECT 1 FROM song_listed l WHERE l.owned=s.id) AS listed,f.favorite,f.protected,EXISTS(
@@ -225,8 +226,10 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
       const filtered=Object.values(filters).some(Boolean);
       if(tail&&!filtered)page=Math.max(1,Math.ceil(e.one('SELECT count(*) AS n FROM songbook_owned WHERE player=?',player).n/20));
       let offset=(page-1)*20;
-      let rows=filtered?e.all(ownedSelect+' ORDER BY s.id DESC',player).map(ownedRecording)
-        :e.all(ownedSelect+' ORDER BY s.id DESC LIMIT 21 OFFSET ?',player,offset).map(ownedRecording);
+      const direction=url.searchParams.get('acquired')==='oldest'?'ASC':'DESC';
+      const ordering=url.searchParams.has('acquired')?' ORDER BY s.acquired '+direction+', s.id '+direction:' ORDER BY s.id DESC';
+      let rows=filtered?e.all(ownedSelect+ordering,player).map(ownedRecording)
+        :e.all(ownedSelect+ordering+' LIMIT 21 OFFSET ?',player,offset).map(ownedRecording);
       if(filtered){
         rows=rows.filter(song=>matchesSong(song,filters)&&matchesSongFlags(song,filters));
         if(['difficulty','popularity'].includes(filters.order))await fillSongMetrics(e,player,rows,library);

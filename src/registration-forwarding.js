@@ -41,15 +41,16 @@ export async function registrationForwarding(request, env) {
     !body ||
     typeof body !== "object" ||
     Array.isArray(body) ||
-    String(body.code || "").trim()
+    body.signupType === "self" || String(body.code || "").trim()
   )
     return request;
   return new Response(JSON.stringify({error:"Ask a host for your one-use registration code."}),{status:401,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
 }
 export const registrationPolicy = Object.freeze({
-  registrationCodeRequired: true,
+  selfRegistration: true,
+  registrationCodeRequired: false,
   hostIssuedSingleUse: true,
-  registeredAMQIdentityRequired: true,
+  registeredAMQIdentityRequired: false,
   minimumPasswordLength: 12,
   recoveryCodeRequired: true,
 });

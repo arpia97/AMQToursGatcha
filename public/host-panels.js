@@ -7,7 +7,13 @@ export function accessPanel(state, e) {
     <form id="quiz-maker-access" class="stack"><label>Player<select name="player" required><option value="">Choose a player</option>${eligible.map(p => `<option value="${e(p.id)}">${e(p.name)} (${e(p.id)})${p.is_quiz_maker ? " · Quiz Maker" : ""}</option>`).join("")}</select></label>
     <label>Permission<select name="enabled"><option value="true">Grant Quiz Maker</option><option value="false">Revoke Quiz Maker</option></select></label>
     <button class="button secondary" type="submit">Save Quiz Maker Access</button></form></section>`;
-  return quizAccess + `<section class="host-panel"><h2>Host Permissions</h2><p>Hosts can award credits, manage pick’ems and use the host console. Only arpia97 can grant or revoke host access, recover privileged accounts, or delete the player registry.</p><p>Current hosts: ${hosts.map((p) => `${e(p.name)} (${e(p.id)})${p.id === "368" ? " · owner" : ""}`).join(", ") || "None"}</p>${
+  const pending = state.players.filter(p => p.unverified);
+  const review = '<section class="host-panel"><h2>Account Review</h2>' + (pending.length
+    ? '<form id="verify-account" class="stack"><label>Unverified accounts<select name="player" required>' +
+      pending.map(p => '<option value="'+e(p.id)+'">'+e(p.name)+'</option>').join('') +
+      '</select></label><button class="button" type="submit">Approve account</button></form>'
+    : '<p>No accounts awaiting review.</p>') + '</section>';
+  return review + quizAccess + `<section class="host-panel"><h2>Host Permissions</h2><p>Hosts can award credits, manage pick’ems and use the host console. Only arpia97 can grant or revoke host access, recover privileged accounts, or delete the player registry.</p><p>Current hosts: ${hosts.map((p) => `${e(p.name)} (${e(p.id)})${p.id === "368" ? " · owner" : ""}`).join(", ") || "None"}</p>${
     state.canManageHosts
       ? `<form id="host-permissions" class="stack"><label>Registered player<select name="player" required><option value="">Choose a player</option>${state.players
           .filter((p) => (p.registered || p.is_admin) && p.id !== "368")
@@ -54,7 +60,7 @@ export function organizeHostTools(tab) {
     const group = document.createElement("details");
     const summary = document.createElement("summary");
     group.className = "host-tool-disclosure";
-    group.open = expandedTools.get(key) ?? ["New Account Codes", "Rarity & Portrait Scan"].includes(title);
+    group.open = expandedTools.get(key) ?? (title === "Account Review" && !!panel.querySelector("form") || ["New Account Codes", "Rarity & Portrait Scan"].includes(title));
     panel.before(group);
     if (heading) summary.append(heading);
     else summary.textContent = title;

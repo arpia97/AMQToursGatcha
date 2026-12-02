@@ -26,7 +26,7 @@ export function compareSongs(a,b,field){
 }
 export function matchesSong(song, filters){
   const needle=filters.q.toLowerCase();
-  if(needle && ![song.title,song.artist,...(song.anime||[]).flatMap(a=>[a.name,...(a.names||[])])].some(value=>{
+  if(needle && ![song.title,song.titleEnglish,song.titleRomaji,song.artist,...(song.anime||[]).flatMap(a=>[a.name,...(a.names||[])])].some(value=>{
     const label=String(value||'').toLowerCase();
     return filters.exact?label===needle:label.includes(needle);
   }))return false;

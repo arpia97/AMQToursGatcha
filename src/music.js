@@ -134,7 +134,7 @@ export function musicRead(e,player,params){
   return {...(view==='invites'?{}:{lists:lists(e,player),automaticLists:automaticSummaries(e,player)}),invites,room:id&&e.one('SELECT id FROM music_rooms WHERE id=? AND expires>?',id,e.now())?id:null};
 }
 function trackEntry(track,player,name){
-  return {key:crypto.randomUUID(),title:track.title,artist:track.artist,audio:track.audio,posterIds:(track.anime||[]).map(entry=>entry.mal),by:player,name};
+  return {key:crypto.randomUUID(),title:track.title,titleEnglish:track.titleEnglish,titleRomaji:track.titleRomaji,artist:track.artist,audio:track.audio,posterIds:(track.anime||[]).map(entry=>entry.mal),by:player,name};
 }
 // Caller supplies the Game transaction and idempotency receipt.
 export function musicAction(e,player,b){

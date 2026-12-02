@@ -1,3 +1,4 @@
+import {preserveSearch} from './live-search.js';
 import {collectionPeoplePanel} from './card-collectors.js';
 import {songListingForm} from './song-listing-form.js';
 import {DUPLICATE_NOTES,SONG_SELL_PRICE,SONG_EXCHANGE_COST,SONG_PACK_PRICE,SONG_PACK_SIZE} from './song-pack-rules.js';
@@ -22,14 +23,17 @@ export function createSongbookUI({api,modal,escape:e,execute,balance,rememberCar
   const button=(action,label,attrs='')=>`<button class="button secondary" data-action="${action}" ${attrs}>${label}</button>`;
   const badge=(label,kind)=>`<span class="song-badge song-badge--${kind}">${label}</span>`;
   const notes=amount=>`<span class="song-notes"><span aria-hidden="true">♫</span> ${amount} Notes</span>`;
-  async function browse(options){
+  let browseRevision=0;
+  async function browse(options,live=false){
+    const revision=++browseRevision;
     current={owned:false,series:'',q:'',page:1,...options};
-    modal('<div class="songbook-loading" role="status">Loading songbook…</div>',true);
-    const target=document.querySelector('#modal .songbook-loading');
+    if(!live)modal('<div class="songbook-loading" role="status">Loading songbook…</div>',true);
+    const target=document.querySelector(live?'#modal #songbook-search':'#modal .songbook-loading');
     let data;
     try{data=await api('songbook?'+new URLSearchParams({...current,owned:current.owned?'1':'0'}));}
-    catch(error){if(target.isConnected)target.textContent=error.message;return;}
-    if(!target.isConnected||!target.closest('dialog').open)return;
+    catch(error){if(target?.isConnected&&revision===browseRevision&&!live)target.textContent=error.message;return;}
+    if(revision!==browseRevision||!target?.isConnected||!target.closest('dialog').open)return;
+    const restore=preserveSearch(document,"#songbook-search input[name=q]");
     version=data.version;
     const tiles=data.rows.map(song=>songTile(song,{
       escape:e, listingVenue:current.venue||'shop',
@@ -43,6 +47,7 @@ export function createSongbookUI({api,modal,escape:e,execute,balance,rememberCar
       ${data.rows.some(song=>song.audio)?volumeControl:''}
       ${tiles?`<ul class="song-tiles">${tiles}</ul>`:'<p class="subtext">No songs to show.</p>'}
       <div class="songbook-pagination">${button('songbook-page','Previous',`data-page="${current.page-1}" ${current.page===1?'disabled':''}`)}<span>Page ${current.page}</span>${button('songbook-page','Next',`data-page="${current.page+1}" ${!data.hasMore?'disabled':''}`)}</div></section>`,true,'songbook-dialog');
+    restore();
   }
   function reveal(result,page=1){
     opening=result;
@@ -80,7 +85,7 @@ export function createSongbookUI({api,modal,escape:e,execute,balance,rememberCar
     }
     if(action==='songbook-sell-review'){
       const {id,acquired,title}=t.dataset;
-      modal(`<h2>Sell ${e(title)}?</h2><p>You’ll receive ${SONG_SELL_PRICE} credits. This removes the song from your Songbook and playlists.</p><div class="form-error" role="alert"></div>${button('songbook-sell','Sell for '+SONG_SELL_PRICE+' credits',`data-id="${Number(id)}" data-acquired="${Number(acquired)}" data-title="${e(title)}"`)}`);
+      modal(`<h2>Sell ${e(t.dataset.label||title)}?</h2><p>You’ll receive ${SONG_SELL_PRICE} credits. This removes the song from your Songbook and playlists.</p><div class="form-error" role="alert"></div>${button('songbook-sell','Sell for '+SONG_SELL_PRICE+' credits',`data-id="${Number(id)}" data-acquired="${Number(acquired)}" data-title="${e(title)}"`)}`);
       return;
     }
     if(action==='songbook-sell'){
@@ -153,5 +158,5 @@ export function createSongbookUI({api,modal,escape:e,execute,balance,rememberCar
   return {click,openPacks:(count,form)=>execute('songbook-pack',{count},result=>{
     reveal(result);
     document.dispatchEvent(new Event('songbook-changed'));
-  },form),search:q=>browse({...current,q,page:1})};
+  },form),search:q=>browse({...current,q,page:1},true)};
 }

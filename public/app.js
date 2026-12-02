@@ -1,3 +1,4 @@
+import {liveSearch,preserveSearch} from './live-search.js';
 import { pickemDirectory } from "./pickem-directory.js";
 import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,installStreakCalendar} from './weekly-streak.js?v=calendar';
 import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v=patreon-page';
@@ -851,17 +852,39 @@ const tradesUI = createTradesUI(
   },
   ui,
 );
+liveSearch(document,'#trade-song-search input[name=q]',input=>{
+  tradesUI.filter("songQuery",input.value);
+  void refreshTradePicker();
+});
+liveSearch(document,'#songbook-search input[name=q]',input=>void songbookUI.search(input.value));
+liveSearch(document,'#anime-pin-search input[name=q]',input=>void searchPinAnime(input));
+async function searchPinAnime(input){
+  const q=input.value;
+  try{
+    const {series}=q.trim()?await api("anime-search?q="+encodeURIComponent(q)):{series:[]};
+    if(!input.isConnected||input.value!==q)return;
+    const restore=preserveSearch(document,'#anime-pin-search input[name=q]');
+    ui.animeSearch=series;
+    render();
+    restore();
+  }catch(error){if(input.isConnected&&input.value===q)toast(error.message,true);}
+}
 async function refreshTradePicker(keepPosition = false) {
   const body = $("#modal-body");
   const scrollTop = keepPosition ? body.querySelector(".trade-picker-grid")?.scrollTop : 0;
-  body.innerHTML = tradesUI.renderPicker();
+  const repaint=()=>{
+    const restore=preserveSearch(body,"#trade-song-search input[name=q]");
+    body.innerHTML=tradesUI.renderPicker();
+    restore();
+  };
+  repaint();
   const grid = body.querySelector(".trade-picker-grid");
   if (grid && scrollTop) grid.scrollTop = scrollTop;
   const loading = body.querySelector('[data-trade-song-loading]');
   if (!loading) return;
   try {
     await tradesUI.loadSongs(api);
-    if (loading.isConnected) body.innerHTML = tradesUI.renderPicker();
+    if (loading.isConnected) repaint();
   } catch (error) {
     if (loading.isConnected) loading.textContent = error.message;
   }
@@ -1133,6 +1156,10 @@ document.addEventListener("change", (event) => {
   }
   if (event.target.id === "trade-picker-kind") {
     tradesUI.filter("kind", event.target.value);
+    void refreshTradePicker();
+  }
+  if (event.target.id === "trade-picker-song-sort") {
+    tradesUI.filter("songSort", event.target.value);
     void refreshTradePicker();
   }
   if (event.target.id === "trade-picker-rarity") {
@@ -2036,6 +2063,8 @@ function render() {
   }[route]();
   profilePlayer.attach($("#main [data-featured-player]"),profileData?.id,profileData?.featuredSong?.audio);
   if (["packs","shop","auctions"].includes(route)) {
+    if(state.me?.unverified && (route==="auctions" || route==="shop" && ui.shopSection!=="buy"))
+      $("#main").insertAdjacentHTML("afterbegin", '<p class="notice">Unverified account · A host must approve your account before you can use player listings, auctions or trades.</p>');
     const shopTabs=[["packs","Card Packs"],["shop","Marketplace"],["auctions","Auctions"]];
     $("#main").insertAdjacentHTML("afterbegin",`<header class="unified-shop"><h1>Shop</h1><nav aria-label="Shop sections">${shopTabs.map(([key,label])=>`<a href="${routeHref(key)}" ${key===route?'aria-current="page"':''}>${svg(icons[key])}${label}</a>`).join('')}</nav></header>`);
   }
@@ -2507,7 +2536,7 @@ document.addEventListener("click", async (ev) => {
   if (a === "edit-profile") {
     const currentAutosell = state.me.autosell_below || "";
     modal(
-      `<h2>Settings</h2><form id="profile-form" class="stack">${membershipSettings(state.patreonEnabled, !!state.me)}<label>Username<input name="username" required maxlength="32" value="${escape(state.me.name)}" autocomplete="nickname"><span class="form-hint">Past usernames remain linked and searchable.</span></label><label>Profile picture<select name="avatar"><option value="">Use initials</option>${state.inventory.map((i) => `<option value="${escape(i.card)}" ${i.card === state.me.avatar_card ? "selected" : ""}>${escape(cardBy(i.card).name)} · ${levelLabel(i.level)}</option>`).join("")}</select></label><div data-avatar-editor></div><fieldset class="settings-section"><legend>Display</legend>${titleMotion.control()}${cardSizeControl(currentCardSize())}<label>Anime Titles<select id="settings-title-mode" aria-label="Anime Titles"><option value="romaji" ${titleMode === "romaji" ? "selected" : ""}>Romaji</option><option value="english" ${titleMode === "english" ? "selected" : ""}>English</option></select></label></fieldset><fieldset class="settings-section"><legend>Audio</legend>${autoplayControl()}</fieldset><fieldset class="settings-section"><legend>Pack Auto-Sell</legend><label>Auto-sell cards strictly below tier<select name="autosellBelow"><option value="" ${!currentAutosell ? "selected" : ""}>Off · Keep all pulled cards</option>${AUTOSELL_TIERS.map((tier) => `<option value="${tier}" ${currentAutosell === tier ? "selected" : ""}>Below ${tier}</option>`).join("")}</select></label><p class="form-hint">Applies only to cards opened from card packs (including daily packs) for their Lv. 1 shop sell value. Never affects shop buys, auctions, or trades.</p></fieldset><fieldset class="settings-section"><legend>Privacy</legend><label class="check-label"><input type="checkbox" name="privateBalance" ${state.me.private_balance ? "checked" : ""}> Keep my credit balance and lifetime earnings private</label><label class="check-label"><input type="checkbox" name="privateCollection" ${state.me.private_collection ? "checked" : ""}> Keep my card collection private</label><p class="form-hint">Your avatar, showcase, wishlist and active listings remain public.</p></fieldset><div class="form-error" role="alert"></div><button type="submit" class="button full">Save settings →</button></form>`,
+      `<h2>Settings</h2>${state.me.unverified ? "<p>Unverified · Awaiting host approval for player listings, auctions and trades.</p>" : ""}<form id="profile-form" class="stack">${membershipSettings(state.patreonEnabled, !!state.me)}<label>Username<input name="username" required maxlength="32" value="${escape(state.me.name)}" autocomplete="nickname"><span class="form-hint">Past usernames remain linked and searchable.</span></label><label>Profile picture<select name="avatar"><option value="">Use initials</option>${state.inventory.map((i) => `<option value="${escape(i.card)}" ${i.card === state.me.avatar_card ? "selected" : ""}>${escape(cardBy(i.card).name)} · ${levelLabel(i.level)}</option>`).join("")}</select></label><div data-avatar-editor></div><fieldset class="settings-section"><legend>Display</legend>${titleMotion.control()}${cardSizeControl(currentCardSize())}<label>Anime Titles<select id="settings-title-mode" aria-label="Anime Titles"><option value="romaji" ${titleMode === "romaji" ? "selected" : ""}>Romaji</option><option value="english" ${titleMode === "english" ? "selected" : ""}>English</option></select></label></fieldset><fieldset class="settings-section"><legend>Audio</legend>${autoplayControl()}</fieldset><fieldset class="settings-section"><legend>Pack Auto-Sell</legend><label>Auto-sell cards strictly below tier<select name="autosellBelow"><option value="" ${!currentAutosell ? "selected" : ""}>Off · Keep all pulled cards</option>${AUTOSELL_TIERS.map((tier) => `<option value="${tier}" ${currentAutosell === tier ? "selected" : ""}>Below ${tier}</option>`).join("")}</select></label><p class="form-hint">Applies only to cards opened from card packs (including daily packs) for their Lv. 1 shop sell value. Never affects shop buys, auctions, or trades.</p></fieldset><fieldset class="settings-section"><legend>Privacy</legend><label class="check-label"><input type="checkbox" name="privateBalance" ${state.me.private_balance ? "checked" : ""}> Keep my credit balance and lifetime earnings private</label><label class="check-label"><input type="checkbox" name="privateCollection" ${state.me.private_collection ? "checked" : ""}> Keep my card collection private</label><p class="form-hint">Your avatar, showcase, wishlist and active listings remain public.</p></fieldset><div class="form-error" role="alert"></div><button type="submit" class="button full">Save settings →</button></form>`,
       false,
       "avatar-editor-modal settings-modal",
     );
@@ -4359,13 +4388,7 @@ async function handleFeatureSubmit(f, b) {
     return true;
   }
   if (formIdentifier(f) === "anime-pin-search") {
-    try {
-      const r = await api("anime-search?q=" + encodeURIComponent(b.q));
-      ui.animeSearch = r.series;
-      render();
-    } catch (err) {
-      toast(err.message, true);
-    }
+    await searchPinAnime(f.elements.q);
     return true;
   }
   if (formIdentifier(f) === "listing-form") {

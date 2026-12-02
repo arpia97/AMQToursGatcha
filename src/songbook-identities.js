@@ -1,14 +1,21 @@
 import titles from './song-anime-labels.json' with {type:'json'};
 import shared from './songbook-shared-recordings.json' with {type:'json'};
-let aliasIds,names;
+let aliasIds,names,displayNames;
 function animeNames(){
   if(!names){
     names=new Map();
+    displayNames=new Map();
     for(const [name,mal,...alternates] of Object.values(titles)){
       if(!mal)continue;
       const values=names.get(mal)||new Set();
       for(const value of [name,...alternates])if(value)values.add(value);
       names.set(mal,values);
+      // The label builder writes English first and a distinct Romaji title second.
+      const pair = {english:name,romaji:alternates[0] || name};
+      const previous = displayNames.get(mal);
+      if (previous === undefined) displayNames.set(mal,pair);
+      else if (previous && (previous.english !== pair.english || previous.romaji !== pair.romaji))
+        displayNames.set(mal,null);
     }
   }
   return names;
@@ -49,5 +56,6 @@ export function songAnimeNames(anime=[],sharedId){
     entry.types=[...new Set([...entry.types,...types])];
     entries.set(mal,entry);
   }
-  return [...entries.values()].map(a=>({...a,names:[...(animeNames().get(a.mal)||[])].filter(n=>n!==a.name)}));
+  const labels = animeNames();
+  return [...entries.values()].map(a=>({...a,...displayNames.get(a.mal),names:[...(labels.get(a.mal)||[])].filter(n=>n!==a.name)}));
 }

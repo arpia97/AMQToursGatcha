@@ -1,3 +1,4 @@
+import {liveSearch} from './live-search.js';
 import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js';
 
 import {songQuickActions,songCollectionButton,songAddButton,songMarketTrack} from './song-tiles.js';
@@ -81,6 +82,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
       if(Number.isInteger(page)&&page>=1&&page<=(maxPage??100000)){view.page=page;void draw();}
     }else if(form.matches('[data-song-filters]'))applyFilters(form);
   };
+  liveSearch(toolbar,'[data-song-filters] input[name=q]',input=>applyFilters(input.form));
   root.onchange=event=>{
     if(event.target.matches('select,input[type=checkbox]')&&toolbar.contains(event.target))applyFilters(event.target.form);
   };

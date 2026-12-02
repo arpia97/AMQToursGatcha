@@ -289,12 +289,12 @@ export class AnimeCollection {
       .trim()
       .toLowerCase()
       .slice(0, 100);
-    if (q.length < 2) return { series: [] };
+    if (!q.length) return { series: [] };
     const search = searchSql("s.romaji||' '||s.english", q);
     const rows = this.e.all(
-      `WITH matched AS (${animeLinks(search.where)}) SELECT series_key,min(romaji) AS series_romaji,max(english) AS series_english,count(*) AS total FROM matched GROUP BY series_key ORDER BY series_romaji LIMIT 20`,
+      `WITH matched AS (${animeLinks(search.where)}) SELECT series_key,min(romaji) AS series_romaji,max(english) AS series_english,count(*) AS total FROM matched GROUP BY series_key ORDER BY (lower(min(romaji))=? OR lower(max(english))=?) DESC,series_romaji LIMIT 20`,
       ...search.args,
-      ...search.args,
+      ...search.args,q,q,
     );
     return {
       series: player

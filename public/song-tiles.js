@@ -1,28 +1,29 @@
+import {musicSongTitle,musicAnimeTitle} from './music-titles.js';
 import {musicVolume,setMusicVolume} from './music-volume.js';
 import {SONG_EXCHANGE_COST,SONG_SELL_PRICE} from './song-pack-rules.js';
 import {songPoster} from './song-posters.js';
 import {cardActionIcon} from './card-quick-actions.js';
 
 export function songMarketTrack(song,e){
-  const anime=song.anime?.[0]?.name||'';
+  const anime=musicAnimeTitle(song.anime?.[0]);
   return `<div class="song-market-track"><div class="song-market-cover"><span aria-hidden="true">♫</span>${songPoster(song)}</div>
-    <div class="song-market-info"><strong title="${e(song.title)}">${e(song.title)}</strong>
+    <div class="song-market-info"><strong title="${e(musicSongTitle(song))}">${e(musicSongTitle(song))}</strong>
     <span title="${e(song.artist)}">${e(song.artist)}</span><small title="${e(anime)}">${e(anime)}</small></div></div>`;
 }
 export function songListButton(song,e,venue='shop',{allowUnprotect=false}={}){
   const unprotect=allowUnprotect && song.protected && !song.listed;
   const reason=song.protected&&!unprotect?'Unprotect this song to list it':song.listed?'This song is already listed':'';
-  return `<button type="button" class="button secondary song-list-button" data-action="songbook-list" ${unprotect?'data-unprotect="1"':''} data-venue="${venue}" data-id="${song.id}" data-title="${e(song.title)}" data-artist="${e(song.artist||'')}" ${reason?'disabled title="'+reason+'"':''}>${unprotect?'Unprotect &amp; list…':'List song'}</button>`;
+  return `<button type="button" class="button secondary song-list-button" data-action="songbook-list" ${unprotect?'data-unprotect="1"':''} data-venue="${venue}" data-id="${song.id}" data-title="${e(musicSongTitle(song))}" data-artist="${e(song.artist||'')}" ${reason?'disabled title="'+reason+'"':''}>${unprotect?'Unprotect &amp; list…':'List song'}</button>`;
 }
 export function songSellButton(song,e){
   const reason=song.protected?'Unprotect to sell':song.listed?'Withdraw listing to sell':'';
-  return `<button type="button" class="song-sell-compact" aria-label="Sell ${e(song.title)} for ${SONG_SELL_PRICE} credits" data-action="songbook-sell-review" data-id="${song.id}" data-acquired="${song.acquired}" data-title="${e(song.title)}" ${reason?'disabled title="'+reason+'"':''}>Sell · <span>✦ ${SONG_SELL_PRICE}</span></button>`;
+  return `<button type="button" class="song-sell-compact" aria-label="Sell ${e(musicSongTitle(song))} for ${SONG_SELL_PRICE} credits" data-action="songbook-sell-review" data-id="${song.id}" data-acquired="${song.acquired}" data-title="${e(song.title)}" data-label="${e(musicSongTitle(song))}" ${reason?'disabled title="'+reason+'"':''}>Sell · <span>✦ ${SONG_SELL_PRICE}</span></button>`;
 }
 export function songQuickActions(song,escape,version=''){
   if(!song.id&&!version&&!song.listing)return '';
   const identity=song.id?`data-id="${song.id}"`:song.listing?`data-listing="${Number(song.listing)}"`:`data-index="${song.index}" data-key="${escape(song.key)}" data-version="${escape(version)}"`;
   const button=(flag,label,icon)=>`<button type="button" class="card-quick-button" data-action="songbook-flag" data-flag="${flag}" ${identity}
-    aria-pressed="${!!song[flag]}" aria-label="${label} ${escape(song.title)}" title="${label}">${cardActionIcon(icon)}</button>`;
+    aria-pressed="${!!song[flag]}" aria-label="${label} ${escape(musicSongTitle(song))}" title="${label}">${cardActionIcon(icon)}</button>`;
   return `<div class="song-quick-actions card-quick-actions" role="group" aria-label="Song preferences">
     ${button('wishlist','Wishlist','wishlist')}
     ${song.id?button('protected','Protect','protect')+button('favorite','Favorite','favorite')+button('showcased','Showcase on profile','showcase'):''}
@@ -31,7 +32,7 @@ export function songQuickActions(song,escape,version=''){
 
 export function songCollectionButton(song,escape,version=''){
   const lookup = version ? `data-index="${song.index}" data-key="${escape(song.key)}" data-version="${escape(version)}"` : song.listing ? `data-listing="${Number(song.listing)}"` : `data-id="${song.id}"`;
-  return `<button type="button" class="button secondary song-buy" data-action="songbook-collection" ${lookup} data-title="${escape(song.title)}" data-duplicate="${!!song.owned}" title="Public owners / players who wishlisted this song">Collection${song.owners===undefined?'':' · '+song.owners+' / '+song.wishes}</button>`;
+  return `<button type="button" class="button secondary song-buy" data-action="songbook-collection" ${lookup} data-title="${escape(musicSongTitle(song))}" data-duplicate="${!!song.owned}" title="Public owners / players who wishlisted this song">Collection${song.owners===undefined?'':' · '+song.owners+' / '+song.wishes}</button>`;
 }
 
 export function songAddButton(song,escape,addToList){
@@ -39,15 +40,15 @@ export function songAddButton(song,escape,addToList){
     ? `data-action="music-pick" data-track="${song.id}"`
     : `data-music="add-direct" data-id="${song.id}" ${addToList?'disabled':''}`;
   return `<button type="button" class="song-add" ${target}
-    title="${addToList?'Already in playlist':'Add to playlist'}" aria-label="${addToList?'Already in playlist':`Add ${escape(song.title)} to playlist`}">${addToList?'✓':'＋'}</button>`;
+    title="${addToList?'Already in playlist':'Add to playlist'}" aria-label="${addToList?'Already in playlist':`Add ${escape(musicSongTitle(song))} to playlist`}">${addToList?'✓':'＋'}</button>`;
 }
 
 export function songTile(song, {escape, badge = '', dock = false, listingVenue = 'shop', catalogue = false, exchange = false, notes = 0, version = ''}){
   const anime = song.anime || [];
   const types = [...new Set(anime.flatMap(entry => entry.types || []))];
   const theme = types[0] === 'ED' ? 'ending' : types[0] === 'IN' ? 'insert' : 'opening';
-  const title = escape(song.title);
-  const series = anime.map(entry => entry.name).join(' · ');
+  const title = escape(musicSongTitle(song));
+  const series = anime.map(entry => musicAnimeTitle(entry)).join(' · ');
   const playback = dock && song.id
     ? `<button type="button" class="song-dock-play" data-music="single" data-id="${song.id}"><span aria-hidden="true">▶</span> Play</button>`
     : song.audio ? `<div class="song-preview">
@@ -62,7 +63,7 @@ export function songTile(song, {escape, badge = '', dock = false, listingVenue =
     <div class="song-tile-info">
       ${catalogue ? `<div class="song-tile-tags">${tags}</div>` : ''}
       <h3>${title}</h3><p>${escape(song.artist)}</p>
-      ${series ? `<span class="song-tile-series" title="${escape(series)}">${escape(anime[0].name)}${anime.length > 1 ? ` +${anime.length - 1}` : ''}</span>` : ''}
+      ${series ? `<span class="song-tile-series" title="${escape(series)}">${escape(musicAnimeTitle(anime[0]))}${anime.length > 1 ? ` +${anime.length - 1}` : ''}</span>` : ''}
     </div>
     ${song.id||playback||exchange?`<div class="song-tile-actions">${playback}
       ${exchange?`<button type="button" class="button secondary" data-action="songbook-choice" ${notes<SONG_EXCHANGE_COST?'disabled title="More Notes needed"':''} data-title="${title}" data-index="${song.index}" data-key="${escape(song.key)}" data-version="${escape(version)}" data-duplicate="${!!song.owned}">Choose · ${SONG_EXCHANGE_COST} Notes</button>`:''}
@@ -75,8 +76,8 @@ export function songTile(song, {escape, badge = '', dock = false, listingVenue =
 
 export function featuredSongPanel(song,own,e){
   if(!song&&!own)return '';
-  return `<section class="profile-featured featured-song"><div><span class="eyebrow">Featured song</span>${song?`<h2>${e(song.title)}</h2><span class="subtext">${e(song.artist)} · ${e(song.anime?.[0]?.name||'')}</span>`:''}</div>
-    ${song?`<audio controls preload="none" src="${e(song.audio)}" aria-label="Play ${e(song.title)}"></audio>`:''}
+  return `<section class="profile-featured featured-song"><div><span class="eyebrow">Featured song</span>${song?`<h2>${e(musicSongTitle(song))}</h2><span class="subtext">${e(song.artist)} · ${e(musicAnimeTitle(song.anime?.[0]))}</span>`:''}</div>
+    ${song?`<audio controls preload="none" src="${e(song.audio)}" aria-label="Play ${e(musicSongTitle(song))}"></audio>`:''}
     ${own?`<button class="text-button" data-action="songbook-owned">${song?'Change song':'Choose a song'}</button>`:''}</section>`;
 }
 export function installSongPreviews(toast){

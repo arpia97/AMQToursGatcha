@@ -1,3 +1,4 @@
+import {musicSongTitle,musicAnimeTitle} from './music-titles.js';
 import {playerIcon} from './music-player.js';
 import {musicVolume,audibleMusicVolume,setMusicVolume} from './music-volume.js';
 import {songPoster} from './song-posters.js';
@@ -22,8 +23,8 @@ export function featuredSongPanel(song,own,e){
   if(!song)return `<section class="profile-featured featured-empty"><span class="eyebrow">Featured song</span>${change}</section>`;
   return `<section class="profile-featured featured-song" data-featured-player aria-label="Featured song player">
     <div class="featured-art">${songPoster(song)}</div>
-    <div class="featured-track"><span class="eyebrow">Featured song</span><h2>${e(song.title)}</h2>
-      <p>${[song.artist,song.anime?.[0]?.name].filter(Boolean).map(e).join(' · ')}</p></div>
+    <div class="featured-track"><span class="eyebrow">Featured song</span><h2>${e(musicSongTitle(song))}</h2>
+      <p>${[song.artist,musicAnimeTitle(song.anime?.[0])].filter(Boolean).map(e).join(' · ')}</p></div>
     <div class="featured-transport">
       <button type="button" class="featured-toggle" aria-label="Play featured song" data-listen>${playerIcon('play')}</button>
       <div class="featured-timeline"><input type="range" aria-label="Song position" min="0" max="1" value="0" step="0.1" data-seek disabled>

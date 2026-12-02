@@ -1,3 +1,4 @@
+import {recordingTitles} from './music-titles.js';
 import { mergeQuizAnswerFields, quizAnswerIndex } from "./quiz-answer-index.js";
 export const QUIZ_SONG_MS = 20000;
 export const QUIZ_LEAD_IN_MS = 2000;
@@ -247,6 +248,7 @@ export function prepareQuizSongs(input, master, library = {}, sheetAnswers = new
       ...(resolved.verifiedTitles.length ? {verifiedTitles:resolved.verifiedTitles} : {}),
       workingTitles: resolved.workingTitles,
       answerSource:resolved.answerSource,
+      ...recordingTitles(row),
       title: String(row.songName || row.songTitle || "Unknown Song").slice(
         0,
         200,
