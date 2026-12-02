@@ -32,6 +32,18 @@
 .pickem-directory .tour-winner-form{margin-bottom:0}
 .pickem-directory .pickem-results .pickem-tours{grid-template-columns:repeat(2,minmax(0,1fr))}
 .pickem-results .tour-card:has([aria-expanded="true"]){grid-column:1/-1}
+.pickem-results .tour-card:last-child:nth-child(odd){grid-column:1/-1}
+.pickem-directory .tour-card:has(.tour-summary [data-pick-result="won"]){
+  border-color:#478566;box-shadow:0 0 8px #5dc98c40;
+}
+.pickem-directory .tour-card:has(.tour-summary [data-pick-result="lost"]){
+  border-color:#96555f;box-shadow:0 0 8px #e2728440;
+}
+.pickem-directory .tour-summary .pill.is-settled,.pickem-directory .pickem-state .is-settled,
+.pickem-directory .tour-summary [data-pick-result="won"]{color:#9de5b6}
+.pickem-directory .tour-summary [data-pick-result="lost"]{color:#ffacb5}
+.pickem-table-row[data-pick-result="won"]{box-shadow:inset 3px 0 #64b988}
+.pickem-table-row[data-pick-result="lost"]{box-shadow:inset 3px 0 #ce7b86}
 .pickem-directory .pickem-pages:empty{display:none}
 .pickem-directory .tour-summary:has(>.pickem-card-actions){grid-template-columns:minmax(0,1fr) auto}
 .pickem-directory .pickem-card-actions{display:inline-flex;justify-self:end;align-items:center;gap:6px}

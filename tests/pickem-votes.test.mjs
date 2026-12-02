@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { Engine } from "../src/engine.js";
 import { pickemVoteSummary, pickemVoteChart } from "../public/pickem-votes.js";
-import { pickemBoard } from "../public/pickem-board.js";
+import { pickemBoard, tourSummaries } from "../public/pickem-board.js";
 import { winnerCreatePanel, winnerEditor } from "../public/tour-winner-ui.js";
 function fixture(t) {
   const db = new DatabaseSync(":memory:");
@@ -356,7 +356,7 @@ test("tour cards show total voters when collapsed and the chart for open, locked
     });
   assert.ok(
     forPlayer("private-player-0").includes(
-      '>Participated</span><span class="pill ">Settled',
+      '>Won</span><span class="pill is-settled">Settled',
     ),
   );
   assert.doesNotMatch(
@@ -364,6 +364,37 @@ test("tour cards show total voters when collapsed and the chart for open, locked
     /pickem-participation|Did Not Participate/,
   );
   assert.doesNotMatch(forPlayer(null), /pickem-participation/);
+});
+
+test("results paginate independently of open tours and keep an odd final result", (t) => {
+  const f = fixture(t);
+  const settled = Array.from({length:21}, (_,i) => f.create("Finished " + i));
+  f.advance(900000);
+  for (const p of settled) f.host("settle", {pickem:p.id, winner:"Alpha", expectedTeams:p.teams});
+  const open = f.create("Still open");
+  const first = f.e.pickemEvents.page(1), last = f.e.pickemEvents.page(2);
+  assert.ok(first.hasMore);
+  assert.equal(first.tours.length, 21);
+  assert.ok(first.tours.some(tour => tour.key === open.event_id));
+  assert.deepEqual([...first.tours, ...last.tours].filter(tour => tour.settled).map(tour => tour.key),
+    settled.map(p => p.event_id).reverse());
+  assert.equal(last.hasMore, false);
+});
+
+test("directory and direct links agree about a viewer's win, loss, or unplayed result", (t) => {
+  const f = fixture(t), p = f.create("No prize", {winnerReward:0});
+  f.vote(0, p, "Alpha");
+  f.vote(1, p, "Beta");
+  f.advance(900000);
+  f.host("settle", {pickem:p.id, winner:"Alpha", expectedTeams:p.teams});
+  for (const [viewer, result] of [["private-player-0","won"],["private-player-1","lost"],["private-player-2",null],[null,null]]) {
+    const detail = f.e.pickemEvents.detail(p.id, viewer, true);
+    for (const tours of [f.e.pickemEvents.page(1,viewer).tours,tourSummaries(detail.matches,f.e.now())]) {
+      const html = pickemBoard(tours,null,{escape:String,number:String,now:f.e.now(),signedIn:!!viewer});
+      assert.equal(html.match(/data-pick-result="(\w+)"/)?.[1] ?? null, result);
+      assert.match(html,/is-settled/);
+    }
+  }
 });
 
 test("graph choices preserve form values and drafts, and settled winner styling follows the result rather than the vote leader", () => {

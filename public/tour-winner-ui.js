@@ -32,7 +32,7 @@ export function winnerCard(
   return `<article class="pickem tour-card"><div class="tour-summary">
     <div><h3><a href="${routeHref("pickems/" + t.newest)}">${e(t.name)}</a></h3>
     <p class="form-hint">Tour Winner${meta.length ? " · " + meta.join(" · ") : ""}</p></div>
-    <div class="pickem-card-actions"><span class="pickem-status-tags">${pickemParticipationTag(t.participated ?? (expanded ? !!p?.prediction : null), {signedIn, settled:t.settled === t.matches})}<span class="pill ${t.open ? "live" : ""}">${status}</span></span>${toggle}${pickemShare(t.newest)}</div></div>${
+    <div class="pickem-card-actions"><span class="pickem-status-tags">${pickemParticipationTag(t.participated ?? (expanded ? !!p?.prediction : null), {signedIn, settled:t.settled === t.matches, picks:t.picks, wins:t.wins})}<span class="pill ${t.open ? "live" : t.settled === t.matches ? "is-settled" : ""}">${status}</span></span>${toggle}${pickemShare(t.newest)}</div></div>${
     p
       ? `<div class="tour-winner-choice" id="tour-rounds-${t.key}"><p class="form-hint" title="${e(kstClose)}">✦ ${n(p.winner_reward)} for the correct winner</p>${
           open

@@ -4,8 +4,20 @@ export function pickemShare(id) {
   return `<div class="pickem-share"><button type="button" class="text-button" data-action="copy-pickem" data-id="${id}">Copy Link</button></div>`;
 }
 
-export function pickemParticipationTag(participated, { signedIn, settled }) {
+export function personalPickResult(p) {
+  if (!p.settled || !p.prediction) return null;
+  const winner = p.mode === "tour" ? p.result_winner
+    : p.result_a === p.result_b ? "draw" : p.result_a > p.result_b ? "a" : "b";
+  return winner === p.prediction ? "won" : "lost";
+}
+
+export function pickemParticipationTag(participated, { signedIn, settled, picks, wins }) {
   if (!signedIn || !settled || participated !== true) return "";
+  if (picks > 0 && Number.isInteger(wins)) {
+    const result = wins === picks ? "won" : wins === 0 ? "lost" : "mixed";
+    const label = result === "mixed" ? `${wins}/${picks} correct` : result === "won" ? "Won" : "Lost";
+    return `<span class="pill pickem-participation" data-pick-result="${result}">${label}</span>`;
+  }
   return `<span class="pill pickem-participation has-participated">Participated</span>`;
 }
 

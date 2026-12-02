@@ -1,5 +1,5 @@
 import { routeHref } from "./site-navigation.js";
-import { pickemVoteChart, pickemParticipationTag, pickemShare } from "./pickem-votes.js";
+import { pickemVoteChart, pickemParticipationTag, pickemShare, personalPickResult } from "./pickem-votes.js";
 import { pickemOutcome } from "./pickem-formats.js";
 import { winnerPredictionBody } from "./tour-winner.js";
 import { winnerCard } from "./tour-winner-ui.js?v=pickem-vote-visibility";
@@ -24,10 +24,16 @@ export function tourSummaries(matches, now) {
           newest: 0,
           format: p.mode === "tour" ? "winner" : null,
           participated: false,
+          picks: 0,
+          wins: 0,
         }),
       );
     g.matches++;
-    if (p.prediction) g.participated = true;
+    if (p.prediction) {
+      g.participated = true;
+      g.picks++;
+      if (personalPickResult(p) === "won") g.wins++;
+    }
     if (p.mode === "pair") g.pairs++;
     g.rounds.add(p.round || 1);
     g.newest = Math.max(g.newest, p.id);
@@ -191,7 +197,7 @@ export function pickemBoard(
         const status = p.settled ? "Settled" : open ? "Open" : "Locked";
         const label = e(p.team_a + " vs " + p.team_b);
         return (
-          '<tr class="pickem-table-row" title="' +
+          '<tr class="pickem-table-row"' + (signedIn && p.settled && p.prediction ? ' data-pick-result="' + personalPickResult(p) + '"' : '') + ' title="' +
           e(
             deadline(p) +
               " · " +
@@ -217,7 +223,7 @@ export function pickemBoard(
           '<td class="pickem-state" title="' +
           e(deadline(p)) +
           '"><span class="' +
-          (open ? "ledger-positive" : "muted") +
+          (p.settled ? "is-settled" : open ? "ledger-positive" : "muted") +
           '">' +
           status +
           "</span>" +
@@ -360,10 +366,10 @@ export function pickemBoard(
           pickemParticipationTag(
             t.participated ??
               (expanded ? detail.matches.some((p) => !!p.prediction) : null),
-            { signedIn, settled: t.settled === t.matches },
+            { signedIn, settled: t.settled === t.matches, picks: t.picks, wins: t.wins },
           ) +
           '<span class="pill ' +
-          (t.open ? "live" : "") +
+          (t.open ? "live" : t.settled === t.matches ? "is-settled" : "") +
           '">' +
           label +
           '</span></span>' + (focused ? "" :

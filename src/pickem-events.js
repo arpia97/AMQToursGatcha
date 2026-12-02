@@ -148,32 +148,42 @@ export class PickemEvents {
     integer(page, 1, 10000);
     const now = e.now();
     const rows = e.all(
-      `SELECT CASE WHEN p.event_id IS NULL THEN -p.id ELSE p.event_id END AS key,
+      `WITH tours AS (SELECT CASE WHEN p.event_id IS NULL THEN -p.id ELSE p.event_id END AS key,
       COALESCE(ev.name,p.tour) AS name,ev.format,COUNT(*) AS matches,SUM(CASE WHEN p.mode='pair' THEN 1 ELSE 0 END) AS pairs,
       COUNT(DISTINCT COALESCE(p.round,1)) AS rounds,SUM(p.settled) AS settled,
       SUM(CASE WHEN p.settled=0 AND p.ends>? THEN 1 ELSE 0 END) AS open,
       MIN(CASE WHEN p.settled=0 AND p.ends>? THEN p.ends END) AS nextEnds,
       MAX(p.id) AS newest,MAX(CASE WHEN viewer.player IS NOT NULL THEN 1 ELSE 0 END) AS participated,
+      COUNT(viewer.player) AS picks,
+      SUM(CASE WHEN p.settled AND viewer.winner = CASE
+        WHEN p.mode='tour' THEN p.result_winner
+        WHEN p.result_a>p.result_b THEN 'a' WHEN p.result_a<p.result_b THEN 'b'
+        WHEN p.result_a=p.result_b THEN 'draw' END THEN 1 ELSE 0 END) AS wins,
       CASE WHEN ev.format='winner' AND (p.hide_votes=0 OR p.settled=1 OR p.ends<=?)
         THEN (SELECT count(*) FROM predictions v WHERE v.pickem=p.id) END AS voters FROM pickems p LEFT JOIN pickem_events ev ON ev.id=p.event_id
       LEFT JOIN predictions viewer ON viewer.pickem=p.id AND viewer.player=?
-      GROUP BY CASE WHEN p.event_id IS NULL THEN -p.id ELSE p.event_id END
-      ORDER BY newest DESC LIMIT 21 OFFSET ?`,
+      GROUP BY CASE WHEN p.event_id IS NULL THEN -p.id ELSE p.event_id END),
+      results AS (SELECT * FROM tours WHERE matches=settled ORDER BY newest DESC LIMIT 21 OFFSET ?),
+      pending AS (SELECT * FROM tours WHERE matches>settled ORDER BY newest DESC LIMIT 21 OFFSET ?)
+      SELECT * FROM pending UNION ALL SELECT * FROM results ORDER BY newest DESC`,
       now,
       now,
       now,
       player || "",
       (page - 1) * 20,
+      (page - 1) * 20,
     );
+    const pending = rows.filter(row => row.settled < row.matches);
+    const results = rows.filter(row => row.settled === row.matches);
     return {
-      tours: rows
-        .slice(0, 20)
+      tours: [...pending.slice(0, 20), ...results.slice(0, 20)]
+        .sort((a, b) => b.newest - a.newest)
         .map((row) => ({
           ...row,
           participated: player ? !!row.participated : null,
         })),
       page,
-      hasMore: rows.length > 20,
+      hasMore: pending.length > 20 || results.length > 20,
     };
   }
   detail(key, player, single = false) {
