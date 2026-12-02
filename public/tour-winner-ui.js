@@ -30,7 +30,7 @@ export function winnerCard(
   if (Number.isSafeInteger(voters)) meta.push(n(voters) + (voters === 1 ? " voter" : " voters"));
   const toggle = focused ? "" : `<button type="button" class="button secondary" data-action="pickem-tour" data-id="${t.key}" aria-expanded="${expanded}" aria-controls="tour-rounds-${t.key}">${expanded ? "Hide Teams" : t.open ? "View Teams" : "View Results"}</button>`;
   return `<article class="pickem tour-card"><div class="tour-summary">
-    <div><h3><a href="${routeHref("pickems/" + t.newest)}">${e(t.name)}</a></h3>
+    <div><h3 title="${e(t.name)}"><a href="${routeHref("pickems/" + t.newest)}">${e(t.name)}</a></h3>
     <p class="form-hint">Tour Winner${meta.length ? " · " + meta.join(" · ") : ""}</p></div>
     <div class="pickem-card-actions"><span class="pickem-status-tags">${pickemParticipationTag(t.participated ?? (expanded ? !!p?.prediction : null), {signedIn, settled:t.settled === t.matches, picks:t.picks, wins:t.wins})}<span class="pill ${t.open ? "live" : t.settled === t.matches ? "is-settled" : ""}">${status}</span></span>${toggle}${pickemShare(t.newest)}</div></div>${
     p

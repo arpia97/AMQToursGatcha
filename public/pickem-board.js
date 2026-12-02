@@ -340,7 +340,7 @@ export function pickemBoard(
             "</div>";
         }
         return (
-          '<article class="pickem tour-card"><div class="tour-summary"><div><span class="eyebrow">TOUR PICK’EMS</span><h3>' +
+          '<article class="pickem tour-card"><div class="tour-summary"><div><span class="eyebrow">TOUR PICK’EMS</span><h3 title="' + e(t.name) + '">' +
           e(t.name) +
           '</h3><p class="form-hint">' +
           t.rounds +

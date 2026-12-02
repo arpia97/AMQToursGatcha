@@ -15,6 +15,7 @@
 .pickem-directory .tour-summary>div{min-width:0}
 .pickem-directory .tour-summary .eyebrow{font-size:.64rem;letter-spacing:.13em;color:#a3b0bf}
 .pickem-directory .tour-summary h3{font-size:1.05rem;line-height:1.25;letter-spacing:-.015em;margin:0;overflow-wrap:anywhere}
+.pickem-directory .tour-summary:has([data-action="pickem-tour"][aria-expanded="false"]) h3{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pickem-directory .tour-summary h3 a{color:inherit}
 .pickem-directory .tour-summary .form-hint{margin:3px 0 0;font-size:.78rem;line-height:1.35;color:#b2b9c6}
 .pickem-directory .tour-summary .button{width:auto;min-height:32px;padding:6px 12px;font-size:.78rem;white-space:nowrap}
