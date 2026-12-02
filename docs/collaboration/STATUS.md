@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Song Type quiz audio
+
+Runtime commit bebac00 selects an occurrence-specific clip for each new OP, ED, IN or Chanting draw. The resolver checks exact AMQ+ filenames across regional mirrors, and selects a matching Quiz DB, Sheets or AMQ+ link in that order. On the bundled catalog with no published quiz uploads, 277 opening, 353 ending and 366 insert selections use a different filename than the previous recording-wide default. Two Chanting selections also change.
+
+All 769 tests, syntax checks and the Worker dry build passed. Production Worker version 31f48daf-5b88-46f9-94de-9c41559aeabd is deployed. The live Play quiz page returned HTTP 200 and the public Song Type directory listed all ten variants at 100 songs each. Exact playback selection was exercised locally through the real library draw path.
+
 ## Host-reviewed signup, Music labels, live search and trade sorting
 
 Local source commit 8b3e3bf adds self-registration on Gacha and Play, host review in Players & Access, and server-enforced exchange restrictions for pending accounts. Music uses language-labelled recording and anime names when available. Read-only searches support single characters and live filtering. Trade inventory offers acquisition-date sorting for cards and songs.
