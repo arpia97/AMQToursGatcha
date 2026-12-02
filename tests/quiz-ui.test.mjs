@@ -168,6 +168,7 @@ function fixture(
         index: 0,
         score: 0,
         preview: true,
+        playbackLeadMs: 2000,
         startsAt: null,
         endsAt: null,
         audio: firstAudio,
@@ -179,6 +180,7 @@ function fixture(
         ...run,
         index: run.index + 1,
         answered: false,
+        playbackLeadMs: 0,
         startsAt: b.ready ? now : null,
         endsAt: b.ready ? now + 20000 : null,
         audio: prefetch
@@ -215,8 +217,8 @@ function fixture(
     if (path === "quiz-ready")
       run = {
         ...run,
-        startsAt: now + (run.index === 0 ? 2000 : 0),
-        endsAt: now + (run.index === 0 ? 22000 : 20000),
+        startsAt: now,
+        endsAt: now + 20000,
       };
     if (path === "quiz-answer")
       run = {
@@ -356,9 +358,13 @@ function fixture(
     button,
     skewClock: (ms) => { wallSkew += ms; },
     advance: async (ms) => {
-      now += ms;
-      interval?.();
-      await flush();
+      do {
+        const step=Math.min(ms,200);
+        now+=step;
+        ms-=step;
+        interval?.();
+        await flush();
+      }while(ms>0);
     },
     start: async () => {
       await ui.load();
@@ -474,13 +480,47 @@ test("blocked autoplay exposes an explicit audio control and readiness does not 
   await f.start();
   await f.audios[0].emit("canplay");
   await f.audios[0].emit("seeked");
-  assert.equal(f.calls.filter((c) => c.path === "quiz-ready").length, 1);
+  assert.equal(f.calls.filter((c) => c.path === "quiz-ready").length, 0);
   await f.advance(2000);
   assert.equal(f.node("play").hidden, false);
   assert.equal(f.node("play").textContent, "Enable Audio");
+  assert.equal(f.calls.filter(c=>c.path==="quiz-ready").length,0);
   assert.equal(f.audios[0].plays, 1);
   await f.advance(200);
   assert.equal(f.audios[0].plays, 1);
+});
+
+test("a shallow sample buffer and a pending play promise leave the guessing clock unarmed",async t=>{
+  const f=fixture(t);
+  await f.ui.load();await f.ui.click(f.button("data-quiz-open","q"));
+  await f.ui.click(f.button("data-quiz-action","quiz-start"));
+  const player=f.audios.at(-1);
+  await player.emit("loadedmetadata");
+  let ahead=0.1;
+  player.buffered={length:1,start:()=>player.currentTime,end:()=>player.currentTime+ahead};
+  await player.emit("canplay");await f.advance(3000);
+  assert.equal(player.plays,0);
+  const playing=Promise.withResolvers();
+  player.play=()=>playing.promise;
+  ahead=4;
+  await player.emit("progress");await f.advance(5000);
+  assert.equal(f.calls.some(c=>c.path==="quiz-ready"),false);
+  playing.resolve();await flush();
+  assert.equal(f.calls.filter(c=>c.path==="quiz-ready").length,1);
+  assert.equal(f.node("quiz-time-left").textContent,"20s");
+});
+
+test("an answer locked during a slow readiness acknowledgment is delivered once",async t=>{
+  const f=fixture(t);
+  const gate=f.hold("quiz-ready-reply");
+  try{
+    await f.start();await f.advance(2000);
+    assert.equal(f.node("quiz-answer").disabled,false);
+    await f.ui.submit({elements:{answer:{value:"Original"}}});
+    await f.ui.submit({elements:{answer:{value:"Changed"}}});
+    gate.release();await flush();
+    assert.deepEqual(f.calls.filter(c=>c.path==="quiz-answer").map(c=>c.b.answer),["Original"]);
+  }finally{gate.release();}
 });
 
 test("the countdown panel drains with the clock, contains its numeric time, and hides routine playback text", async (t) => {
@@ -1036,6 +1076,20 @@ test("a lock stalled before delivery is resent with its original text and receip
   } finally {gate.release();}
 });
 
+test("a stalled save and a stalled progress check still deliver the original lock", {timeout:5000}, async t=>{
+  const f=fixture(t,{transitions:true});
+  await f.start();await f.advance(2000);
+  const save=f.hold("quiz-answer-first"),read=f.hold("quiz-run?quiz=q");
+  try{
+    await f.ui.submit({elements:{answer:{value:"Bocchi the Rock!"}}});
+    const locks=f.calls.filter(c=>c.path==="quiz-answer");
+    assert.equal(locks.length,2);
+    assert.equal(locks[0].key,locks[1].key);
+    assert.deepEqual(locks[0].b,locks[1].b);
+    assert.match(f.node("question").outerHTML,/Correct!/);
+  }finally{save.release();read.release();}
+});
+
 test("a delayed answer acknowledgement reveals the saved grade with one submission", {timeout:5000}, async t=>{
   const f=fixture(t,{transitions:true});
   await f.start();
@@ -1397,7 +1451,7 @@ test("non-session transitions reuse buffered and in-flight audio and arm each so
 
 test("a quiz readiness outage can be retried without replacing loaded audio or changing the request key", async t => {
   const f = fixture(t,{readyFailures:2});
-  await f.start();
+  await f.start();await f.advance(2000);
   assert.equal(f.node("quiz-time-left").textContent,"Waiting for quiz server");
   assert.equal(f.node("play").textContent,"Reconnect");
   await f.ui.click(f.button("data-quiz-play"));
@@ -1425,7 +1479,7 @@ test("a silent quiz audio stall and a failed mirror recover on the same unanswer
   assert.equal(f.calls.filter(c=>c.path === "quiz-ready" || c.path === "quiz-answer").length,0);
   await third.emit("loadedmetadata");
   await third.emit("canplay");
-  await flush();
+  await f.advance(2000);
   assert.equal(f.calls.filter(c=>c.path === "quiz-ready").length,1);
   assert.equal(f.audios.length,3);
 });
@@ -1442,7 +1496,7 @@ test("failed prebuffered/blob playback releases decoders, recovers once using th
  assert.equal(buffered.plays,1);await f.advance(4000);
  const replacement=f.audios[2];
  assert.equal(buffered.src,"");assert.equal(replacement.src,"https://example.com/song-1.mp3");
- await replacement.emit("loadedmetadata");assert.equal(replacement.currentTime,29,"retry seeks past the already elapsed sample time");
+ await replacement.emit("loadedmetadata");assert.equal(replacement.currentTime,25,"decoder failure before playback preserves the full sample");
  await replacement.emit("canplay");await flush();assert.equal(replacement.plays,1);
  assert.equal(f.calls.filter(c=>c.path==="quiz-ready").length,before+1,"one readiness write for song two and no reset on decoder replacement");
  await buffered.emit("error");assert.equal(f.audios.length,3,"retired listeners cannot affect the new player");
@@ -1464,10 +1518,11 @@ test("stale prebuffer readiness never arms the next deadline while Firefox is se
 test("delayed quiz responses and device clock changes do not make the countdown disagree with the server", async t => {
   const f = fixture(t, { responseLag: { "quiz-ready": 6000 } });
   await f.start();
-  assert.equal(f.node("quiz-time-left").textContent, "16s");
+  await f.advance(2000);
+  assert.equal(f.node("quiz-time-left").textContent, "14s");
   f.skewClock(90000);
   await f.advance(0);
-  assert.equal(f.node("quiz-time-left").textContent, "16s");
+  assert.equal(f.node("quiz-time-left").textContent, "14s");
   assert.equal(f.calls.filter(c => c.path === "quiz-answer").length, 0);
   await f.advance(16000);
   assert.equal(f.calls.filter(c => c.path === "quiz-answer").length, 1);

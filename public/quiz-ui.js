@@ -91,6 +91,8 @@ export function createQuizUI({
     audioLoadDeadline = 0,
     recoverAudio = null,
     retryReady = null,
+    localLeadUntil = null,
+    playbackAt = null,
     generation = 0,
     boardQuiz = null,
     leaderboardData = null,
@@ -167,8 +169,9 @@ export function createQuizUI({
         quizDuration(elapsed(), false) +
         "</strong></span>"
       : "";
-  async function call(path, body, key) {
-    const priority = path === "quiz-answer" ? "high" : "auto";
+  async function call(path, body, key, timeoutMs) {
+    const priority = ["quiz-answer","quiz-ready"].includes(path) ? "high" : "auto";
+    if(path==="quiz-answer")timeoutMs??=8000;
     if (run?.transport === "session" && ["quiz-ready", "quiz-answer", "quiz-next"].includes(path)
         && !(path === "quiz-next" && body.index === roundCount()-1)) {
       body = { ...body, action: path };
@@ -177,7 +180,7 @@ export function createQuizUI({
     }
     const sent = monotonicNow(),
       controller = new AbortController(),
-      deadline = setTimeout(() => controller.abort(), ["quiz-years","quiz-song-types"].includes(path)||drawnQuiz()&&["play-catalog","quiz-start","quiz-restart"].includes(path)?60000:12000);
+      deadline = setTimeout(() => controller.abort(), timeoutMs ?? (["quiz-years","quiz-song-types"].includes(path)||drawnQuiz()&&["play-catalog","quiz-start","quiz-restart"].includes(path)?60000:12000));
     try {
       const result = await api(path, body, key, {
         signal: controller.signal, priority,
@@ -254,6 +257,7 @@ export function createQuizUI({
       answerFocusedInput = null;
       answerFocusPaused = false;
       locallyStopped = false;
+      queuedAnswer=null;
     }
   }
   // The next song is buffered (and seeked to its sample) while the reveal is
@@ -279,10 +283,19 @@ export function createQuizUI({
     element.removeAttribute?.("src");
     element.load?.();
   }
+  function sampleBuffered(element){
+    if(element.seeking || element.error || element.readyState < 3)return false;
+    if(!element.buffered)return true;
+    const start=element.currentTime, end=Math.min(start+2,Number.isFinite(element.duration)?element.duration:Infinity);
+    for(let i=0;i<element.buffered.length;i++){
+      if(element.buffered.start(i)<=start+0.05 && element.buffered.end(i)>=end-0.05)return true;
+    }
+    return false;
+  }
   const prefetchReady = () => !!(
     upcoming?.ready && !upcoming.failed &&
     !upcoming.element.error && !upcoming.element.seeking &&
-    (upcoming.element.readyState === undefined || upcoming.element.readyState >= 3)
+    sampleBuffered(upcoming.element)
   );
 
   function dropPrefetch() {
@@ -295,6 +308,8 @@ export function createQuizUI({
     audio = null;
     recoverAudio = null;
     retryReady = null;
+    localLeadUntil = null;
+    playbackAt = null;
     audioKey = "";
     arming = false;
     answerFocusedInput = null;
@@ -323,6 +338,7 @@ export function createQuizUI({
         element,
         sample: run.nextSample,
         sampleStart: 0,
+        positioned: false,
         ready: false,
         failed: false,
         claimed: false,
@@ -334,11 +350,12 @@ export function createQuizUI({
       if (
         entry.claimed ||
         entry.failed ||
+        !entry.positioned ||
         element.seeking ||
         (element.readyState !== undefined && element.readyState < 3)
       )
         return;
-      entry.ready = true;
+      entry.ready = sampleBuffered(element);
     };
     listen(element, "loadedmetadata", () => {
       if (entry.claimed) return;
@@ -348,7 +365,7 @@ export function createQuizUI({
             (element.duration - QUIZ_SONG_MS / 1000) * (entry.sample || 0),
           )
         : 0;
-      try { element.currentTime = entry.sampleStart; }
+      try { element.currentTime = entry.sampleStart; entry.positioned=true; }
       catch {
         entry.failed = true;
         entry.ready = false;
@@ -357,6 +374,7 @@ export function createQuizUI({
     });
     listen(element, "canplay", settle);
     listen(element, "canplaythrough", settle);
+    listen(element, "progress", settle);
     listen(element, "seeked", settle);
     for (const event of ["seeking", "waiting", "stalled"])
       listen(element, event, () => { entry.ready = false; });
@@ -1185,6 +1203,15 @@ export function createQuizUI({
   const nextPending = () => working && pendingAction === "quiz-next" && run?.transport === "session" && !run.answered && !run.finished;
   const answerPending = () => !!queuedAnswer || (working && !nextPending());
   async function mutate(action, answer, skip = false) {
+    if(action==="quiz-answer" && !skip && !run?.startsAt && audioState==="syncing"){
+      if(!queuedAnswer){
+        queuedAnswer={answer,skip};
+        audio?.pause();
+        closeSuggestions();
+        tick();
+      }
+      return;
+    }
     if (action === "quiz-next" && missedSuddenDeath()) action = "quiz-restart";
     if (working) {
       if (action === "quiz-answer" && nextPending() && !queuedAnswer) {
@@ -1198,6 +1225,10 @@ export function createQuizUI({
     working = true;
     pendingAction = action;
     errorMessage = "";
+    if(action==="quiz-answer" && pendingMove?.uncertain && pendingMove.body.run===run?.id && pendingMove.body.index===run.index){
+      answer=pendingMove.body.answer;
+      skip=!!pendingMove.body.skip;
+    }
     const body = {
       quiz: selected,
       ...(action === "quiz-start" ? {suddenDeath} : action === "quiz-restart" ? {suddenDeath: !!run?.suddenDeath} : {}),
@@ -1206,13 +1237,23 @@ export function createQuizUI({
       ...(["quiz-start", "quiz-restart"].includes(action) || run?.transport === "session" ? { fastSession: true } : {}),
       ...(answer !== undefined ? { answer } : {}),
       ...(skip ? { skip: true } : {}),
-      ...(action === "quiz-next" &&
+    };
+    // The fast handoff can arm Next in one request only after the next
+    // decoder actually starts. Fall back to a normal, unarmed Next otherwise.
+    if(action === "quiz-next" &&
       run?.transport === "session" && run.index < roundCount()-1 &&
       upcoming?.key === run.id + ":" + (run.index + 1) &&
-      prefetchReady()
-        ? { ready: true }
-        : {}),
-    };
+      prefetchReady()){
+      const entry=upcoming;
+      let timeout;
+      try{
+        const played=await Promise.race([entry.element.play().then(()=>true),
+          new Promise(resolve=>{timeout=setTimeout(()=>resolve(false),500);})]);
+        if(entry===upcoming && played){entry.started=true;body.ready=true;}
+        else if(entry===upcoming)dropPrefetch();
+      }catch{if(entry===upcoming)dropPrefetch();}
+      finally{clearTimeout(timeout);}
+    }
     if (action === "quiz-next" && pendingMove?.body?.run === body.run &&
         pendingMove.body.index === body.index && pendingMove.action === action)
       body.ready = pendingMove.body.ready;
@@ -1222,7 +1263,7 @@ export function createQuizUI({
     const move = pendingMove;
     const previousRun = run;
     let restartMissedRun = null;
-    const instantNext = action === "quiz-next" && run?.transport === "session" && run.index < roundCount()-1 && body.ready && prefetchReady();
+    const instantNext = action === "quiz-next" && run?.transport === "session" && run.index < roundCount()-1 && body.ready && upcoming?.started;
     if (action === "quiz-answer") audio?.pause();
     if (action === "quiz-stop") {
       locallyStopped = true;
@@ -1241,18 +1282,24 @@ export function createQuizUI({
     }
     tick();
     try {
-      let result, checkTimer, retry;
+      let result, checkTimer, resendTimer, retry;
       let checking = true;
       const sameQuestion = saved => saved?.run?.id === body.run && saved.run.index === body.index && !saved.run.finished;
       const resend = () => retry ||= call(action, body, move.key);
       const readSaved = () => call(previousRun?.transport === "session"
         ? "quiz-session?run=" + encodeURIComponent(body.run)
-        : "quiz-run?quiz=" + encodeURIComponent(body.quiz)).catch(() => null);
+        : "quiz-run?quiz=" + encodeURIComponent(body.quiz),undefined,undefined,4000).catch(() => null);
       try {
         const submitted = call(action, body, move.key);
         if (action === "quiz-answer" || instantNext) {
           const confirmed = new Promise(resolve => {
             checkTimer = setTimeout(async () => {
+              if(action==="quiz-answer"){
+                // A stalled status read must not hold up delivery of the original answer.
+                resendTimer=setTimeout(()=>{
+                  if(checking && pendingMove===move && selected===body.quiz)resend().then(resolve,()=>{});
+                },400);
+              }
               const saved = await readSaved();
               if (!checking || selected !== body.quiz || pendingMove !== move) return;
               if (instantNext) {
@@ -1263,7 +1310,7 @@ export function createQuizUI({
                 // either delivery uses the same durable receipt and the server's clock.
                 else resend().then(resolve, () => {});
               }
-            }, action === "quiz-answer" && previousRun.endsAt - serverNow() < 3000 ? 250 : 1000);
+            }, action === "quiz-answer" && previousRun.endsAt - serverNow() < 3000 ? 150 : 650);
           });
           result = await Promise.race([submitted, confirmed]);
         } else result = await submitted;
@@ -1272,14 +1319,14 @@ export function createQuizUI({
         // authoritative reveal instead of posting another answer or guessing.
         if (
           (!["quiz-answer", "quiz-next"].includes(action) || (action === "quiz-next" && !instantNext)) ||
-          (error.status && !error.retryable && error.status !== 409)
+          (error.status && error.status<500 && !error.retryable && error.status !== 409)
         )
           throw error;
         checking = false;
         clearTimeout(checkTimer);
         const saved = await readSaved();
-        if (action === "quiz-answer" && sameQuestion(saved) && !saved.run.answered &&
-            (retry || error.retryable || error instanceof TypeError) && selected === body.quiz && pendingMove === move) {
+        if (action === "quiz-answer" && (!saved || sameQuestion(saved) && !saved.run.answered) &&
+            (retry || error.retryable || error instanceof TypeError || error.status>=500) && selected === body.quiz && pendingMove === move) {
           result = await resend();
         } else if (
           !saved?.run ||
@@ -1292,6 +1339,7 @@ export function createQuizUI({
       } finally {
         checking = false;
         clearTimeout(checkTimer);
+        clearTimeout(resendTimer);
       }
       if (pendingMove === move) pendingMove = null;
       if (selected !== body.quiz) return;
@@ -1337,7 +1385,13 @@ export function createQuizUI({
         onRender({ questionOnly: true });
         error.message = "The next song could not be confirmed. Retry Next Song. " + error.message;
       }
-      if (action === "quiz-answer" && !run?.answered) playAttempted = false;
+      if (action === "quiz-answer" && !run?.answered){
+        if(error.retryable || error instanceof TypeError || error.status>=500){
+          move.uncertain=true;
+          timeoutAttempted=true;
+          showError(Error("Answer confirmation unavailable. Retry to check the same answer."));
+        }else playAttempted=false;
+      }
       if (action === "quiz-stop") {
         error.message =
           "Audio stopped, but the attempt could not be ended: " +
@@ -1357,12 +1411,15 @@ export function createQuizUI({
     if (restartMissedRun && run?.id === restartMissedRun && selected === body.quiz) await mutate("quiz-restart");
   }
   function retryPlayback() {
-    if (audioState === "sync-error" && audio && !audio.error && !audio.seeking && audio.readyState >= 3) {
+    if(!run || run.answered || answerPending() && audioState!=="sync-error")return;
+    if (["sync-error","blocked"].includes(audioState) && !run?.startsAt && audio && sampleBuffered(audio)) {
+      audioState="loading";
+      audioLoadDeadline=monotonicNow()+15000;
       void retryReady?.();
-    } else if (audioState === "error" || audioState === "sync-error") {
+    } else if (audioState === "error" || audioState === "sync-error" || audioState === "blocked" && !run.startsAt) {
       audioKey = "";
       mount({direct:true});
-    } else {
+    } else if(run.startsAt && serverNow()>=run.startsAt) {
       playAttempted = false;
       attemptPlay();
     }
@@ -1432,26 +1489,25 @@ export function createQuizUI({
     }
     if (!run || run.finished || run.answered) return;
     const now = serverNow(),
-      started =
-        run.startsAt !== null &&
-        run.startsAt !== undefined &&
-        now >= run.startsAt;
-    const remaining = run.endsAt ? Math.max(0, (run.endsAt - now) / 1000) : 20;
+      started = run.startsAt!=null ? now>=run.startsAt : audioState==="syncing" && playbackAt!==null;
+    const remaining = run.endsAt ? Math.max(0, (run.endsAt - now) / 1000)
+      : playbackAt!==null ? Math.max(0,(QUIZ_SONG_MS-monotonicNow()+playbackAt)/1000) : 20;
     const lead = run.startsAt
       ? Math.max(0, Math.ceil((run.startsAt - now) / 1000))
       : 0;
     const input = document.getElementById("quiz-answer"),
       lock = document.getElementById("quiz-lock-answer");
-    if (input) input.disabled = !started || answerPending();
+    const retryLock=pendingMove?.uncertain && pendingMove.body.run===run.id && pendingMove.body.index===run.index;
+    if (input) input.disabled = !started || answerPending() || !!retryLock;
     if (lock) {
       lock.disabled = !started || answerPending();
       text(
         lock,
-        pendingAction === "quiz-answer" || queuedAnswer ? "Locking Answer…" : "Lock Answer →",
+        pendingAction === "quiz-answer" || queuedAnswer ? "Locking Answer…" : retryLock ? "Retry answer" : "Lock Answer →",
       );
     }
     const skip = document.querySelector("[data-quiz-skip]");
-    if (skip) skip.disabled = answerPending();
+    if (skip) skip.disabled = answerPending() || !!retryLock;
     const active = document.activeElement;
     const focusFellToPage = !active || active === document.body ||
       active === document.documentElement || active.isConnected === false;
@@ -1466,14 +1522,14 @@ export function createQuizUI({
       if (document.activeElement === input) answerFocusedInput = input;
     }
     const audioLoading=document.getElementById('quiz-audio-loading');
-    if(audioLoading)audioLoading.hidden=!!run.endsAt||audioState==='error'||audioState==='sync-error';
+    if(audioLoading)audioLoading.hidden=started||!!run.endsAt||audioState==='error'||audioState==='sync-error';
     const left = document.getElementById("quiz-time-left"),
       bar = document.getElementById("quiz-time-progress");
     text(
       left,
-      pendingAction === "quiz-answer" || queuedAnswer ? "Confirming…" : lead
+      pendingAction === "quiz-answer" || queuedAnswer ? "Confirming…" : audioState==="countdown" ? "Starts in "+Math.max(1,Math.ceil((localLeadUntil-monotonicNow())/1000))+"s" : lead
         ? "Starts in " + lead + "s"
-        : run.endsAt
+        : run.endsAt || started
           ? Math.ceil(remaining) + "s"
           : audioState === "error" ? "Audio unavailable" : audioState === "sync-error" ? "Waiting for quiz server" : "Loading Audio…",
     );
@@ -1514,11 +1570,12 @@ export function createQuizUI({
       }
       return;
     }
-    if (audioState === "loading" && !arming && monotonicNow() >= audioLoadDeadline) {
+    if ((audioState === "starting" || audioState==="countdown" || (audioState === "loading" && !arming)) && monotonicNow() >= audioLoadDeadline) {
       recoverAudio?.();
       return;
     }
-    if (started && !queuedAnswer && audio && audioState !== "loading" && audioState !== "error")
+    if(localLeadUntil!==null && monotonicNow()>=localLeadUntil && audioState==="countdown")retryReady?.();
+    if (started && !retryLock && !answerPending() && audio && ["ready","playing"].includes(audioState))
       attemptPlay();
   }
   function mount({ direct = false, sources } = {}) {
@@ -1543,9 +1600,11 @@ export function createQuizUI({
       const revealGeneration=generation;
       const pending=rolling.pending(run.nextAudio);
       if(pending){
-        pending.then(()=>{
+        const prepare=()=>{
           if(generation===revealGeneration && run?.answered && !run.finished)prefetchNext();
-        });
+        };
+        const delay=setTimeout(prepare,400);
+        pending.then(()=>{clearTimeout(delay);prepare();});
       }else prefetchNext();
       tick();
       if (run.index < roundCount()-1) timer = time.every(tick, 200);
@@ -1574,6 +1633,7 @@ export function createQuizUI({
       tick();
       return;
     }
+    if(run.audioWindow)rolling.update(run.id,server,run.audioWindow);
     const mirrors = sources || quizAudioMirrors(run.audio, server);
     const first = prefetched?.element.src || (!direct && cachedAudio(run.audio)) || mirrors[0];
     const remaining = mirrors.filter(url => url !== first);
@@ -1596,38 +1656,69 @@ export function createQuizUI({
         audioKey = "";
         mount({ direct: true, sources: remaining });
       } else {
+        current.pause();
         audioState = "error";
         tick();
       }
     };
     const readyKey = crypto.randomUUID();
+    let positioned=!!prefetched?.positioned, playbackConfirmed=!!prefetched?.started;
+    if(playbackConfirmed)playAttempted=true;
     const ready = async () => {
-      if (token !== generation || arming || current.seeking) return;
-      if (current.readyState !== undefined && current.readyState < 3) return;
-      if(run.audioWindow)rolling.update(run.id,server,run.audioWindow);
+      if (token !== generation || arming || locallyStopped || run.answered || !positioned || !sampleBuffered(current)) return;
+      if (audioState==="blocked" || audioState==="error" || audioState==="sync-error")return;
       if (run.startsAt) {
         audioState = "ready";
         tick();
         return;
       }
+      if(run.playbackLeadMs && !playbackConfirmed){
+        localLeadUntil ??= monotonicNow()+run.playbackLeadMs;
+        if(monotonicNow()<localLeadUntil){audioState="countdown";tick();return;}
+      }
       arming = true;
       try {
-        const body = {quiz: selected, run: run.id, index: run.index};
+        if(!playbackConfirmed){
+          audioState="starting";
+          try{await current.play();}
+          catch(error){
+            if(token!==generation)return;
+            if(error?.name==="NotAllowedError"){audioState="blocked";tick();}
+            else recoverAudio?.();
+            return;
+          }
+          if(token!==generation || audioState==="error" || run.answered || pendingAction==="quiz-answer" || locallyStopped)return;
+          playbackConfirmed=true;
+          playbackAt=monotonicNow();
+          playAttempted=true;
+        }
+        audioState="syncing";
+        tick();
+        const body = {quiz: selected, run: run.id, index: run.index, playbackStarted:true};
         let result;
         try {
-          result = await call("quiz-ready", body, readyKey);
+          result = await call("quiz-ready", body, readyKey,5000);
         } catch (err) {
           if (token !== generation) return;
           if (err.status && err.status < 500 && !err.retryable) throw err;
           result = await call("quiz-ready", body, readyKey);
         }
         if (token !== generation) return;
+        if(run.answered || locallyStopped)return;
         useRun(result.run);
-        if (audioState === "sync-error") showError("");
+        if(errorMessage)showError("");
         audioState = "ready";
+        const queued=queuedAnswer;
+        queuedAnswer=null;
+        if(queued)mutate("quiz-answer",queued.answer,queued.skip).catch(showError);
         tick();
       } catch (err) {
         if (token === generation) {
+          current.pause();
+          playbackConfirmed=false;
+          playbackAt=null;
+          playAttempted=false;
+          try{current.currentTime=sampleStart;}catch{}
           audioState = "sync-error";
           showError(err);
           tick();
@@ -1648,10 +1739,13 @@ export function createQuizUI({
       try {
         if (Math.abs(current.currentTime - sampleStart - elapsed) > 0.05)
           current.currentTime = sampleStart + elapsed;
+        positioned=true;
       } catch { recoverAudio?.(); }
     });
     listen(current, "canplay", ready);
     listen(current, "seeked", ready);
+    listen(current, "canplaythrough", ready);
+    listen(current, "progress", ready);
     listen(current, "timeupdate", () => {
       if (token === generation && current.currentTime >= sampleStart + 20)
         current.pause();
