@@ -30,7 +30,7 @@ function preferRecord(index,current,candidate) {
 }
 
 import {songTypePools,drawSongTypeEntries} from './song-type-quiz.js';
-import {songTypeQuiz,SONG_TYPE_LENGTH} from '../public/quiz-rules.js';
+import {SONG_TYPE_LENGTH} from '../public/quiz-rules.js';
 import {yearPools,eligibleYear,drawYear} from './year-quiz-selection.js';
 import {selectStudio} from './play-studio-selection.js';
 export class PlayLibrary {
@@ -106,7 +106,7 @@ export class PlayLibrary {
     const inventory=playSongInventory(master,quizzes);
     function groupFor(record) {
       const key=inventory.root(record);
-      if(!playable.has(key))playable.set(key,{ids:[],ngmc:[],audio:[],quizId:undefined,sheetId:undefined,amqTitles:[]});
+      if(!playable.has(key))playable.set(key,{ids:[],ngmc:[],audio:[],quizClips:[],quizId:undefined,sheetId:undefined,amqTitles:[]});
       return playable.get(key);
     }
     for await(const [,rows] of libraryShards(this.core,manifest,manifest.shards)) {
@@ -134,6 +134,8 @@ export class PlayLibrary {
       for(const title of row.titles||[])group.amqTitles.push(title);
       const url=playAudioSource(row.audio);
       if(url&&!dubAudio(url))group.audio.push(url);
+      if(url&&!dubAudio(url)&&!unavailableQuizAudio(url))
+        group.quizClips.push({audio:url,type:row.type,id:row.annSongId,source:'amq'});
       occurrences(group,row,row.annSongId);
     }
     function addSource(record,row,id,field,index) {
@@ -159,11 +161,21 @@ export class PlayLibrary {
     for(const [id,record] of master.records.entries()){
       const row=sheetRecording(master,id)||{titles:record.slice(1)};
       if(dubSheet.has(id)||isDubRecording(row))continue;
+      const url=playAudioSource(row.audio);
+      if(url&&!unavailableQuizAudio(url))groupFor(inventory.sheet(id)).quizClips.push({audio:url,type:row.type,source:'sheet'});
       addSource(inventory.sheet(id),row,id,'sheetId',master);
     }
 
+    // Distinct uploads in one merged recording can carry different cuts.
+    for(const [index,row] of quizzes.rows.entries()){
+      const url=playAudioSource(row.audio);
+      if(!url||unavailableQuizAudio(url)||isDubRecording(row))continue;
+      const winner=quizzes.recordingIds[index], ids=row.sourceIds?.annSongIds;
+      groupFor(inventory.quiz(winner)).quizClips.push({audio:url,type:row.type,
+        id:ids?.length===1?ids[0]:undefined,source:index===winner?'preferredQuiz':'quiz'});
+    }
     const registeredAnswers=registeredGroupAnswers(registrations,playable.values());
-    const groups=[],sources=[],alternates=[],preferred=[];
+    const groups=[],sources=[],alternates=[],preferred=[],typeQuizClips=[];
     let registeredMatches=0;
     let sheetAdded=0,quizAdded=0;
     for(const group of playable.values()){
@@ -184,6 +196,7 @@ export class PlayLibrary {
       if(!titles.length||!audio.size||!(title||group.amqTitle)||!(performer||group.amqArtist))continue;
       if(registered)registeredMatches++;
       const [source,...mirrors]=audio.values(),groupId=groups.length;
+      typeQuizClips.push(group.quizClips);
       groups.push(group.ids);sources.push(source);alternates.push(mirrors);
       preferred.push({quiz,sheet,titles,...recordingTitles(group),amqId:group.amqId,amqTitle:group.amqTitle,amqArtist:group.amqArtist});
       // A single occurrence can use the preferred catalog's type. Shared tracks
@@ -204,7 +217,7 @@ export class PlayLibrary {
     const coverage={playableRecordings:groups.length,sheetAdded,quizAdded,seedArtistNames:creditedNames.length};
     const counts=inventory.counts();
     if(registrations)Object.assign(counts,{registeredAnswers:registrations.rows.size,registeredMatches});
-    return {version,inventory:counts,artist,extras,ngmcRows,occurrenceAnime,linkedAnime,animeLabels,alternates,sources,preferred,groups,
+    return {version,inventory:counts,artist,extras,ngmcRows,occurrenceAnime,linkedAnime,animeLabels,alternates,sources,preferred,groups,typeQuizClips,
       catalog:{version,coverage,anime:[...anime].sort(),artist:[...artists].sort(),song:[...songs].sort()}};
   }
   async songTypeQuiz(id){
@@ -215,12 +228,11 @@ export class PlayLibrary {
     if(id==null)return {counts:Object.fromEntries([...pools].map(([key,pool])=>[key,Math.min(pool.length,SONG_TYPE_LENGTH)]))};
     const pool=pools.get(id);
     if(!pool?.length)throw Object.assign(Error('No playable songs for this quiz.'),{status:422});
-    const variant=songTypeQuiz(id);
-    return {songs:drawSongTypeEntries(pool).map(entry=>this.quizRecording(data,entry.group,entry.type??variant.type))};
+    return {songs:drawSongTypeEntries(pool).map(entry=>this.quizRecording(data,entry.group,entry.type,entry.audio))};
   }
-  quizRecording(data,group,type){
+  quizRecording(data,group,type,audio=data.sources[group]){
     const {quiz,sheet,titles,amqTitle,amqArtist}=data.preferred[group];
-    return {type,audio:data.sources[group],answers:titles,title:quiz?.title||sheet?.title||amqTitle,
+    return {type,audio,answers:titles,title:quiz?.title||sheet?.title||amqTitle,
       artist:quiz?.artist||sheet?.artist||amqArtist};
   }
   async yearQuiz(year){

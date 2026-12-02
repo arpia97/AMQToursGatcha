@@ -1,28 +1,44 @@
 import {SONG_TYPE_QUIZZES,SONG_TYPE_LENGTH} from '../public/quiz-rules.js';
-import {songTypeKey} from './play-watched-selection.js';
+import {audioFilename,songTypeKey} from './play-watched-selection.js';
 
-const typeBits={OP:1,ED:2,IN:4};
+const priority={preferredQuiz:0,quiz:1,sheet:2,amq:3};
+
+function recordingClips(clips,metadata){
+  // The same filename on regional mirrors is the same cut. A shared AMQ song
+  // ID alone does not establish that two different files have the same use.
+  const byFile=new Map(),byType=new Map();
+  let chanting;
+  for(const clip of clips){
+    if(clip.source!=='amq')continue;
+    const file=audioFilename(clip.audio),meta=metadata.songs[clip.id];
+    if(!byFile.has(file))byFile.set(file,[]);
+    byFile.get(file).push({type:songTypeKey(meta?.[0]||clip.type),chanting:meta?.[1]==='Chanting',dub:meta?.[3]});
+  }
+  for(const clip of clips){
+    const meta=metadata.songs[clip.id],type=songTypeKey(clip.type)||songTypeKey(meta?.[0]);
+    const uses=byFile.get(audioFilename(clip.audio))??[{type,chanting:meta?.[1]==='Chanting'&&type===meta[0],dub:meta?.[3]}];
+    for(const use of uses){
+      if(!use.type||use.dub)continue;
+      const rank=priority[clip.source],pick={type:use.type,audio:clip.audio,rank};
+      if(!byType.has(use.type)||rank<byType.get(use.type).rank)byType.set(use.type,pick);
+      if(use.chanting&&(!chanting||rank<chanting.rank))chanting=pick;
+    }
+  }
+  return {byType,chanting};
+}
 
 export function songTypePools(data,metadata){
   const rows=new Map(data.ngmcRows.map(row=>[row.annSongId,row]));
   const recordings=[], chanting=[];
   for(const [group,ids] of data.groups.entries()){
-    let types=0, chantingType=null;
+    const links=recordingClips(data.typeQuizClips[group],metadata);
     const rates=new Map(),animeIds=new Set();
     for(const id of ids){
       const extra=data.extras.get(id),row=rows.get(id);
-      const sources=extra?.sourceIds?.annSongIds;
-      for(const source of sources?.length ? sources : [extra?.annSongId??id]){
-        const occurrence=metadata.songs[source];
-        if(occurrence?.[1]==='Chanting'&&!occurrence[3]&&Object.hasOwn(typeBits,occurrence[0])){
-          chantingType??=occurrence[0];
-        }
-      }
       const sourceId=extra?.sourceIds?.annSongIds?.[0]??extra?.annSongId??id;
       const meta=metadata.songs[sourceId];
       const type=meta?.[0]||songTypeKey(row?.type||extra?.type);
-      if(!Object.hasOwn(typeBits,type)||meta?.[3])continue;
-      types|=typeBits[type];
+      if(!songTypeKey(type)||meta?.[3])continue;
       const anime=data.occurrenceAnime?.get(id)??row?.annId;
       if(anime>0)animeIds.add(anime);
       const rate=meta?.[4]??row?.difficulty??extra?.difficulty;
@@ -30,8 +46,8 @@ export function songTypePools(data,metadata){
     }
     const title=data.preferred?.[group]?.titles?.[0]?.normalize('NFKC').trim().toLowerCase();
     const shows=[...animeIds,...(title?[title]:[])];
-    if(chantingType)chanting.push({group,shows,type:chantingType});
-    if(types)recordings.push({group,types,shows,rate:rates.size?[...rates.values()].reduce((a,b)=>a+b,0)/rates.size:null});
+    if(links.chanting)chanting.push({group,shows,type:links.chanting.type,audio:links.chanting.audio});
+    if(links.byType.size)recordings.push({group,links:links.byType,shows,rate:rates.size?[...rates.values()].reduce((a,b)=>a+b,0)/rates.size:null});
   }
   // AMQ difficulty measures the percentage of correct guesses. Split the whole
   // ranked catalogue once, then filter each half by its eligible song types.
@@ -41,7 +57,8 @@ export function songTypePools(data,metadata){
   return new Map(SONG_TYPE_QUIZZES.map(q=>{
     const pool=q.difficulty==='chanting'
       ? (chanting.length>=SONG_TYPE_LENGTH?chanting:[])
-      : halves[q.difficulty].filter(r=>r.types&typeBits[q.type]);
+      : halves[q.difficulty].filter(r=>r.links.has(q.type)).map(r=>({group:r.group,shows:r.shows,
+        type:q.type,audio:r.links.get(q.type).audio}));
     return [q.id,pool];
   }));
 }

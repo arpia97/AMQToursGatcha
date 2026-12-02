@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {PlayLibrary} from '../src/play-library.js';
 import {Engine} from '../src/engine.js';
 import {songTypePools,drawSongType} from '../src/song-type-quiz.js';
 import {yearQuizMove} from '../src/year-quiz.js';
@@ -15,12 +16,15 @@ test('decades from the 1960s onward remain available and empty earlier decades a
   assert.doesNotMatch(html,/data-quiz-open="year-1924"/);
 });
 
+const audio=name=>'https://naedist.animemusicquiz.com/'+name+'.mp3';
+const plusClips=groups=>groups.map(ids=>ids.filter(id=>id>0).map(id=>({id,audio:audio(id),source:'amq'})));
+
 test('global difficulty halves partition shared recordings before filtering by type',()=>{
   const groups=[[1,2],[3],[4],[5],[6],[7,8]];
   const songs={1:['OP',null,false,false,0],2:['ED',null,false,false,0],
     3:['IN',null,false,false,40],4:['ED',null,false,false,40],5:['ED',null,false,false,99],
     6:['ED',null,false,false,null],7:['IN',null,false,false,100],8:['IN',null,false,false,100]};
-  const pools=songTypePools({groups,extras:new Map(),ngmcRows:[]},{songs});
+  const pools=songTypePools({groups,typeQuizClips:plusClips(groups),extras:new Map(),ngmcRows:[]},{songs});
   assert.deepEqual(pools.get('song-type-ed-hard').map(r=>r.group),[0,2]);
   assert.deepEqual(pools.get('song-type-ed-easy').map(r=>r.group),[3]);
   assert.deepEqual(pools.get('song-type-ed-all').map(r=>r.group),[0,2,3,4]);
@@ -39,18 +43,47 @@ test('Chanting draws 100 distinct playable recordings across types using officia
   groups.push([101],[102],[103]);
   songs[101]=['IN','Chanting',false,true,null];
   songs[102]=['IN','Standard',false,false,null];
-  const data={groups,extras:new Map(),ngmcRows:[]};
+  const data={groups,get typeQuizClips(){return plusClips(groups);},extras:new Map(),ngmcRows:[]};
   const pool=()=>songTypePools(data,{songs}).get('song-type-in-chanting');
   assert.deepEqual(pool(),[]);
   data.extras.set(-1,{sourceIds:{annSongIds:[102,104]}});
   songs[104]=['OP','Chanting',false,false,null];
   groups.push([-1,104]);
   const entries=pool();
+  assert.equal(entries.at(-1).audio,audio(104));
   assert.deepEqual(new Set(entries.map(x=>x.type)),new Set(['OP','ED','IN']));
   assert.equal(entries.length,100);
   const picks=drawSongType(entries);
   assert.equal(new Set(picks).size,100);
   assert.ok(picks.every(g=>g<99||g===102));
+});
+
+test('Song Type delivers the matching cut from merged uploads, Sheets and AMQ+ to the run',async()=>{
+  const names=['Shared anime'];
+  const plus=(id,type,file)=>({annSongId:id,amqSongId:900001,annId:10,type,audio:audio(file),
+    title:'Shared song',artist:'Singer',titles:names});
+  const rows=[plus(900001,'Opening 1','opening'),plus(900002,'Ending 1','ending'),plus(900003,'Insert Song','insert')];
+  const meta={songs:{900001:['OP','Standard'],900002:['ED','Standard'],900003:['IN','Chanting']}};
+  const asset=req=>req.url.endsWith('studio-metadata.json')?meta:req.url.endsWith('artist-names.json')?[]:{names:[],songs:{},rules:{}};
+  const core={active:async()=>({version:'base',shards:[0]}),shard:async()=>rows,assets:{fetch:async req=>Response.json(asset(req))}};
+  const sheet={version:'sheet',records:[[1,...names]],keys:{'a:900001':0},recordings:[['Shared song','Singer',10,'ED','sheet-ed.mp3']]};
+  const quiz=(type,file)=>({title:'Shared song',artist:'Singer',type,audio:audio(file),answers:names,sourceIds:{amqSongIds:[900001]}});
+  const uploads=[quiz('IN','quiz-in'),quiz('OP','quiz-op'),quiz('ED','opening')];
+  const library=new PlayLibrary(core,undefined,async()=>({version:'quiz',rows:uploads}),()=>sheet);
+  const draw=async id=>(await library.songTypeQuiz('song-type-'+id+'-all')).songs[0];
+  assert.equal((await draw('in')).audio,audio('quiz-in'));
+  assert.equal((await draw('op')).audio,audio('quiz-op'));
+  assert.equal((await draw('ed')).audio,audio('sheet-ed'));
+  const data=await library.load();
+  assert.equal(data.sources[0],audio('quiz-in'));
+  assert.deepEqual((await draw('ed')).answers,names);
+  const onlyOpening={...data,typeQuizClips:[data.typeQuizClips[0].filter(clip=>clip.audio===audio('opening'))]};
+  assert.deepEqual(songTypePools(onlyOpening,meta).get('song-type-ed-all'),[]);
+  assert.deepEqual(songTypePools(onlyOpening,meta).get('song-type-in-all'),[]);
+  const many={...data,groups:Array.from({length:100},()=>data.groups[0]),typeQuizClips:Array(100).fill(data.typeQuizClips[0])};
+  const chants=songTypePools(many,meta).get('song-type-in-chanting');
+  assert.equal(chants.length,100);
+  assert.ok(chants.every(entry=>entry.type==='IN'&&entry.audio===audio('insert')));
 });
 
 test('song type draws prefer distinct shows across shared IDs and titles and fill sparse pools',()=>{
