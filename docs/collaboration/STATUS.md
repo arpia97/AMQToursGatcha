@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Quiz playback and answer confirmation
+
+Runtime commit 5e49c07 is deployed to amqtours-gatcha as Worker version 333fd08e-8c84-492e-ba41-40112d793356. The shared solo quiz player waits for the selected sample to buffer and start playback before arming the guess deadline. A slow answer POST can be retried with the same key even if the progress read also stalls. Failed confirmation preserves the original answer for manual retry.
+
+All 772 tests, syntax checks and the Worker dry build passed. A local Chrome fixture at 1280px and 390px verified delayed real audio, seek to the expected sample, readiness after playback, and a successful lock. Both deployed app entry modules and the shared quiz module matched the validated source. The live Song Type directory served all ten variants.
+
 ## Song Type quiz audio
 
 Runtime commit bebac00 selects an occurrence-specific clip for each new OP, ED, IN or Chanting draw. The resolver checks exact AMQ+ filenames across regional mirrors, and selects a matching Quiz DB, Sheets or AMQ+ link in that order. On the bundled catalog with no published quiz uploads, 277 opening, 353 ending and 366 insert selections use a different filename than the previous recording-wide default. Two Chanting selections also change.
