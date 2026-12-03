@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Card and song pack interactions
+
+Local runtime `be7cd61` keeps the pack results available during item actions. Closing Collectors, a playlist picker, or a listing form returns to the same page and scroll position. The song receipt updates its controls after protection, listing, and sale. The release is awaiting deployment.
+
+All 30 focused tests, syntax checks and the Worker dry build passed. At desktop and mobile widths, local Chrome exercised second-page card and song interactions against disposable data, including a late Collectors response and a single purchase per opening.
+
 ## Song audio, browsing, quiz scores, wishlist alerts and mine assignment
 
 Runtime `8cd635e` is live on amqtours-gatcha, version `23173a8c-0fd2-4f3a-97ad-f29a353d23dc`. Both apps offer opt-in song volume normalization. Passive refresh retains the active song panel and its query and page. Published ranked quizzes show a desktop sidebar during play. New song listings, auctions and trades deliver wishlist alerts with song metadata. Mine auto-assign ranks empty-slot candidates by expected twelve-hour earnings.
