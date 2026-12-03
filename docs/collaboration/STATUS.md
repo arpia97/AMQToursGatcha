@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Credit Mine rename
+
+Runtime `f53e028` is live on `amqtours-gatcha`, version `b646aa86-98e2-44ef-b988-077c874cd845`. The mine heading, navigation label and new payout records use Credit Mine. All 22 mining tests passed. Live checks verified the route and both renamed UI labels.
+
 ## Quiz lobby leaderboard
 
 Runtime `254c2d0` is live on `amqtours-gatcha`, version `10e4e484-caad-4a26-8bee-9b1e151b3c0a`. Published quiz lobbies reuse the gameplay sidebar and its Friends Only filter. The mobile leaderboard button remains available. All 50 quiz UI tests passed. Live Chrome verified 20 scores to the right of the lobby at desktop width and the popup button at 390px.
