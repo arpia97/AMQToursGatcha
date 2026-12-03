@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Quiz lobby leaderboard
+
+Runtime `254c2d0` is live on `amqtours-gatcha`, version `10e4e484-caad-4a26-8bee-9b1e151b3c0a`. Published quiz lobbies reuse the gameplay sidebar and its Friends Only filter. The mobile leaderboard button remains available. All 50 quiz UI tests passed. Live Chrome verified 20 scores to the right of the lobby at desktop width and the popup button at 390px.
+
 ## Mine payout and odds display
 
 Runtime `90b57c3` is live on `amqtours-gatcha`, version `957d757c-151f-48a8-9b01-979a27572bd4`. The guide and payout label read the mine API rules. Each worker shows its current and rested odds. The updated shell and UI module are versioned. All 782 tests passed, including an older Ubers shift at 84.6% efficiency with banked credits. Chrome checked both example rates at mobile and desktop widths. Production checks verified the shell, scripts, and signed-out API response.
