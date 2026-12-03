@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {mountSongPanel} from '../public/song-category.js';
 import {mountSongMarketplace} from '../public/song-marketplace.js';
 
 test('marketplace renders older listing responses and preserves navigation until exact counts arrive',async()=>{
   const results={addEventListener(){},setAttribute(){},removeAttribute(){}}, toolbar=new EventTarget();
-  const root={dataset:{songPanel:'market'},isConnected:true,querySelector:s=>s.includes('toolbar')?toolbar:results};
+  const root=Object.assign(new EventTarget(),{dataset:{songPanel:'market'},isConnected:true,querySelector:s=>s.includes('toolbar')?toolbar:results});
   const song={listing:1,price:125,title:'Theme',artist:'Singer',anime:[],seller:'seller',sellerName:'Seller'};
   const pages=[], responses=[
     {page:1,hasMore:true,rows:[song]},
@@ -35,4 +36,20 @@ test('marketplace renders older listing responses and preserves navigation until
   assert.match(results.innerHTML,/0 listings/);
   assert.match(results.innerHTML,/No matching song listings/);
   assert.deepEqual(pages,['1','2','1','2']);
+});
+
+test('an idle refresh keeps the search and page in owned songs and auction panels',async()=>{
+  for(const section of ['sell','collection','favorites','wishlist','user']){
+    const input={value:'Theme'},results=new EventTarget();
+    const root=Object.assign(new EventTarget(),{dataset:{songPanel:section,owner:'p'},isConnected:true,
+      querySelector:q=>q.includes('input')?input:results});
+    const requests=[];
+    mountSongPanel(root,{me:'p',escape:String,api:async path=>{requests.push(new URL(path,'https://test.invalid'));return {rows:[],hasMore:true};}});
+    root.oninput({target:input});
+    root.onclick({target:{closest:()=>({dataset:{page:'1'}})}});
+    root.dispatchEvent(new Event('refresh-song-page'));
+    assert.deepEqual([...requests.at(-1).searchParams].slice(0,2),[['page','2'],['q','Theme']]);
+    await new Promise(r=>setImmediate(r));
+    assert.match(results.innerHTML,/Page 2/);
+  }
 });

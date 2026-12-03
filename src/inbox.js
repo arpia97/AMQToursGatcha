@@ -3,6 +3,7 @@ import { NOTICE_TYPES, NOTICE_GROUPS, noticeGroup } from "../public/notification
 
 export function installInbox(e) {
   installInboxDelivery(e);
+  installSongWishlistDelivery(e);
   if (e.one("SELECT value FROM settings WHERE key='inbox_schema_v2'")) return;
   e.tx(() => {
     e.run("ALTER TABLE player_notices ADD COLUMN inbox_dismissed INTEGER NOT NULL DEFAULT 0");
@@ -58,6 +59,33 @@ function installInboxDelivery(e) {
     e.run("INSERT INTO settings VALUES('inbox_schema_v1',1)");
   });
 }
+function installSongWishlistDelivery(e) {
+  if(e.one("SELECT value FROM settings WHERE key='song_wishlist_delivery_v1'"))return;
+  e.tx(()=>{
+    for(const [table,kind,time,credits] of [
+      ['market_listings','wish-shop','created','NEW.price'],
+      ['auctions','wish-auction','starts','0'],
+      ['trade_listings','wish-trade','created_at','0'],
+    ]){
+      e.run(`CREATE TRIGGER inbox_song_${table} AFTER INSERT ON ${table}
+        WHEN NEW.card LIKE 'song-listing:%' BEGIN
+          INSERT INTO player_notices(player,event_key,kind,card,level,credits,created,metadata,seen)
+          SELECT DISTINCT w.player,'inbox:${kind}:${table}:'||NEW.id||':'||w.player,'${kind}',NEW.card,1,${credits},NEW.${time},
+            json_object('songName',json_extract(s.recording,'$.title'),'songArtist',json_extract(s.recording,'$.artist'),
+              'songMal',json_extract(s.recording,'$.anime[0].mal'),'seller',coalesce(seller.display_name,seller.name)),1
+          FROM song_listed l JOIN songbook_owned s ON s.id=l.owned
+          JOIN songbook_alias a ON a.player=l.seller AND a.owned=l.owned
+          JOIN songbook_wishlist w ON w.alias=a.alias JOIN players p ON p.id=w.player
+          JOIN players seller ON seller.id=l.seller
+          WHERE l.token=NEW.card AND w.player<>l.seller
+            AND coalesce(json_extract(p.notice_preferences,'$."${kind}"'),1)=1
+          ON CONFLICT(event_key) DO NOTHING;
+        END`);
+    }
+    e.run("INSERT INTO settings VALUES('song_wishlist_delivery_v1',1)");
+  });
+}
+
 export function saveNoticePreferences(e,player,prefs) {
   if(!prefs || typeof prefs!=="object" || Array.isArray(prefs)) fail("Choose valid notification settings.");
   for(const [kind,value] of Object.entries(prefs))
@@ -78,7 +106,7 @@ export function inboxPage(e,player,params){
     (group?" AND kind IN (SELECT value FROM json_each(?))":"")+" ORDER BY id DESC LIMIT 41",player,...(before?[before]:[]),...(group?[JSON.stringify(kinds)]:[]));
   const items=rows.slice(0,40).map(r=>e.economy.notices.decode(player,r));
   const {inboxUnread:unread,inboxLatestUnread}=inboxSummary(e,player);
-  return {player,latest:e.one("SELECT max(id) AS id FROM player_notices WHERE player=? AND inbox_dismissed=0",player).id,items,more:rows.length>40,unread,inboxLatestUnread,cards:e.catalogStore.cards([...new Set(items.map(r=>r.card).filter(Boolean))])};
+  return {player,latest:e.one("SELECT max(id) AS id FROM player_notices WHERE player=? AND inbox_dismissed=0",player).id,items,more:rows.length>40,unread,inboxLatestUnread,cards:e.catalogStore.cards([...new Set(items.map(r=>r.card).filter(card=>card && !card.startsWith("song-listing:")))])};
 }
 export function readInbox(e,player,b){
   const id=integer(b.id,1,Number.MAX_SAFE_INTEGER);

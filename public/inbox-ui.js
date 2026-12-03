@@ -1,3 +1,4 @@
+import {songPoster} from './song-posters.js';
 import { marketNoticeHref } from "./market-notice-link.js";
 import { bindNotificationSoundControl, notificationSoundControl } from "./notification-sound.js?v=mute";
 import { NOTICE_TYPES, NOTICE_GROUPS, noticeGroup, noticeDefault } from "./notification-types.js";
@@ -73,7 +74,8 @@ export function createInbox({escape:e,cardBy,routeHref}) {
   function copy(r){return describe(r,r.metadata?.songName?{name:r.metadata.songName,kind:"song"}:r.card?cardBy(r.card):null);}
   function thumb(r){
     const g=noticeGroup(r.kind),m=r.metadata||{};
-    const url=r.card?cardBy(r.card).image:(m.cover || (m.hasCover?"api/quiz-cover?quiz="+encodeURIComponent(m.quiz)+"&v="+encodeURIComponent(m.version):""));
+    if(m.songName)return '<span class="inbox-thumb" style="--accent:'+color[g]+'">'+(m.songMal?songPoster({posterIds:[m.songMal]}):'♫')+'</span>';
+    const url=r.card?cardBy(r.card)?.image:(m.cover || (m.hasCover?"api/quiz-cover?quiz="+encodeURIComponent(m.quiz)+"&v="+encodeURIComponent(m.version):""));
     return '<span class="inbox-thumb" style="--accent:'+color[g]+'">'+(url?'<img src="'+e(url)+'" alt="" loading="lazy" referrerpolicy="no-referrer"><i>'+glyph[g]+'</i>':glyph[g])+'</span>';
   }
   function dateLabel(date) {

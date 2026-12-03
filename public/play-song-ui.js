@@ -1,3 +1,4 @@
+import {setSongVolume} from './song-normalization.js';
 import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
 import {playSongProgressHTML} from './play-song-progress.js';
 import {POTATO_FORMAT,POTATO_COOP,isPotato,isPotatoCoop,potatoLabel,canAnswerPotato} from './hot-potato.js';
@@ -100,7 +101,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
   function savedServer(){try{const saved=localStorage.getItem('amqtours-quiz-server');if(['EU','NAE','NAW'].includes(saved))server=saved;}catch{}}
   savedServer();
   function applyVolume(level){
-    volume=Math.round(level*100);audio.volume=level;
+    volume=Math.round(level*100);setSongVolume(audio,level);
     const slider=root.querySelector('#sa-volume');
     if(slider){slider.value=volume;root.querySelector('#sa-volume-value').textContent=volume+'%';}
   }

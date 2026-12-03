@@ -1,3 +1,4 @@
+import {setSongVolume} from './song-normalization.js';
 import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
 import {playSongProgressHTML} from './play-song-progress.js';
 import {potatoTeams} from './hot-potato-ui.js';
@@ -54,7 +55,7 @@ export function watchPlayMatch({root,api,apiBase,title,id,viewer,donator,esc,ani
   const player=roundAudio(audio,()=>{enable.textContent='Enable Audio';enable.hidden=false;},()=>{enable.hidden=true;});
   function updateVolume(value){
     const volume=Math.min(100,Math.max(0,Number(value)||0));
-    slider.value=volume;volumeLabel.textContent=volume+'%';audio.volume=volume/100;
+    slider.value=volume;volumeLabel.textContent=volume+'%';setSongVolume(audio,volume/100);
   }
   let server='EU';
   try{

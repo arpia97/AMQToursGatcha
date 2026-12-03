@@ -15,6 +15,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
   if(shop)return mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSong});
   let page=1,query='',version=0,items=[],libraryVersion='';
   root.innerHTML=(profile||selling?'<label class="song-category-search"><input class="search" type="search" placeholder="Search song, artist or anime…" aria-label="Search songs"></label>':'')+'<div data-song-page aria-live="polite"></div>';
+  const input=root.querySelector('input[type=search]');
   const results=root.querySelector('[data-song-page]');
   function action(op,label,index){
     return `<button class="button secondary" type="button" data-song-op="${op}" data-index="${index}">${label}</button>`;
@@ -66,9 +67,10 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
         (page>1||data.hasMore?`<div class="toolbar"><button class="button" data-page="-1" ${page===1?'disabled':''}>Previous</button><span>Page ${page}</span><button class="button" data-page="1" ${data.hasMore?'':'disabled'}>Next</button></div>`:'');
     }catch(err){if(root.isConnected&&seq===version)results.textContent=err.message;}
   }
+  root.addEventListener('refresh-song-page',()=>void draw());
   if(selling)results.addEventListener('song-preference-saved',()=>void draw());
   let timer;
-  root.oninput=event=>{query=event.target.value;page=1;++version;clearTimeout(timer);timer=setTimeout(draw,160);};
+  root.oninput=event=>{if(event.target!==input)return;query=input.value;page=1;++version;clearTimeout(timer);timer=setTimeout(draw,160);};
   root.onclick=event=>{
     const button=event.target.closest('button');
     if(!button)return;

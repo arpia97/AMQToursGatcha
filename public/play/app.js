@@ -1,3 +1,4 @@
+import {normalizationControl,setNormalization} from '../song-normalization.js';
 import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=calendar';
 import {donatorBadge} from '../role-label.js';
 import {createDonatorCheckout, membershipSettings} from '../donator-checkout.js?v=patreon-page';
@@ -161,7 +162,8 @@ async function saveAnimeList(form,remove=false){
   finally{delete form.dataset.busy;for(const c of form.elements)c.disabled=false;}
 }
 function settings() {
-  modal('<h2>Settings</h2>'+(state.me?.unverified ? '<p>Unverified · Awaiting host approval for player listings, auctions and trades.</p>' : '')+membershipSettings(state.patreonEnabled, !!state.me)+cardSizeControl(currentCardSize())+'<label>Anime Titles<select id="play-settings-title-mode"><option value="romaji" ' + (titleMode === "romaji" ? 'selected' : '') + '>Romaji</option><option value="english" ' + (titleMode === "english" ? 'selected' : '') + '>English</option></select></label><p class="form-hint">Your title preference is shared with Gacha.</p>'+(state.me ? '<details class="settings-section"><summary>Quiz Hotkeys</summary><form id="play-quiz-hotkeys" class="stack"></form></details>' : '')+notificationSoundControl()+listForm()+'<a class="button secondary space-top" href="' + gachaHref('profile') + '">Gacha Profile ↗</a>', "settings-modal");
+  modal('<h2>Settings</h2>'+(state.me?.unverified ? '<p>Unverified · Awaiting host approval for player listings, auctions and trades.</p>' : '')+membershipSettings(state.patreonEnabled, !!state.me)+cardSizeControl(currentCardSize())+'<label>Anime Titles<select id="play-settings-title-mode"><option value="romaji" ' + (titleMode === "romaji" ? 'selected' : '') + '>Romaji</option><option value="english" ' + (titleMode === "english" ? 'selected' : '') + '>English</option></select></label><p class="form-hint">Your title preference is shared with Gacha.</p>'+(state.me ? '<details class="settings-section"><summary>Quiz Hotkeys</summary><form id="play-quiz-hotkeys" class="stack"></form></details>' : '')+normalizationControl()+notificationSoundControl()+listForm()+'<a class="button secondary space-top" href="' + gachaHref('profile') + '">Gacha Profile ↗</a>', "settings-modal");
+  $("#modal-body").querySelector("[data-normalize-volume]").onchange=event=>setNormalization(event.target.checked);
   bindNotificationSoundControl($("#modal-body"));
   const form = $("#play-quiz-hotkeys"), player = state.me?.id;
   if (form) mountQuizHotkeys(form, state.me.quiz_hotkeys, async (quizHotkeys) => {
@@ -714,7 +716,7 @@ document.addEventListener("change", async (event) => {
   try {
     if (input.id === "quiz-server") quiz.setServer(input.value);
     else if (input.id === "quiz-sort") quiz.setSort(input.value);
-    else if (input.id === "quiz-friends-only") await quiz.setFriendsOnly(input.checked);
+    else if (["quiz-friends-only","quiz-sidebar-friends"].includes(input.id)) await quiz.setFriendsOnly(input.checked);
     else if (input.matches('[data-answer-autolock]')) quiz.setAutolock(input.checked);
     else if (input.matches('[data-fuzzy-anime]')) quiz.setFuzzyAnime(input.checked);
     else if (input.id === "quiz-favorites-first") quiz.setFavoritesFirst(input.checked);

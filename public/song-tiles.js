@@ -1,3 +1,4 @@
+import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle,musicAnimeTitle} from './music-titles.js';
 import {musicVolume,setMusicVolume} from './music-volume.js';
 import {SONG_EXCHANGE_COST,SONG_SELL_PRICE} from './song-pack-rules.js';
@@ -84,7 +85,7 @@ export function installSongPreviews(toast){
   const dialog = document.getElementById('modal');
   let active;
   window.addEventListener('music-volume-change',()=> {
-    if(active)active.volume=musicVolume();
+    if(active)setSongVolume(active,musicVolume());
     const control=dialog.querySelector('[data-song-volume]');
     if(control)control.value=musicVolume();
   });
@@ -115,7 +116,7 @@ export function installSongPreviews(toast){
     stop();
     if(!shouldPlay)return;
     active = audio;
-    audio.volume = musicVolume();
+    setSongVolume(audio,musicVolume());
     try{
       if(audio.error)audio.load();
       await audio.play();

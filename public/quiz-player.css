@@ -1,5 +1,5 @@
 /* Shared quiz presentation for Gacha and Play. */
-.quiz-lobby, .quiz-play-main:has(> .quiz-question), .quiz-play-layout > .quiz-leaderboard {
+.quiz-lobby, .quiz-play-main:has(> .quiz-question), .quiz-play-layout > .quiz-leaderboard, .quiz-with-sidebar .quiz-leaderboard {
   border: 1px solid var(--border);
   border-radius: 15px;
   background: var(--panel);
@@ -199,6 +199,9 @@
 .year-track{appearance:none;width:100%;background:#32383d;border:0;height:4px;border-radius:4px;overflow:hidden}.year-track::-webkit-progress-bar{background:#32383d}.year-track::-webkit-progress-value{background:#abd6bf}.year-track::-moz-progress-bar{background:#abd6bf}
 .year-best{text-align:right}.year-best b{color:var(--text,#eee)}.year-arrow{color:var(--mint,#afe0cc);font-size:1.1rem}
 .quiz-play-layout.quiz-board-layout,.quiz-play-layout.year-layout,.year-lobby {display:block;max-width:850px;margin-inline:auto}
+.quiz-with-sidebar > [data-side-board] {min-width:0}
+.quiz-with-sidebar .quiz-leaderboard {margin:0}
+@media(max-width:760px){.quiz-with-sidebar > [data-side-board]{display:none}}
 .quiz-song-progress.year-progress {width:min(100%,290px);margin-inline:auto;display:grid;gap:6px}
 .year-progress>div {display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:7px}
 .year-progress b,.year-song-type {font:600 11px/1.25 monospace;color:var(--muted,#aab0bc);letter-spacing:.07em}

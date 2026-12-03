@@ -44,7 +44,7 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
       body.innerHTML=`<header class="mine-roster"><h2>Mining crew <small>${workers} / ${data.slots}</small></h2>
         <div class="mine-roster-actions"><button class="button secondary" data-op="collect-all" ${available?'':'disabled'}>Collect All${available?' · ✦ '+available.toLocaleString():''}</button>
         <button class="button secondary" data-op="recall-all" ${workers?'':'disabled'}>Recall All</button>
-        <button class="button secondary" data-op="auto-assign" title="Fill empty slots by expected credits per roll" ${workers>=data.slots?'disabled':''}>Auto-assign</button>
+        <button class="button secondary" data-op="auto-assign" title="Fill empty slots by expected credits over the next 12 hours" ${workers>=data.slots?'disabled':''}>Auto-assign</button>
         <button class="button" data-op="pick" ${workers>=data.slots?'disabled':''}>Assign card</button></div></header>
         ${data.shifts.length?`<div class="mine-grid" data-slots="${data.slots}">${data.shifts.map(worker).join('')}</div>`:'<p class="subtext">Your crew is off duty.</p>'}
         <details class="mine-guide"><summary>Shift details</summary>

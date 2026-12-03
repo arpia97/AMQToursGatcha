@@ -1,3 +1,4 @@
+import {normalizationEnabled,recordingGain} from '../song-normalization.js';
 import {createRun, grades, hitWindow} from './rules.js';
 import {showLeaderboard} from './leaderboard.js';
 import {drawBoard,loadSkin} from './board.js';
@@ -18,6 +19,7 @@ function keyLabel(code){
 const titleCase=s=>s.charAt(0).toUpperCase()+s.slice(1);
 export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
   const listeners=new AbortController(), options={signal:listeners.signal};
+  let chartGain=1;
   let song=songs[0],difficulty=song?.charts[0].difficulty,chart,skin,buffer,context,gain,source;
   let load,revision=0,phase='select',frame=0,run,start,canvas,countdown;
   let decodedUrl,decodedBuffer,attempt,events,clockMs;
@@ -209,15 +211,16 @@ export function mountRhythm(root,{songs,api,escape:esc,onStart,playerId}) {
       issue='Audio could not start.';
       onStart();
       gain??=context.createGain();
-      gain.disconnect();gain.connect(context.destination);gain.gain.value=gameplayVolume();
+      gain.disconnect();gain.connect(context.destination);chartGain=normalizationEnabled()?recordingGain(buffer):1;
+      gain.gain.value=gameplayVolume()*chartGain;
       events=[];clockMs=-Infinity;recordedKeys.clear();
       run=createRun(chart);
       laneLabels=codes.map(keyLabel);
       root.innerHTML='<section class="rhythm-game"><header><div><small>'+esc(titleCase(difficulty))+' · 4 keys</small><h2>'+esc(chart.title)+'</h2></div><button class="text-button" data-back>Charts</button></header><div class="rhythm-stage"><canvas tabindex="0" aria-label="Four lanes. Use '+esc(laneLabels.join(', '))+', or touch a lane. Hold long notes to the end."></canvas><b class="rhythm-count" aria-live="off"></b></div><footer><span>Hold long notes to the tail</span><label>Volume <input type="range" min="0" max="100"></label></footer></section>';
       canvas=root.querySelector('canvas');countdown=root.querySelector('.rhythm-count');
       root.querySelector('[data-back]').onclick=()=>select();
-      const slider=root.querySelector('input');slider.value=Math.round(gain.gain.value*100);
-      slider.oninput=()=>{gain.gain.value=Number(slider.value)/100;setMusicVolume(gain.gain.value);};
+      const slider=root.querySelector('input');slider.value=Math.round(gameplayVolume()*100);
+      slider.oninput=()=>{const level=Number(slider.value)/100;gain.gain.value=level*chartGain;setMusicVolume(level);};
       canvas.focus({preventScroll:true});
       canvas.onpointerdown=e=>{
         e.preventDefault();canvas.focus({preventScroll:true});const box=canvas.getBoundingClientRect();

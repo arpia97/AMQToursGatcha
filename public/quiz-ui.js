@@ -1,3 +1,4 @@
+import {setSongVolume} from './song-normalization.js';
 import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
 import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js?v=chanting';
 import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=eligible-decades';
@@ -96,6 +97,7 @@ export function createQuizUI({
     generation = 0,
     boardQuiz = null,
     leaderboardData = null,
+    sideBoard = null,
     friendsOnly = false,
     leaderboardFilterVersion = 0,
     songListQuiz = null,
@@ -345,7 +347,7 @@ export function createQuizUI({
       };
     upcoming = entry;
     element.preload = "auto";
-    element.volume = volume / 100;
+    setSongVolume(element,volume / 100);
     const settle = () => {
       if (
         entry.claimed ||
@@ -581,7 +583,7 @@ export function createQuizUI({
       "</td></tr>"
     );
   }
-  function leaderboardHTML(data=leaderboardData,count=roundCount(),popup=false) {
+  function leaderboardHTML(data=leaderboardData,count=roundCount(),popup=false,sidebar=false) {
     const allRows = data?.rows || [],
       topRows = allRows.slice(0, 20),
       meId = getState()?.me?.id || data?.me?.id || null;
@@ -610,8 +612,8 @@ export function createQuizUI({
           })
         : "");
     return (
-      '<aside class="quiz-leaderboard' + (gachaLayout || run?.finished ? ' quiz-scroll-leaderboard' : '') + '" aria-label="Quiz Leaderboard"><div class="section-head">' + (popup||boardQuiz?'':'<h2>Leaderboard</h2>') + '<span class="subtext">Top 20</span></div>' +
-      (popup?'':'<label class="check-label quiz-friends-filter"><input type="checkbox" id="quiz-friends-only" ' + (friendsOnly ? 'checked' : '') + ' ' + (!getState().me ? 'disabled' : '') + '> Friends Only</label>') +
+      '<aside class="quiz-leaderboard' + (gachaLayout || run?.finished ? ' quiz-scroll-leaderboard' : '') + '" aria-label="Quiz Leaderboard"><div class="section-head">' + (sidebar || (!popup && !boardQuiz)?'<h2>Leaderboard</h2>':'') + '<span class="subtext">Top 20</span></div>' +
+      (popup?'':'<label class="check-label quiz-friends-filter"><input type="checkbox" id="'+(sidebar?'quiz-sidebar-friends':'quiz-friends-only')+'" ' + (friendsOnly ? 'checked' : '') + ' ' + (!getState().me ? 'disabled' : '') + '> Friends Only</label>') +
       (rows
         ? '<div class="table-wrap"' + ((gachaLayout || run?.finished) ? ' tabindex="0" role="region" aria-label="Scroll leaderboard scores"' : '') + '><table><thead><tr><th>#</th><th>Player</th><th>Best Score</th><th>Time Taken</th></tr></thead><tbody>' +
           rows +
@@ -727,6 +729,21 @@ export function createQuizUI({
     return '<header class="quiz-sleeve"><span>' + category + ' Quiz' + status + '</span><h2>' +
       e(q.name) + '</h2><div class="quiz-disc" aria-hidden="true"></div>' +
       (q.cover ? '<img class="quiz-artist-cover" alt="" src="' + e(q.cover) + '">' : '') + '</header>';
+  }
+  const hasSideBoard=()=>!!run && !run.finished && !run.preview && !isYear() && !!activeQuiz()?.published;
+  const sideKey=()=>JSON.stringify([selected,run?.id,getState().me?.id,friendsOnly]);
+  function sideHTML(){
+    return leaderboardHTML(sideBoard?.key===sideKey()?sideBoard.data:{loading:true},roundCount(),false,true);
+  }
+  async function loadSideBoard(){
+    if(!hasSideBoard() || sideBoard?.key===sideKey())return;
+    const entry=sideBoard={key:sideKey(),data:{loading:true}};
+    try{entry.data=await call('quiz-leaderboard?quiz='+encodeURIComponent(selected)+'&page=1'+(friendsOnly?'&friends=1':''));}
+    catch{entry.data={unavailable:true};}
+    if(entry===sideBoard && entry.key===sideKey() && hasSideBoard()){
+      const panel=document.querySelector('[data-side-board]');
+      if(panel)panel.innerHTML=sideHTML();
+    }
   }
   function boardHTML(){
     if(!boardQuiz)return '';
@@ -967,11 +984,11 @@ export function createQuizUI({
     if (preparing && run && !run.finished) top += downloadHTML();
     const withLeaderboard = (content) =>
       top +
-      '<div class="quiz-play-layout' + (' quiz-board-layout'+(finished?' quiz-results-layout':'')) + '"><div class="quiz-play-main">' +
+      '<div class="quiz-play-layout' + ((hasSideBoard()?' quiz-with-sidebar':' quiz-board-layout')+(finished?' quiz-results-layout':'')) + '"><div class="quiz-play-main">' +
       content +
       (gachaLayout && run && !run.finished ? audioFooter() : "") +
       "</div>" +
-      "</div>" + songListModalHTML();
+      (hasSideBoard()?'<div data-side-board>'+sideHTML()+'</div>':'') + "</div>" + songListModalHTML();
     if(drawnQuiz()&&!run)return withLeaderboard('<section class="quiz-lobby '+(isType()?'st-lobby st-'+q.type:'year-lobby')+'">'+quizSleeve(q)+'<dl class="quiz-lobby-stats"><div><dt>Songs</dt><dd>'+roundCount()+'</dd></div><div><dt>Guess time</dt><dd>20s</dd></div><div><dt>Personal best</dt><dd>'+ (q.played?q.best+' / '+roundCount():'—')+'</dd></div></dl><div class="quiz-lobby-actions">'+
       (getState().me?startControls('Start Quiz →'):'<button class="button mint" data-action="account">Sign In to Play</button>')+'</div>'+audioFooter()+'</section>');
     if (lobby) {
@@ -1182,8 +1199,8 @@ export function createQuizUI({
   function applyVolume(value) {
     volume = Math.min(100, Math.max(0, Math.round(Number(value) || 0)));
     eventQuiz.setVolume(volume);
-    if (audio) audio.volume = volume / 100;
-    if (upcoming?.element) upcoming.element.volume = volume / 100;
+    if (audio) setSongVolume(audio,volume / 100);
+    if (upcoming?.element) setSongVolume(upcoming.element,volume / 100);
     const label = document.getElementById("quiz-volume-value");
     if (label) label.textContent = volume + "%";
     const slider = document.getElementById("quiz-volume");
@@ -1580,6 +1597,7 @@ export function createQuizUI({
   }
   function mount({ direct = false, sources } = {}) {
     mountBoard();
+    void loadSideBoard();
     if (category === "event" && !selected) {eventQuiz.mount(document.querySelector("[data-event-holder]"));return;}
     const cover = (gachaLayout || run?.finished) && document.querySelector(".quiz-artist-cover");
     if (cover) {
@@ -1647,7 +1665,7 @@ export function createQuizUI({
       audio = makeAudio(first);
       audio.preload = "auto";
     }
-    audio.volume = volume / 100;
+    setSongVolume(audio,volume / 100);
     const current = audio;
     recoverAudio = () => {
       if (token !== generation || pendingAction === "quiz-answer" || run?.answered || locallyStopped) return;
@@ -1836,8 +1854,10 @@ export function createQuizUI({
       onRender();
     },
     async setFriendsOnly(value) {
-      if(!boardQuiz||!getState().me)return;
+      if(!getState().me)return;
       friendsOnly=!!value;
+      if(hasSideBoard())void loadSideBoard();
+      if(!boardQuiz)return;
       await showBoard(boardQuiz);
       document.getElementById('quiz-friends-only')?.focus({preventScroll:true});
     },

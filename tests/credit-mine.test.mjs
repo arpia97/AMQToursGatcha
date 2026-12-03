@@ -273,3 +273,14 @@ test('auto-assign ranks available cards by earning rate and recall-all pays only
   assert.equal(e.player('a').balance,before+amount);
   assert.equal(view().shifts.length,0);
 });
+
+test('auto-assign prefers a fresh SSS when an AG wins the next roll but earns less over twelve hours',()=>{
+  const {e,act,view}=fixture();
+  act('assign',1);act('assign',2);
+  e.run("DELETE FROM inventory WHERE player='a' AND card IN ('community-mine3','community-mine4','community-mine5')");
+  e.run('INSERT INTO mine_wear VALUES(?,?,?,?,?)','a','community-mine0',0,8.5,e.now());
+  e.host('catalog',{cards:[{id:'community-rested',name:'Rested',kind:'character',fixedRarity:'SSS'}]});
+  e.addCard('a','community-rested');
+  act('auto-assign',0);
+  assert.deepEqual(view().shifts.map(s=>s.card).sort(),['community-mine1','community-mine2','community-rested']);
+});

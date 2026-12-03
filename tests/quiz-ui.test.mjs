@@ -18,6 +18,7 @@ function fixture(
     firstAudio = "https://example.com/a.mp3",
     readyFailures = 0,
     saved = null,
+    published = 0,
     leaderboardRows = [],
     leaderboardMe = null,
     audioCache,
@@ -96,7 +97,7 @@ function fixture(
   const quiz = {
     id: "q",
     name: "Draft Quiz",
-    published: 0,
+    published,
     updated: 1,
     best: 0,
     songs: 20,
@@ -167,7 +168,7 @@ function fixture(
         startedAt: now,
         index: 0,
         score: 0,
-        preview: true,
+        preview: !published,
         playbackLeadMs: 2000,
         startsAt: null,
         endsAt: null,
@@ -368,7 +369,7 @@ function fixture(
     },
     start: async () => {
       await ui.load();
-      assert.match(ui.render(), /Draft · Hosts Only/);
+      if(!published)assert.match(ui.render(), /Draft · Hosts Only/);
       await ui.click(button("data-quiz-open", "q"));
       await ui.click(button("data-quiz-action", "quiz-start"));
       await audios.at(-1).emit("loadedmetadata");
@@ -1634,4 +1635,12 @@ test("favorite priority composes with quiz sorting/search/category and saves acc
   const restored=createQuizUI({escape,getState:()=>({me:{id:'p'}}),onRender:()=>{},storage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},api:async()=>({quizzes:structuredClone(quizzes)})});
   await restored.load();assert.doesNotMatch(restored.render(),/data-quiz-open="c"/);
   assert.match(restored.render(),/id="quiz-hide-perfect" checked/);
+});
+
+test('published quiz gameplay shows an inline leaderboard and reuses it between renders',async t=>{
+  const f=fixture(t,{published:1});
+  await f.start();
+  f.ui.mount();f.ui.mount();
+  assert.match(f.ui.render(),/data-side-board/);
+  assert.equal(f.calls.filter(c=>c.path.startsWith('quiz-leaderboard?')).length,1);
 });

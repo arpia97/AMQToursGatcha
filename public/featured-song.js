@@ -1,3 +1,4 @@
+import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle,musicAnimeTitle} from './music-titles.js';
 import {playerIcon} from './music-player.js';
 import {musicVolume,audibleMusicVolume,setMusicVolume} from './music-volume.js';
@@ -43,7 +44,7 @@ export function createFeaturedPlayer(){
   const audio=new Audio();
   audio.hidden=true;
   audio.preload='metadata';
-  audio.volume=musicVolume();
+  setSongVolume(audio,musicVolume());
   document.body.append(audio);
   let panel=null, owner=null, source='';
   function paint(){
@@ -55,8 +56,8 @@ export function createFeaturedPlayer(){
     seek.value=audio.currentTime||0;
     panel.querySelector('[data-elapsed]').textContent=clock(audio.currentTime);
     panel.querySelector('[data-length]').textContent=audio.error?'Audio unavailable':duration?clock(duration):'—';
-    const muted=audio.muted||audio.volume===0;
-    panel.querySelector('[data-volume]').value=muted?0:audio.volume;
+    const muted=audio.muted||musicVolume()===0;
+    panel.querySelector('[data-volume]').value=muted?0:musicVolume();
     for(const [selector,icon,label] of [
       ['[data-listen]',audio.paused?'play':'pause',audio.error?'Retry audio':audio.paused?'Play featured song':'Pause featured song'],
       ['[data-mute]',muted?'mute':'volume',muted?'Unmute featured song':'Mute featured song']
@@ -97,7 +98,7 @@ export function createFeaturedPlayer(){
     if(changed&&autoplayEnabled())play();
   }
   for(const name of ['timeupdate','loadedmetadata','durationchange','pause','ended','volumechange','error'])audio.addEventListener(name,paint);
-  window.addEventListener('music-volume-change',()=>{audio.volume=musicVolume();paint();});
+  window.addEventListener('music-volume-change',()=>{setSongVolume(audio,musicVolume());paint();});
   audio.addEventListener('play',()=>{
     paint();
     document.dispatchEvent(new CustomEvent('music-playback-start',{detail:audio}));

@@ -195,8 +195,14 @@ export function changeMine(e,player,b){
       const rarity = cards.get(card)?.rarity;
       if (!Object.hasOwn(finds, rarity)) return [];
       const debt = resting.get(card)?.debt || 0;
-      const chance = hitThreshold({level, debt, segment:now, ends:OPEN}, now + STEP / 2);
-      return [{card, yield: prizeFor(rarity, level) * chance}];
+      // Sum the linear decline across five-minute roll midpoints, then the 5% floor.
+      const ticks = 12 * HOUR / STEP;
+      const capacity = fatigueCapacity(level);
+      const wearPerRoll = STEP / WORK_PER_FATIGUE;
+      const declining = Math.max(0, Math.min(ticks, Math.floor((capacity - debt) / wearPerRoll + .5)));
+      const meanDebt = debt + declining * wearPerRoll / 2;
+      const effectiveRolls = declining * (1 - .95 * meanDebt / capacity) + (ticks - declining) * .05;
+      return [{card, yield: prizeFor(rarity, level) * effectiveRolls}];
     }).sort((a,b) => b.yield - a.yield || a.card.localeCompare(b.card));
     const picks = ranked.slice(0, free);
     if (!picks.length) fail('No available cards to assign.');

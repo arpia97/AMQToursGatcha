@@ -1,3 +1,4 @@
+import {setSongVolume} from './song-normalization.js';
 import {imageControl, copySongImage} from './song-list-image.js';
 import {songProgressTrigger} from './detail-popover.js';
 import {createEventAnswers} from './quiz-event-answers.js';
@@ -38,7 +39,7 @@ export function createEventQuiz({api, escape:e, sleeve, volumeControl, getVolume
   function round() {
     halt(); ++generation; answers.reset(); submitted=null; message=''; phase='buffering'; result=null;
     const player=new Audio();
-    audio=player; player.volume=getVolume()/100; player.preload='auto';
+    audio=player; setSongVolume(player,getVolume()/100); player.preload='auto';
     const version=generation;
     const failed=()=>{
       if(version!==generation||audio!==player)return;
@@ -205,6 +206,6 @@ export function createEventQuiz({api, escape:e, sleeve, volumeControl, getVolume
        ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.target?.closest?.('button,a,input,select,textarea,[contenteditable=true]'))return;
     ev.preventDefault();next();
   }
-  return {open,leave,mount,key,setVolume(value){if(audio)audio.volume=value/100;}, current:()=>id, active:()=>Boolean(event)&&!['lobby','done'].includes(phase)};
+  return {open,leave,mount,key,setVolume(value){if(audio)setSongVolume(audio,value/100);}, current:()=>id, active:()=>Boolean(event)&&!['lobby','done'].includes(phase)};
 }
 

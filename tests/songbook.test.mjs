@@ -528,3 +528,24 @@ test('collection meters count distinct catalogue recordings in each applicable t
   e.run("DELETE FROM songbook_alias WHERE player='p'");
   assert.deepEqual(await progress(),[['OP',0,1],['ED',0,1],['IN',0,1]]);
 });
+
+test('song listings notify each interested listener once, using their venue preference',async()=>{
+  for(const venue of ['shop','auction','trade']){
+    const {e,call}=fixture();
+    const id=(await call('songbook-pack',{},'pack')).pulls[0].id;
+    const kind='wish-'+venue;
+    e.host('players',{players:[{id:'listener',name:'Listener'},{id:'muted',name:'Muted'}]});
+    for(const player of ['p','listener','muted']){
+      e.run('INSERT OR IGNORE INTO songbook_wishlist SELECT ?,alias FROM songbook_alias WHERE player=? AND owned=?',player,'p',id);
+    }
+    e.run('UPDATE players SET notice_preferences=? WHERE id=?',JSON.stringify({[kind]:false}),'muted');
+    const body={song:id,venue,price:125},op=venue==='trade'?'trade-list':'list-card';
+    const list=()=>e.mutate('p:'+op,'confirm',body,()=>e.action('p',op,body));
+    list();list();
+    const notices=e.all('SELECT player,card,metadata,inbox_read FROM player_notices WHERE kind=?',kind);
+    assert.deepEqual(notices.map(n=>n.player),['listener']);
+    assert.equal(notices[0].inbox_read,0);
+    assert.match(notices[0].card,/^song-listing:/);
+    assert.equal(JSON.parse(notices[0].metadata).songName,'Theme');
+  }
+});

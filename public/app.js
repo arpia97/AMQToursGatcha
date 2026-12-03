@@ -1,3 +1,4 @@
+import {normalizationControl,setNormalization} from './song-normalization.js';
 import {liveSearch,preserveSearch} from './live-search.js';
 import { pickemDirectory } from "./pickem-directory.js";
 import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,installStreakCalendar} from './weekly-streak.js?v=calendar';
@@ -1979,6 +1980,7 @@ function updateInboxBadge() {
 }
 function render() {
   if (!state) return;
+  const previousSongs=$("#main [data-song-panel]");
   workingTitlePopovers.dismiss();
   const cardSurfaceState =
     $("#main").dataset.cardPage === page()
@@ -2070,7 +2072,16 @@ function render() {
   }
   $("#main").dataset.cardPage = route;
   const songRoot=document.querySelector('#main [data-song-panel]');
-  if(songRoot)mountSongPanel(songRoot,{api,modal,execute,escape,me:state.me?.id,playSong:musicUI.playSong});
+  if(songRoot){
+    const viewKey=JSON.stringify([route,songRoot.dataset.songPanel,songRoot.dataset.owner,state.me?.id]);
+    if(previousSongs?.dataset.viewKey===viewKey){
+      songRoot.replaceWith(previousSongs);
+      previousSongs.dispatchEvent(new Event('refresh-song-page'));
+    }else{
+      songRoot.dataset.viewKey=viewKey;
+      mountSongPanel(songRoot,{api,modal,execute,escape,me:state.me?.id,playSong:musicUI.playSong});
+    }
+  }
   musicUI.attach(demo?'demo':route==='catalog'&&songCatalogueActive()?'song-catalogue':route,state.me?.id??null,!!state.me?.donator);
   if(route==='mine')mountCreditMine({root:document.querySelector('[data-mine-root]'),state,demo,api,execute,escape,cardBy,image,cardHTML,modal});
   mobileNavigation.update();
@@ -2536,7 +2547,7 @@ document.addEventListener("click", async (ev) => {
   if (a === "edit-profile") {
     const currentAutosell = state.me.autosell_below || "";
     modal(
-      `<h2>Settings</h2>${state.me.unverified ? "<p>Unverified · Awaiting host approval for player listings, auctions and trades.</p>" : ""}<form id="profile-form" class="stack">${membershipSettings(state.patreonEnabled, !!state.me)}<label>Username<input name="username" required maxlength="32" value="${escape(state.me.name)}" autocomplete="nickname"><span class="form-hint">Past usernames remain linked and searchable.</span></label><label>Profile picture<select name="avatar"><option value="">Use initials</option>${state.inventory.map((i) => `<option value="${escape(i.card)}" ${i.card === state.me.avatar_card ? "selected" : ""}>${escape(cardBy(i.card).name)} · ${levelLabel(i.level)}</option>`).join("")}</select></label><div data-avatar-editor></div><fieldset class="settings-section"><legend>Display</legend>${titleMotion.control()}${cardSizeControl(currentCardSize())}<label>Anime Titles<select id="settings-title-mode" aria-label="Anime Titles"><option value="romaji" ${titleMode === "romaji" ? "selected" : ""}>Romaji</option><option value="english" ${titleMode === "english" ? "selected" : ""}>English</option></select></label></fieldset><fieldset class="settings-section"><legend>Audio</legend>${autoplayControl()}</fieldset><fieldset class="settings-section"><legend>Pack Auto-Sell</legend><label>Auto-sell cards strictly below tier<select name="autosellBelow"><option value="" ${!currentAutosell ? "selected" : ""}>Off · Keep all pulled cards</option>${AUTOSELL_TIERS.map((tier) => `<option value="${tier}" ${currentAutosell === tier ? "selected" : ""}>Below ${tier}</option>`).join("")}</select></label><p class="form-hint">Applies only to cards opened from card packs (including daily packs) for their Lv. 1 shop sell value. Never affects shop buys, auctions, or trades.</p></fieldset><fieldset class="settings-section"><legend>Privacy</legend><label class="check-label"><input type="checkbox" name="privateBalance" ${state.me.private_balance ? "checked" : ""}> Keep my credit balance and lifetime earnings private</label><label class="check-label"><input type="checkbox" name="privateCollection" ${state.me.private_collection ? "checked" : ""}> Keep my card collection private</label><p class="form-hint">Your avatar, showcase, wishlist and active listings remain public.</p></fieldset><div class="form-error" role="alert"></div><button type="submit" class="button full">Save settings →</button></form>`,
+      `<h2>Settings</h2>${state.me.unverified ? "<p>Unverified · Awaiting host approval for player listings, auctions and trades.</p>" : ""}<form id="profile-form" class="stack">${membershipSettings(state.patreonEnabled, !!state.me)}<label>Username<input name="username" required maxlength="32" value="${escape(state.me.name)}" autocomplete="nickname"><span class="form-hint">Past usernames remain linked and searchable.</span></label><label>Profile picture<select name="avatar"><option value="">Use initials</option>${state.inventory.map((i) => `<option value="${escape(i.card)}" ${i.card === state.me.avatar_card ? "selected" : ""}>${escape(cardBy(i.card).name)} · ${levelLabel(i.level)}</option>`).join("")}</select></label><div data-avatar-editor></div><fieldset class="settings-section"><legend>Display</legend>${titleMotion.control()}${cardSizeControl(currentCardSize())}<label>Anime Titles<select id="settings-title-mode" aria-label="Anime Titles"><option value="romaji" ${titleMode === "romaji" ? "selected" : ""}>Romaji</option><option value="english" ${titleMode === "english" ? "selected" : ""}>English</option></select></label></fieldset><fieldset class="settings-section"><legend>Audio</legend>${autoplayControl()}${normalizationControl()}</fieldset><fieldset class="settings-section"><legend>Pack Auto-Sell</legend><label>Auto-sell cards strictly below tier<select name="autosellBelow"><option value="" ${!currentAutosell ? "selected" : ""}>Off · Keep all pulled cards</option>${AUTOSELL_TIERS.map((tier) => `<option value="${tier}" ${currentAutosell === tier ? "selected" : ""}>Below ${tier}</option>`).join("")}</select></label><p class="form-hint">Applies only to cards opened from card packs (including daily packs) for their Lv. 1 shop sell value. Never affects shop buys, auctions, or trades.</p></fieldset><fieldset class="settings-section"><legend>Privacy</legend><label class="check-label"><input type="checkbox" name="privateBalance" ${state.me.private_balance ? "checked" : ""}> Keep my credit balance and lifetime earnings private</label><label class="check-label"><input type="checkbox" name="privateCollection" ${state.me.private_collection ? "checked" : ""}> Keep my card collection private</label><p class="form-hint">Your avatar, showcase, wishlist and active listings remain public.</p></fieldset><div class="form-error" role="alert"></div><button type="submit" class="button full">Save settings →</button></form>`,
       false,
       "avatar-editor-modal settings-modal",
     );
@@ -4744,10 +4755,11 @@ document.addEventListener("change", (ev) => {
     const box=ev.target;
     handleFeatureClick(box.dataset.filterAction,{dataset:{...box.dataset,page:"1",friends:box.checked?"1":"0"}}).catch(err=>toast(err.message,true));
   }
-  if (ev.target.id === "quiz-friends-only")quizUI.setFriendsOnly(ev.target.checked).catch(err=>toast(err.message,true));
+  if (["quiz-friends-only","quiz-sidebar-friends"].includes(ev.target.id))quizUI.setFriendsOnly(ev.target.checked).catch(err=>toast(err.message,true));
   if (ev.target.matches('[data-answer-autolock]'))quizUI.setAutolock(ev.target.checked);
   if (ev.target.matches('[data-fuzzy-anime]'))quizUI.setFuzzyAnime(ev.target.checked);
   if (ev.target.id === "settings-title-motion") titleMotion.set(ev.target.value);
+  if (ev.target.matches('[data-normalize-volume]')) setNormalization(ev.target.checked);
   if (ev.target.matches('[data-profile-autoplay]')) setProfileAutoplay(ev.target.checked);
   if (ev.target.id === "settings-title-mode") setAnimeTitleMode(ev.target.value);
   if (ev.target.id === "quiz-favorites-first") {

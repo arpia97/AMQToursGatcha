@@ -73,6 +73,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
     if(['price-low','price-high'].includes(params.get('order')))view.filters.order=params.get('order');
     view.page=1;void draw();
   }
+  root.addEventListener('refresh-song-page',()=>void draw());
   results.addEventListener('song-preference-saved',()=>void draw());
   root.onsubmit=event=>{
     event.preventDefault();event.stopPropagation();

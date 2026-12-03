@@ -1,3 +1,4 @@
+import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle} from './music-titles.js';
 import {musicVolume,audibleMusicVolume,setMusicVolume} from './music-volume.js';
 import {posterIds} from './song-posters.js';
@@ -47,9 +48,9 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
   let queue=[],at=0,room=null,myId=null,key='',enabled=false,offset=0,wantsPlay=false,lastDuration='';
   let bookQueue=null;
   let slot=null,listId=null,scrubbing=false;
-  audio.volume=musicVolume();
+  setSongVolume(audio,musicVolume());
   window.addEventListener('music-volume-change',()=>{
-    audio.volume=musicVolume();
+    setSongVolume(audio,musicVolume());
     paint();
   });
   function track(){return room?room.queue[0]:queue[at];}
@@ -89,9 +90,9 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
     dock.querySelector('small').textContent=inline?'Now Playing':room?'Jam Party · '+room.name:listId?'Playlist':'Songbook';
     control('listen').hidden=!!room;
     if(!room)setButton('listen',audio.paused?'play':'pause',audio.paused?'Play':'Pause');
-    const silent=audio.muted||audio.volume===0||!!room&&!enabled;
+    const silent=audio.muted||musicVolume()===0||!!room&&!enabled;
     setButton('sound',silent?'mute':'volume',silent?(room?'Listen here':'Unmute'):'Mute for me');
-    control('volume').value=silent?0:audio.volume;
+    control('volume').value=silent?0:musicVolume();
     control('previous').hidden=!!room;
     setButton('previous','previous','Previous song');
     setButton('next','next','Next song');
@@ -190,8 +191,8 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
       return;
     }
     if(action==='sound'){
-      const turnOn=audio.muted||audio.volume===0||!!room&&!enabled;
-      if(turnOn&&audio.volume===0)setMusicVolume(audibleMusicVolume());
+      const turnOn=audio.muted||musicVolume()===0||!!room&&!enabled;
+      if(turnOn&&musicVolume()===0)setMusicVolume(audibleMusicVolume());
       else if(!turnOn)setMusicVolume(0);
       if(room){
         enabled=turnOn;
@@ -214,7 +215,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
   dock.oninput=ev=>{
     if(ev.target===control('volume')){
       setMusicVolume(Number(ev.target.value));
-      if(room){enabled=audio.volume>0;align();}else paint();
+      if(room){enabled=musicVolume()>0;align();}else paint();
     }
     if(ev.target===seek)dock.querySelector('[data-elapsed]').textContent=timestamp(Number(seek.value));
   };
