@@ -4,7 +4,7 @@ import {cardInvestment} from '../public/card-values.js';
 const HOUR=3600000, STEP=1000, LEGACY_STEP=300000, OPEN=Number.MAX_SAFE_INTEGER;
 const WORK_PER_FATIGUE=2*HOUR, REST_PER_FATIGUE=10*HOUR;
 const OLD_SECOND_CHANCE=.0002, RESIDUAL_SHARE=.01;
-const AG_CHANCE=.025;
+const AG_CHANCE=.025, CREDITS_PER_FIND=1;
 const LEGACY_FLOOR_CHANCE=62500/720000*.05;
 const finds={Pending:8,D:8,C:12,B:17,A:25,S:36,SS:47,SSS:63,Ubers:79,AG:100};
 const stages=['Tired','Sad','Miserable','Despaired','Agonized','Suicidal'];
@@ -119,12 +119,12 @@ function earned(e,row,now){
     row.tail=JSON.stringify(cursor);
     e.run('UPDATE mine_shifts SET tail=? WHERE player=? AND card=?',row.tail,row.player,row.card);
   }
-  return {hits:cursor.hits,available:row.bank+cursor.hits-row.claimed};
+  return {hits:cursor.hits,available:row.bank+(cursor.hits-row.claimed)*CREDITS_PER_FIND};
 }
 function startCreditSegment(e,row,at,level,debt,bank,chance){
-  Object.assign(row,{level,debt,segment:at,bank,prize:1,rested_chance:chance,hits:'[]',tail:null,claimed:0});
-  e.run("UPDATE mine_shifts SET segment=?,level=?,debt=?,bank=?,prize=1,rested_chance=?,hits='[]',tail=NULL,claimed=0 WHERE player=? AND card=?",
-    at,level,debt,bank,chance,row.player,row.card);
+  Object.assign(row,{level,debt,segment:at,bank,prize:CREDITS_PER_FIND,rested_chance:chance,hits:'[]',tail:null,claimed:0});
+  e.run("UPDATE mine_shifts SET segment=?,level=?,debt=?,bank=?,prize=?,rested_chance=?,hits='[]',tail=NULL,claimed=0 WHERE player=? AND card=?",
+    at,level,debt,bank,CREDITS_PER_FIND,chance,row.player,row.card);
 }
 function prepareShift(e,row,now){
   if(row.rested_chance)return;
@@ -204,7 +204,7 @@ export function mineView(e,player){
   e.assertAccountUnlocked(player);
   const now=e.now(),rows=e.all('SELECT * FROM mine_shifts WHERE player=? AND retired=0 ORDER BY start,card',player);
   for(const row of rows)prepareShift(e,row,now);
-  const shifts=rows.map(row=>({card:row.card,start:row.start,level:row.level,working:row.ends===OPEN,prize:row.prize,
+  const shifts=rows.map(row=>({card:row.card,start:row.start,level:row.level,working:row.ends===OPEN,prize:CREDITS_PER_FIND,restedChancePercent:100*row.rested_chance,
     rolls:rollsWorked(row,now,e.mineSecondsSince),
     nextRollChance:row.ends===OPEN?nextRollChance(row,now):null,
     available:earned(e,row,now).available,...shiftCondition(debtAt(row,now),row.level,row.start)}));
@@ -213,7 +213,9 @@ export function mineView(e,player){
       const debt=recover(e,r.debt,r.at,now);
       return {card:r.card,...shiftCondition(debt,r.level,r.start),readyAt:now+debt*REST_PER_FATIGUE};
     }).filter(r=>r.debt>0);
-  return {now,slots:slotsFor(e,player),shifts,resting};
+  return {now,slots:slotsFor(e,player),shifts,resting,rules:{
+    creditsPerFind:CREDITS_PER_FIND,agRestedPercent:100*AG_CHANCE,residualPercent:100*RESIDUAL_SHARE
+  }};
 }
 // Collection tiles represent the enhanced base, not interchangeable spare copies.
 export function addCollectionMineStatus(e,player,items){
@@ -300,7 +302,7 @@ export function changeMine(e,player,b){
     const rarity=e.catalogStore.card(card)?.rarity;
     if(!stock||!Object.hasOwn(finds,rarity))fail('Choose an owned card from your collection.');
     const debt=stored(e,player,card,0),level=stock.level,chance=restedChance(rateWeight(rarity,level)),start=Math.max(now,(row?.start||0)+1);
-    e.run("INSERT OR REPLACE INTO mine_shifts(player,card,start,ends,level,prize,hits,segment,debt,roll_ms,rested_chance) VALUES(?,?,?,?,?,1,'[]',?,?,?,?)",player,card,start,OPEN,level,start,debt,STEP,chance);
+    e.run("INSERT OR REPLACE INTO mine_shifts(player,card,start,ends,level,prize,hits,segment,debt,roll_ms,rested_chance) VALUES(?,?,?,?,?,?,'[]',?,?,?,?)",player,card,start,OPEN,level,CREDITS_PER_FIND,start,debt,STEP,chance);
     store(e,player,card,0,0);
     return {message:'Card assigned to the mine.'};
   }

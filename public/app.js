@@ -8,7 +8,7 @@ import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js';
 import {itemKinds,songPanel,mountSongPanel} from './song-category.js';
-import {mountCreditMine} from './credit-mine-ui.js?v=crew-collection';
+import {mountCreditMine} from './credit-mine-ui.js?v=single-credit-rates';
 import {createMusicUI} from './music-ui.js?v=market-controls';
 import {installSongPreviews} from './song-tiles.js';
 import { applyMarketNotice } from "./market-notice-link.js";

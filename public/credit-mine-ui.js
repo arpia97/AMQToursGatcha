@@ -4,6 +4,7 @@ import {cardMatcher} from './search.js';
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)document.querySelector('[data-mine-root]')?.dispatchEvent(new Event('mine-resume'));
 });
+const percent=new Intl.NumberFormat('en-US',{maximumFractionDigits:4,style:'unit',unit:'percent'});
 function duration(ms){
   const minutes=Math.floor(Math.max(0,ms)/60000);
   return minutes>=60?Math.floor(minutes/60)+'h '+minutes%60+'m':minutes+'m';
@@ -24,8 +25,10 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
     clearTimeout(timer);
     const request=++sequence;
     try{
-      const data=await api('credit-mine');
+      const data=await api('credit-mine?rates=single-credit');
       if(!root.isConnected||request!==sequence)return;
+      const rules=data.rules;
+      if(!rules)throw new Error('Mining rates are updating. Retry to see your current odds.');
       const workers=data.shifts.length;
       const available=data.shifts.reduce((total,shift)=>total+shift.available,0);
       const assigned=new Set(data.shifts.map(s=>s.card));
@@ -36,7 +39,7 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
         return `<article class="mine-worker" data-mood="${s.working?e(s.status):'Off duty'}"><div class="mine-portrait">${image({...c,image:stock?.portrait||c.image})}
           ${badge?`<strong class="mine-status">${e(badge)}</strong>`:''}</div>
           <div class="mine-worker-info"><h3>${e(c.name)}</h3><small>${e(c.rarity||'')} · Lv. ${s.level>=MAX_CARD_LEVEL?'Max':s.level}</small>
-          ${s.working?`<div class="mine-eff"><span>Efficiency</span><b>${s.efficiency}%</b></div><progress class="mine-meter" aria-label="Mining efficiency" max="100" value="${s.efficiency}"></progress><div class="mine-rates">${Number.isFinite(s.nextRollChance)?`<span>Chance per second <b>${s.nextRollChance.toFixed(4)}%</b></span>`:''}<span>Credits per find <b>${s.prize.toLocaleString()}</b></span></div><small>${duration(data.now-s.start)} worked · ${Number(s.rolls || 0).toLocaleString()} rolls</small>`:'<p>Ready to collect</p>'}
+          ${s.working?`<div class="mine-eff"><span>Efficiency</span><b>${s.efficiency}%</b></div><progress class="mine-meter" aria-label="Mining efficiency" max="100" value="${s.efficiency}"></progress><div class="mine-rates"><span>Chance / sec <b>${percent.format(s.nextRollChance)}</b></span><span>Fully rested / sec <b>${percent.format(s.restedChancePercent)}</b></span><span>Credits per find <b>${rules.creditsPerFind}</b></span></div><small>${duration(data.now-s.start)} worked · ${Number(s.rolls || 0).toLocaleString()} rolls</small>`:'<p>Ready to collect</p>'}
           <strong>✦ ${s.available.toLocaleString()} credits</strong></div>
           <div class="mine-actions"><button class="button" data-op="collect" data-card="${e(s.card)}" ${s.working&&!s.available?'disabled':''}>Collect</button>
           ${s.working?`<button class="text-button" data-card="${e(s.card)}" data-op="recall" title="Collect this card’s credits and return it to your inventory">Recall</button>`:''}</div></article>`;
@@ -47,12 +50,12 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
         <button class="button secondary" data-op="auto-assign" title="Fill empty slots by expected credits over the next 12 hours" ${workers>=data.slots?'disabled':''}>Auto-assign</button>
         <button class="button" data-op="pick" ${workers>=data.slots?'disabled':''}>Assign card</button></div></header>
         ${data.shifts.length?`<div class="mine-grid" data-slots="${data.slots}">${data.shifts.map(worker).join('')}</div>`:'<p class="subtext">Your crew is off duty.</p>'}
-        <details class="mine-guide"><summary>Shift details</summary>
+        <details class="mine-guide"${body.querySelector('.mine-guide')?.open?' open':''}><summary>Shift details</summary>
         <dl class="mine-shift-rules">
-          <div><dt>Earnings</dt><dd>Each card rolls once per second. Every successful roll earns 1 credit.</dd></div>
-          <div><dt>Scaling</dt><dd>Rarity and level increase the chance of a find. A fully rested level 1 AG starts at 2.5% per second and averages about 1,625 credits over its first 24 hours.</dd></div>
+          <div><dt>Earnings</dt><dd>Each working card rolls once per second, even while you’re offline. Each find pays ${rules.creditsPerFind} credit.</dd></div>
+          <div><dt>Scaling</dt><dd>Higher rarity and level increase the chance of finding a credit. A fully rested level 1 AG starts at ${percent.format(rules.agRestedPercent)} per second, or one find every ${Math.round(100/rules.agRestedPercent)} seconds on average while fully rested.</dd></div>
           <div><dt>Collection</dt><dd>Collect All pays out your crew and keeps cards mining. Recall collects a card’s earnings and returns it to inventory.</dd></div>
-          <div><dt>Fatigue</dt><dd>Efficiency drops over time, reaching 0% after 48 hours for a level 1 card. At 0% efficiency, the card retains 1% of its rested chance (0.025% per second for a level 1 AG).</dd></div>
+          <div><dt>Fatigue</dt><dd>Each card shows its current chance alongside its fully rested chance. A level 1 card reaches 0% efficiency after 48 hours of work and still rolls at ${percent.format(rules.residualPercent)} of its rested chance (${percent.format(rules.agRestedPercent*rules.residualPercent/100)} per second for a level 1 AG).</dd></div>
           <div><dt>Leveling</dt><dd>Each extra level adds 12 more working hours before hitting the efficiency floor.</dd></div>
           <div><dt>Recovery</dt><dd>5 hours of rest undoes 1 hour of work.</dd></div>
           <div><dt>Card-Specific</dt><dd>Fatigue stays tied to the individual card.</dd></div>

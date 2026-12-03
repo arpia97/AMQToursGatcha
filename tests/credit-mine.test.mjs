@@ -79,6 +79,25 @@ test('each card shows its next second’s odds and the actual payout for its lev
   e.action('a','list-card',{card:worn.card,variant:'card',venue:'shop',price:1});
   assert.equal(view().shifts[0].nextRollChance,null);
 });
+test('Ubers crew display uses the one-credit payout and fatigue-adjusted odds after migration',()=>{
+  const {e,view}=fixture();
+  const card='community-ubers';
+  e.host('catalog',{cards:[{id:card,name:'Miner',kind:'character',fixedRarity:'Ubers'}]});
+  e.addCard('a',card);
+  changeMine(e,'a',{op:'assign',card});
+  // Recreate a shift written by the previous per-second rules.
+  e.run("UPDATE mine_shifts SET rested_chance=NULL,prize=79,debt=?,bank=79 WHERE card=?",24*.154,card);
+  const {rules,shifts:[shift]}=view();
+  assert.equal(rules.creditsPerFind,1);
+  assert.equal(shift.prize,rules.creditsPerFind);
+  assert.equal(shift.available,79);
+  assert.equal(shift.efficiency,84.6);
+  assert.equal(shift.restedChancePercent,1.975);
+  assert.equal(shift.nextRollChance.toFixed(4),'1.6739');
+  assert.equal(rules.agRestedPercent,2.5);
+  assert.equal(rules.residualPercent,1);
+});
+
 test('Collect All pays once, preserves active shifts and recall pays only the remainder',()=>{
   const {e,act,advance,view}=fixture();
   act('assign',0);act('assign',1);act('assign',2);
