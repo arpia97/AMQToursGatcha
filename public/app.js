@@ -101,6 +101,7 @@ import {
 import { createAlchemyUI } from "./alchemy-ui.js";
 import { applyAlchemyPatch } from "./alchemy-rules.js";
 import { listingModalHTML } from "./listing-form.js";
+import { createPackDialog } from "./pack-dialog.js";
 import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from "./pack-reveal.js?v=acquired-cards";
 import { createFeatures } from "./features.js?v=market-notice-links";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
@@ -208,9 +209,15 @@ const escape = (s) =>
       ],
   );
 const number = (n) => Number(n || 0).toLocaleString("en-US");
-const songbookUI=createSongbookUI({api,modal,escape,execute,balance:()=>state.me?.balance||0,
+const packDialog = createPackDialog($("#modal"), modal, trigger => {
+  cardSurfaces.revealAction(trigger);
+  syncAcquiredCardActions($("#modal-body"), state);
+  syncCardFlags($("#modal-body"), cardFlags);
+  ensureCollectorCounts();
+});
+const songbookUI=createSongbookUI({api,modal,itemModal:packDialog.forItem,escape,execute,balance:()=>state.me?.balance||0,
   rememberCards,avatarHTML,profileURL:id=>profileURL(id),number});
-const musicUI=createMusicUI({api,modal,escape,toast,avatar:avatarHTML,rememberCards,routeHref});
+const musicUI=createMusicUI({api,modal,dismiss:packDialog.dismiss,escape,toast,avatar:avatarHTML,rememberCards,routeHref});
 const profilePlayer=createFeaturedPlayer();
 installSongPreviews(toast);
 const svg = (body) =>
@@ -420,6 +427,7 @@ function toast(message, error = false) {
   toastTimer = setTimeout(() => ($("#toast").className = ""), 5500);
 }
 function modal(html, wide = false, className = "") {
+  if (!$("#modal").open) packDialog.discard();
   $("#modal").className = [wide ? "wide" : "", className]
     .filter(Boolean)
     .join(" ");
@@ -936,7 +944,7 @@ const showcaseEditor = createShowcaseEditor({
   gradeBadge,
   series,
 });
-function openShowcasePurchase() {
+function openShowcasePurchase(show = modal) {
   const slots = state.me?.showcase_slots ?? 30,
     max = Math.min(
       MAX_SPOTLIGHTS - slots,
@@ -950,7 +958,7 @@ function openShowcasePurchase() {
     toast("You need 100 credits to unlock a showcase slot.", true);
     return;
   }
-  modal(
+  show(
     "<h2>Unlock Showcase Slots</h2><p>100 credits per slot · " +
       slots +
       ' slots unlocked · 30 free. Slots stay available when you swap or remove cards.</p><form id="showcase-slots-form" class="stack"><input type="hidden" name="expectedSlots" value="' +
@@ -2246,6 +2254,7 @@ async function refresh() {
   sharedRefreshNeeded = false;
   clockOffset = state.now - Date.now();
   if (previousPlayer && previousPlayer !== state.me?.id) {
+    packDialog.leave();
     titleDrag.cancel();
     titleEditor.close();
     wishlistDrag.cancel();
@@ -2285,6 +2294,7 @@ async function refreshCurrent() {
 async function execute(path, b, after, form = null) {
   if (busy) return;
   busy = true;
+  const origin = $("#modal").open && $("#modal-body").firstElementChild;
   const signature = path + ":" + JSON.stringify(b),
     key = pendingMutations.get(signature) || crypto.randomUUID();
   pendingMutations.set(signature, key);
@@ -2332,7 +2342,7 @@ async function execute(path, b, after, form = null) {
     else if (path === "bid" && result.cards?.length) {
       revealAcquired(result, "Your Auction Prize Is Here.");
     } else {
-      if ($("#modal").open) $("#modal").close();
+      if (origin && $("#modal").open && $("#modal-body").firstElementChild === origin && !origin.hasAttribute("data-pack-opening")) packDialog.dismiss();
       toast(result.message);
     }
     return result;
@@ -3129,7 +3139,7 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   closeAccountMenu(true);
 });
-$(".dialog-close").addEventListener("click", () => $("#modal").close());
+$(".dialog-close").addEventListener("click", packDialog.dismiss);
 $("#modal").addEventListener("click", (e) => {
   if (e.target === $("#modal")) {
     const r = e.target.getBoundingClientRect();
@@ -3139,7 +3149,7 @@ $("#modal").addEventListener("click", (e) => {
       e.clientY < r.top ||
       e.clientY > r.bottom
     )
-      e.target.close();
+      packDialog.dismiss();
   }
 });
 document.addEventListener("click", (e) => {
@@ -3176,6 +3186,7 @@ function scrollToAuctionSection(section) {
   if (section) document.getElementById(section + "-auctions")?.scrollIntoView();
 }
 installNavigation(async () => {
+  packDialog.leave();
   closeAccountMenu();
   const destination = currentRoute();
   const auctionSection = applyNoticeDestination();
@@ -3298,9 +3309,9 @@ async function openFriends(view = "added", page = 1) {
   modal(friendsPanel(data,{escape,avatarHTML,profileURL,viewer:player}),false,"friends-modal");
 }
 async function handleFeatureClick(a, t) {
-  if(a==='music-pick'){try{await musicUI.pick(Number(t.dataset.track));}catch(err){toast(err.message,true);}return true;}
+  if(a==='music-pick'){try{await musicUI.pick(Number(t.dataset.track), packDialog.forItem(t));}catch(err){toast(err.message,true);}return true;}
   if(a==='portrait-gallery'||a==='portrait-equip'||a==='portrait-roll'){
-    try{await portraitControls(a,t,{api,modal,escape,refresh});}catch(error){toast(error.message,true);}
+    try{await portraitControls(a,t,{api,modal:a==="portrait-gallery"?packDialog.forItem(t):modal,escape,refresh});}catch(error){toast(error.message,true);}
     return true;
   }
   if(a?.startsWith('songbook-')){
@@ -3810,6 +3821,7 @@ async function handleFeatureClick(a, t) {
       return true;
     }
     if (a === "card-collectors") {
+      const show = packDialog.forItem(t);
       const version=++collectorLoad, viewer=state.me?.id, route=currentRoute();
       const updating=!!t.closest?.(".card-collectors") || t.dataset.friends!==undefined;
       const data = await api(
@@ -3822,7 +3834,7 @@ async function handleFeatureClick(a, t) {
       );
       if(version!==collectorLoad || viewer!==state.me?.id || route!==currentRoute() || (updating && (!$("#modal").open || !$(".card-collectors"))))return true;
       rememberCards(data.cards);
-      modal(
+      show(
         collectorsPanel(data, {
           escape,
           number,
@@ -4218,7 +4230,7 @@ async function handleFeatureClick(a, t) {
           return true;
         }
         if (cards.length >= (state.me.showcase_slots ?? 30)) {
-          openShowcasePurchase();
+          openShowcasePurchase(packDialog.forItem(t));
           return true;
         }
         cards.push(t.dataset.id);

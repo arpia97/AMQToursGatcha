@@ -163,6 +163,12 @@ export function installCardSurfaces(root) {
     true,
   );
   return {
+    revealAction(button) {
+      const card = surface(button);
+      if (!card) return;
+      Object.assign(stateFor(card), { pinned: true, dismissed: false });
+      update(card);
+    },
     capture(container) {
       return [
         ...container.querySelectorAll("[data-card-interactive].is-revealed"),

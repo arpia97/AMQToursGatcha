@@ -9,7 +9,7 @@ import {songAddButton,songCollectionButton,songQuickActions,songListButton,songS
 import {compareSongs,matchesSong,matchesSongFlags,songFilters,songFilterBar,songFilterParams,SONG_FILTER_DEFAULTS} from './song-filters.js';
 import {DUPLICATE_NOTES,SONG_EXCHANGE_COST} from './song-pack-rules.js';
 
-export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,routeHref}){
+export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberCards,routeHref}){
   const root=document.createElement('section');root.className='music-view';
   let account=null,tab='book',home={lists:[],invites:[],room:null},room=null,list=null;
   let view='',addingSongs=false,serial=0,syncId=0,working=false,timer=null;
@@ -262,10 +262,14 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
     player.place(root.querySelector('[data-music-player]'),focused);
     restoreSearch();
   }
-  function close(){document.querySelector('#modal')?.close();}
-  async function pick(id){
+  function close(origin){
+    const dialog=document.querySelector('#modal');
+    if(!dialog?.open || (origin && !dialog.contains(origin)))return;
+    if(dismiss)dismiss();else dialog.close();
+  }
+  async function pick(id,show=modal){
     const who=account,data=await api('music');if(who!==account)return;
-    modal(`<h2>Add to playlist</h2><div class="music-picker">${data.lists.map(l=>btn('add',e(l.name),`data-id="${e(l.id)}" data-track="${id}"`)).join('')}</div>${nameForm('Create playlist','',id)}`);
+    show(`<h2>Add to playlist</h2><div class="music-picker">${data.lists.map(l=>btn('add',e(l.name),`data-id="${e(l.id)}" data-track="${id}"`)).join('')}</div>${nameForm('Create playlist','',id)}`);
   }
   function nameForm(label,value='',track=''){
     return `<form data-music-form="${value?'rename':'create'}" data-track="${track}"><label>Playlist name<input name="name" required maxlength="80" value="${e(value)}"></label><button class="button">${label}</button></form>`;
@@ -361,7 +365,7 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
     }
     else if(op==='listen'||op==='shuffle'){player.start(list.tracks,op==='shuffle',list.id);return;}
     else if(op==='add'){
-      await change({op:'add',list:id,track:Number(t.dataset.track)});close();toast('Song added to playlist.');
+      await change({op:'add',list:id,track:Number(t.dataset.track)});close(t);toast('Song added to playlist.');
     }else if(op==='create'||op==='rename'){modal(nameForm(op==='rename'?'Save name':'Create playlist',op==='rename'?list.name:''));return;}
     else if(op==='delete'){modal('<h2>Delete '+e(list.name)+'?</h2>'+btn('confirm-delete','Delete playlist'));return;}
     else if(op==='confirm-delete'){await change({op:'delete-list',list:list.id,rev:list.rev});list=null;close();}
@@ -399,7 +403,7 @@ export function createMusicUI({api,escape:e,modal,toast,avatar,rememberCards,rou
       if(!rename&&view==='music'){
         tab='lists';addingSongs=false;list={id:result.id,name,tracks:[]};
       }
-      close();toast(rename?'Playlist renamed.':'Playlist created.');await refresh();
+      close(f);toast(rename?'Playlist renamed.':'Playlist created.');await refresh();
     });
   });
   return {pick,playSong:song=>player.start([song],false),attach(route,id,member=false){

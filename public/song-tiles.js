@@ -44,7 +44,7 @@ export function songAddButton(song,escape,addToList){
     title="${addToList?'Already in playlist':'Add to playlist'}" aria-label="${addToList?'Already in playlist':`Add ${escape(musicSongTitle(song))} to playlist`}">${addToList?'✓':'＋'}</button>`;
 }
 
-export function songTile(song, {escape, badge = '', dock = false, listingVenue = 'shop', catalogue = false, exchange = false, notes = 0, version = ''}){
+export function songTile(song, {escape, badge = '', dock = false, listingVenue = 'shop', catalogue = false, packResult = false, exchange = false, notes = 0, version = ''}){
   const anime = song.anime || [];
   const types = [...new Set(anime.flatMap(entry => entry.types || []))];
   const theme = types[0] === 'ED' ? 'ending' : types[0] === 'IN' ? 'insert' : 'opening';
@@ -59,7 +59,8 @@ export function songTile(song, {escape, badge = '', dock = false, listingVenue =
         <output aria-hidden="true">0:00</output>
       </div>` : '';
   const tags = `<span class="song-tile-type">${escape(types.join(' / '))}</span>${badge}`;
-  return `<li class="song-tile song-tile--${theme}">
+  const sold = packResult && song.sold;
+  return `<li class="song-tile song-tile--${theme}"${packResult ? ` data-pack-song="${Number(song.id)}"` : ''}>
     <div class="song-tile-cover"><span class="song-art-placeholder" aria-hidden="true">♪</span>${songPoster(song)}${catalogue ? '' : tags}</div>
     <div class="song-tile-info">
       ${catalogue ? `<div class="song-tile-tags">${tags}</div>` : ''}
@@ -68,10 +69,10 @@ export function songTile(song, {escape, badge = '', dock = false, listingVenue =
     </div>
     ${song.id||playback||exchange?`<div class="song-tile-actions">${playback}
       ${exchange?`<button type="button" class="button secondary" data-action="songbook-choice" ${notes<SONG_EXCHANGE_COST?'disabled title="More Notes needed"':''} data-title="${title}" data-index="${song.index}" data-key="${escape(song.key)}" data-version="${escape(version)}" data-duplicate="${!!song.owned}">Choose · ${SONG_EXCHANGE_COST} Notes</button>`:''}
-      ${song.id ? songAddButton(song,escape) : ''}
+      ${song.id && !sold ? songAddButton(song,escape) : ''}
     </div>`:''}
-    ${song.id&&song.owned&&song.acquired!=null?`<div class="song-sale-actions">${songListButton(song,escape,listingVenue)}${songSellButton(song,escape)}</div>`:''}
-    <div class="song-tile-options">${songQuickActions(song,escape,version)}${songCollectionButton(song,escape,version)}</div>
+    ${!sold&&song.id&&song.owned&&song.acquired!=null?`<div class="song-sale-actions">${songListButton(song,escape,listingVenue)}${songSellButton(song,escape)}</div>`:''}
+    ${sold?'':`<div class="song-tile-options">${songQuickActions(song,escape,version)}${songCollectionButton(song,escape,version)}</div>`}
   </li>`;
 }
 
