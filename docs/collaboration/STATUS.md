@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Mine payout and odds display
+
+Runtime `90b57c3` is live on `amqtours-gatcha`, version `957d757c-151f-48a8-9b01-979a27572bd4`. The guide and payout label read the mine API rules. Each worker shows its current and rested odds. The updated shell and UI module are versioned. All 782 tests passed, including an older Ubers shift at 84.6% efficiency with banked credits. Chrome checked both example rates at mobile and desktop widths. Production checks verified the shell, scripts, and signed-out API response.
+
 ## One-credit mine finds
 
 Runtime `da1fd4e` is live on amqtours-gatcha, Worker version `231c00da-b0a1-41b0-b2a6-73a009731353`. Each successful find pays one credit. A fully rested level 1 AG has a 2.5% chance per second, falling to 0.025% at zero efficiency. Active shifts preserve earlier earnings and fatigue through the transition.
