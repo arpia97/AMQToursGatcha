@@ -49,10 +49,10 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
         ${data.shifts.length?`<div class="mine-grid" data-slots="${data.slots}">${data.shifts.map(worker).join('')}</div>`:'<p class="subtext">Your crew is off duty.</p>'}
         <details class="mine-guide"><summary>Shift details</summary>
         <dl class="mine-shift-rules">
-          <div><dt>Earnings</dt><dd>Cards roll for credits every second (0.02% chance when fully rested).</dd></div>
-          <div><dt>Scaling</dt><dd>Higher rarity and level yield more credits per find. A level 1 AG averages ~1,300 credits in the first 24 hours.</dd></div>
+          <div><dt>Earnings</dt><dd>Each card rolls once per second. Every successful roll earns 1 credit.</dd></div>
+          <div><dt>Scaling</dt><dd>Rarity and level increase the chance of a find. A fully rested level 1 AG starts at 2.5% per second and averages about 1,625 credits over its first 24 hours.</dd></div>
           <div><dt>Collection</dt><dd>Collect All pays out your crew and keeps cards mining. Recall collects a card’s earnings and returns it to inventory.</dd></div>
-          <div><dt>Fatigue</dt><dd>Efficiency drops over time, reaching 0% after 48 hours for a level 1 card. Even at 0% efficiency, each second has a 0.0002% chance of a find.</dd></div>
+          <div><dt>Fatigue</dt><dd>Efficiency drops over time, reaching 0% after 48 hours for a level 1 card. At 0% efficiency, the card retains 1% of its rested chance (0.025% per second for a level 1 AG).</dd></div>
           <div><dt>Leveling</dt><dd>Each extra level adds 12 more working hours before hitting the efficiency floor.</dd></div>
           <div><dt>Recovery</dt><dd>5 hours of rest undoes 1 hour of work.</dd></div>
           <div><dt>Card-Specific</dt><dd>Fatigue stays tied to the individual card.</dd></div>
