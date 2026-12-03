@@ -1,10 +1,10 @@
 import {fail,text} from './engine.js';
 import {cardInvestment} from '../public/card-values.js';
 
-const HOUR=3600000, STEP=300000, OPEN=Number.MAX_SAFE_INTEGER;
+const HOUR=3600000, STEP=1000, LEGACY_STEP=300000, OPEN=Number.MAX_SAFE_INTEGER;
 const WORK_PER_FATIGUE=2*HOUR, REST_PER_FATIGUE=10*HOUR;
-const ROLL_RANGE=720000, FULL_HIT_THRESHOLD=62500;
-const FLOOR_CHANCE=FULL_HIT_THRESHOLD/ROLL_RANGE*.05;
+const RESTED_CHANCE=.0002, RESIDUAL_SHARE=.01, FLOOR_CHANCE=RESTED_CHANCE*RESIDUAL_SHARE;
+const LEGACY_FLOOR_CHANCE=62500/720000*.05;
 const finds={Pending:8,D:8,C:12,B:17,A:25,S:36,SS:47,SSS:63,Ubers:79,AG:100};
 const stages=['Tired','Sad','Miserable','Despaired','Agonized','Suicidal'];
 const prizeFor=(rarity,level)=>Math.round(finds[rarity]*(1+.12*(level-1)));
@@ -18,7 +18,7 @@ export function mineCondition(debt,level){
   const max=fatigueCapacity(level), fraction=Math.min(1,Math.max(0,debt/max));
   // A rested level-one card works two hours before showing its first fatigue badge.
   const status=fraction<1/24?'':stages[Math.min(5,Math.floor(fraction*5))];
-  return {debt,capacity:max,status,efficiency:Math.round((100-95*fraction)*10)/10};
+  return {debt,capacity:max,status,efficiency:Math.round((100*(1-fraction))*10)/10};
 }
 // The original release displayed Tired immediately. Retire that badge for those
 // shifts while keeping earned credits, underlying wear and the later stages intact.
@@ -39,31 +39,33 @@ function store(e,player,card,slot,debt,at=e.now()){
 const active=(e,player,card)=>e.one('SELECT * FROM mine_shifts WHERE player=? AND card=? AND ends=? AND retired=0',player,card,OPEN);
 const debtAt=(row,now,workPerFatigue=WORK_PER_FATIGUE)=>Math.min(fatigueCapacity(row.level),row.debt+Math.max(0,Math.min(row.ends,now)-row.segment)/workPerFatigue);
 // Tick cadence remains tied to the original assignment across enhancements.
-function schedule(row,workPerFatigue=WORK_PER_FATIGUE){
-  const anchor=row.start+Math.floor((row.segment-row.start)/STEP)*STEP;
-  const ramp=Math.ceil((row.segment-anchor+(fatigueCapacity(row.level)-row.debt)*workPerFatigue)/STEP);
-  return {anchor,ramp};
+function schedule(row,step=STEP,workPerFatigue=WORK_PER_FATIGUE){
+  const anchor=row.start+Math.floor((row.segment-row.start)/step)*step;
+  const ramp=Math.ceil((row.segment-anchor+(fatigueCapacity(row.level)-row.debt)*workPerFatigue)/step);
+  return {anchor,ramp,step};
 }
-function hitThreshold(row,at){
-  return Math.round(FULL_HIT_THRESHOLD*(1-.95*debtAt(row,at)/fatigueCapacity(row.level)));
+function chanceShare(row,at){
+  return 1-(1-RESIDUAL_SHARE)*debtAt(row,at)/fatigueCapacity(row.level);
 }
 function nextRollChance(row,now){
   const {anchor}=schedule(row);
   const next=Math.floor((now-anchor)/STEP)+1;
-  return 100*hitThreshold(row,anchor+(next-.5)*STEP)/ROLL_RANGE;
+  return 100*RESTED_CHANCE*chanceShare(row,anchor+(next-1)*STEP);
 }
 function drawRamp(e,row){
   const {anchor,ramp}=schedule(row), hits=[];
-  for(let n=1;n<=ramp;n++){
-    if(e.rand(ROLL_RANGE)<hitThreshold(row,anchor+(n-.5)*STEP))hits.push(n);
+  // Geometric gaps generate the successful rested rolls directly. Thinning those
+  // candidates by the fatigue at that second gives the same independent odds.
+  for(let n=gap(e,RESTED_CHANCE);n<=ramp;n+=gap(e,RESTED_CHANCE)){
+    if((e.rand(1000000)+.5)/1000000<chanceShare(row,anchor+(n-1)*STEP))hits.push(n);
   }
   return JSON.stringify(hits);
 }
 function gap(e,probability){
   return 1+Math.floor(Math.log1p(-(e.rand(10000000)+.5)/10000000)/Math.log1p(-probability));
 }
-function earned(e,row,now,{anchor,ramp}=schedule(row),floorChance=FLOOR_CHANCE){
-  const tick=Math.floor((Math.min(now,row.ends)-anchor)/STEP);
+function earned(e,row,now,{anchor,ramp,step}=schedule(row),floorChance=FLOOR_CHANCE){
+  const tick=Math.floor((Math.min(now,row.ends)-anchor)/step);
   let hits=JSON.parse(row.hits).filter(n=>n<=tick).length;
   if(tick>ramp){
     const tail=row.tail?JSON.parse(row.tail):{next:ramp+gap(e,floorChance),hits:0};
@@ -76,9 +78,16 @@ function earned(e,row,now,{anchor,ramp}=schedule(row),floorChance=FLOOR_CHANCE){
   return {hits,available:row.bank+(hits-row.claimed)*row.prize};
 }
 function startSegment(e,row,at,level,debt,bank,prize){
-  Object.assign(row,{level,debt,segment:at,bank,prize});
-  e.run('UPDATE mine_shifts SET segment=?,level=?,debt=?,bank=?,prize=?,hits=?,tail=NULL,claimed=0 WHERE player=? AND card=?',
-    at,level,debt,bank,prize,drawRamp(e,row),row.player,row.card);
+  Object.assign(row,{level,debt,segment:at,bank,prize,roll_ms:STEP,tail:null,claimed:0});
+  row.hits=row.ends<=at?'[]':drawRamp(e,row);
+  e.run('UPDATE mine_shifts SET segment=?,level=?,debt=?,bank=?,prize=?,hits=?,roll_ms=?,tail=NULL,claimed=0 WHERE player=? AND card=?',
+    at,level,debt,bank,prize,row.hits,STEP,row.player,row.card);
+}
+function prepareShift(e,row,now){
+  if(row.roll_ms===STEP)return;
+  const at=Math.min(now,row.ends,Math.max(row.segment,e.mineSecondsSince));
+  const bank=earned(e,row,at,schedule(row,LEGACY_STEP),LEGACY_FLOOR_CHANCE).available;
+  startSegment(e,row,at,row.level,debtAt(row,at),bank,row.prize);
 }
 export function installMine(e){
   e.run(`CREATE TABLE IF NOT EXISTS mine_shifts(
@@ -87,6 +96,7 @@ export function installMine(e){
     retired INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(player,card))`);
   e.run('CREATE TABLE IF NOT EXISTS mine_wear(player TEXT NOT NULL,card TEXT NOT NULL,slot INTEGER NOT NULL,debt REAL NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(player,card,slot))');
   const cols=new Set(e.all('PRAGMA table_info(mine_shifts)').map(c=>c.name));
+  if(!cols.has('roll_ms'))e.run('ALTER TABLE mine_shifts ADD COLUMN roll_ms INTEGER NOT NULL DEFAULT 300000');
   if(!cols.has('segment'))e.tx(()=>{
     if(!cols.has('tail')){
       e.run('ALTER TABLE mine_shifts ADD COLUMN tail TEXT');
@@ -103,7 +113,7 @@ export function installMine(e){
         if(e.one('SELECT 1 FROM inventory WHERE player=? AND card=? AND acquired_at<=?',row.player,row.card,end))store(e,row.player,row.card,0,debt,end);
         continue;
       }
-      const {available}=earned(e,row,end,{anchor:row.start,ramp:288},.005),rarity=e.catalogStore.card(row.card)?.rarity;
+      const {available}=earned(e,row,end,{anchor:row.start,ramp:288,step:LEGACY_STEP},.005),rarity=e.catalogStore.card(row.card)?.rarity;
       startSegment(e,row,end,row.level,debt,available,prizeFor(rarity||'D',row.level));
     }
     e.run("INSERT OR IGNORE INTO settings(key,value) VALUES('mine-balance-v2',?)",e.now());
@@ -115,12 +125,17 @@ export function installMine(e){
     // Settle existing rolls at the previous rate, preserving unpaid credits and wear.
     for(const row of e.all('SELECT * FROM mine_shifts WHERE retired=0')){
       const at=Math.min(now,row.ends);
-      const bank=earned(e,row,at,schedule(row,HOUR),1/288).available;
+      const bank=earned(e,row,at,schedule(row,LEGACY_STEP,HOUR),1/288).available;
       startSegment(e,row,at,row.level,debtAt(row,at,HOUR),bank,row.prize);
     }
     e.run("INSERT INTO settings(key,value) VALUES('mine-balance-v2',?)",now);
     e.mineBalanceSince=now;
   });
+  // Use one cutover for all players. Convert each old shift on first access so
+  // deployment cost does not grow with the number of active or offline miners.
+  const seconds=e.one("SELECT value FROM settings WHERE key='mine-second-rolls'");
+  e.mineSecondsSince=seconds?Number(seconds.value):e.now();
+  if(!seconds)e.run("INSERT INTO settings(key,value) VALUES('mine-second-rolls',?)",e.mineSecondsSince);
   const stop="UPDATE mine_shifts SET ends=min(ends,max(start,CAST(unixepoch('subsec')*1000 AS INTEGER))) WHERE player=OLD.player AND card=OLD.card AND retired=0 AND ends="+OPEN+";";
   e.run('CREATE TRIGGER IF NOT EXISTS mine_base_removed AFTER DELETE ON inventory BEGIN '+stop+' END');
   e.run('CREATE TRIGGER IF NOT EXISTS mine_base_replaced AFTER UPDATE OF level ON inventory WHEN NEW.level<OLD.level BEGIN '+stop+' END');
@@ -128,10 +143,17 @@ export function installMine(e){
   e.run('CREATE TRIGGER IF NOT EXISTS mine_spares_removed AFTER UPDATE OF copies ON inventory WHEN NEW.copies<OLD.copies BEGIN DELETE FROM mine_wear WHERE player=OLD.player AND card=OLD.card AND slot>=NEW.copies; END');
 }
 function slotsFor(e,player){return e.player(player).donator?5:3;}
+function rollsWorked(row,now,cutover){
+  const elapsed=Math.max(0,Math.min(now,row.ends)-row.start);
+  const legacyTime=Math.max(0,Math.min(elapsed,cutover-row.start));
+  return Math.floor(legacyTime/LEGACY_STEP)+Math.floor(elapsed/STEP)-Math.floor(legacyTime/STEP);
+}
 export function mineView(e,player){
   e.assertAccountUnlocked(player);
   const now=e.now(),rows=e.all('SELECT * FROM mine_shifts WHERE player=? AND retired=0 ORDER BY start,card',player);
+  for(const row of rows)prepareShift(e,row,now);
   const shifts=rows.map(row=>({card:row.card,start:row.start,level:row.level,working:row.ends===OPEN,prize:row.prize,
+    rolls:rollsWorked(row,now,e.mineSecondsSince),
     nextRollChance:row.ends===OPEN?nextRollChance(row,now):null,
     available:earned(e,row,now).available,...shiftCondition(debtAt(row,now),row.level,row.start)}));
   const resting=e.all('SELECT w.card,w.debt,w.at,i.level,coalesce(s.start,w.at) AS start FROM mine_wear w JOIN inventory i ON i.player=w.player AND i.card=w.card LEFT JOIN mine_shifts s ON s.player=w.player AND s.card=w.card AND s.ends=w.at WHERE w.player=? AND w.slot=0 AND w.at+w.debt*?>?',player,REST_PER_FATIGUE,now)
@@ -171,6 +193,7 @@ export function addListingMineStatus(e, listings) {
   }
 }
 function settleShift(e,row,now,recall){
+  prepareShift(e,row,now);
   const {available,hits}=earned(e,row,now);
   if(recall&&row.ends===OPEN)store(e,row.player,row.card,0,debtAt(row,now));
   if(available||recall){
@@ -195,13 +218,13 @@ export function changeMine(e,player,b){
       const rarity = cards.get(card)?.rarity;
       if (!Object.hasOwn(finds, rarity)) return [];
       const debt = resting.get(card)?.debt || 0;
-      // Sum the linear decline across five-minute roll midpoints, then the 5% floor.
+      // Sum the chance at the start of each second, including the residual chance at full fatigue.
       const ticks = 12 * HOUR / STEP;
       const capacity = fatigueCapacity(level);
       const wearPerRoll = STEP / WORK_PER_FATIGUE;
-      const declining = Math.max(0, Math.min(ticks, Math.floor((capacity - debt) / wearPerRoll + .5)));
-      const meanDebt = debt + declining * wearPerRoll / 2;
-      const effectiveRolls = declining * (1 - .95 * meanDebt / capacity) + (ticks - declining) * .05;
+      const declining = Math.max(0, Math.min(ticks, Math.ceil((capacity - debt) / wearPerRoll)));
+      const meanDebt = debt + (declining - 1) * wearPerRoll / 2;
+      const effectiveRolls = declining * (1 - (1 - RESIDUAL_SHARE) * meanDebt / capacity) + (ticks - declining) * RESIDUAL_SHARE;
       return [{card, yield: prizeFor(rarity, level) * effectiveRolls}];
     }).sort((a,b) => b.yield - a.yield || a.card.localeCompare(b.card));
     const picks = ranked.slice(0, free);
@@ -226,7 +249,7 @@ export function changeMine(e,player,b){
     if(!stock||!Object.hasOwn(finds,rarity))fail('Choose an owned card from your collection.');
     const debt=stored(e,player,card,0),level=stock.level,prize=prizeFor(rarity,level),start=Math.max(now,(row?.start||0)+1);
     const hits=drawRamp(e,{start,segment:start,ends:OPEN,level,debt});
-    e.run('INSERT OR REPLACE INTO mine_shifts(player,card,start,ends,level,prize,hits,segment,debt) VALUES(?,?,?,?,?,?,?,?,?)',player,card,start,OPEN,level,prize,hits,start,debt);
+    e.run('INSERT OR REPLACE INTO mine_shifts(player,card,start,ends,level,prize,hits,segment,debt,roll_ms) VALUES(?,?,?,?,?,?,?,?,?,?)',player,card,start,OPEN,level,prize,hits,start,debt,STEP);
     store(e,player,card,0,0);
     return {message:'Card assigned to the mine.'};
   }
@@ -278,6 +301,7 @@ export function enhanceMineCard(e,player,card,item,cost){
   const spares=e.all('SELECT debt,at FROM mine_wear WHERE player=? AND card=? AND slot>=? AND slot<?',player,card,item.copies-cost,item.copies);
   const debt=Math.min(fatigueCapacity(item.level+1),cardWear(e,player,card,'card',item.copies)+spares.reduce((sum,s)=>sum+recover(e,s.debt,s.at),0));
   if(row){
+    prepareShift(e,row,e.now());
     const level=item.level+1,prize=prizeFor(e.catalogStore.card(card).rarity,level);
     startSegment(e,row,e.now(),level,debt,earned(e,row,e.now()).available,prize);
   }else if(debt)store(e,player,card,0,debt);

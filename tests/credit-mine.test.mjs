@@ -7,9 +7,11 @@ import {changeMine,mineView,mineCondition,cardWear,installMine,receiveMineCard} 
 const hour=3600000;
 function fixture(startTime=Date.now()){
   const db=new DatabaseSync(':memory:');let now=startTime,roll=0;
+  // Repeatable candidate every 300 seconds; the acceptance draw is independent.
+  const gapDraw=Math.floor(-Math.expm1(299.5*Math.log1p(-.0002))*10000000);
   const e=new Engine((sql,...args)=>db.prepare(sql).all(...args),fn=>{
     db.exec('BEGIN');try{const result=fn();db.exec('COMMIT');return result;}catch(err){db.exec('ROLLBACK');throw err;}
-  },()=>now,()=>roll);
+  },()=>now,range=>range===10000000?gapDraw:roll);
   e.host('players',{players:[{id:'a',name:'Alice'},{id:'b',name:'Bee'}]});
   const cards=Array.from({length:6},(_,i)=>({id:'community-mine'+i,name:'Miner '+i,kind:'character',fixedRarity:'AG'}));
   e.host('catalog',{cards});
@@ -38,10 +40,10 @@ test('working fatigue increases continuously, resting takes five times as long a
   assert.equal(act('collect',0,{start},'first').credits,600);
   assert.equal(act('collect',0,{start},'first').credits,600);
   assert.equal(act('collect',0,{start}).credits,0);
-  advance(23.5*hour);assert.equal(read().efficiency,52.5);
-  advance(24*hour);assert.equal(read().status,'Suicidal');assert.equal(read().efficiency,5);
+  advance(23.5*hour);assert.equal(read().efficiency,50);
+  advance(24*hour);assert.equal(read().status,'Suicidal');assert.equal(read().efficiency,0);
   advance(2*hour);assert.equal(read().working,true);
-  assert.equal(act('recall',0,{start}).credits,(50*12-6)*100);
+  assert.equal(act('recall',0,{start}).credits,(48*12-6)*100);
   advance(40*hour);assert.equal(view().resting[0].debt,20);
   assert.equal(view().resting[0].readyAt,e.now()+200*hour);
   act('assign',0);assert.equal(read().debt,20);
@@ -52,7 +54,7 @@ test('working fatigue increases continuously, resting takes five times as long a
 test('a 27-minute unattended shift keeps its original rolls and fatigue across a worker restart',()=>{
   const {e,act,advance,view,setRoll}=fixture();
   setRoll(0);act('assign',0);
-  setRoll(719999);act('assign',1);
+  e.rand=n=>n-1;act('assign',1);
   advance(27*60000);
   const before=view().shifts;
   assert.deepEqual(before.map(s=>s.available),[500,0]);
@@ -63,16 +65,16 @@ test('a 27-minute unattended shift keeps its original rolls and fatigue across a
   assert.equal(view().shifts[0].available,0);
   assert.equal(view().shifts[0].efficiency,before[0].efficiency);
 });
-test('each card shows its next five-minute odds and the actual payout for its level',()=>{
+test('each card shows its next second’s odds and the actual payout for its level',()=>{
   const {e,act,advance,view}=fixture();
   act('assign',0);
-  assert.ok(Math.abs(view().shifts[0].nextRollChance-62448/720000*100)<1e-12);
+  assert.ok(Math.abs(view().shifts[0].nextRollChance-.02)<1e-12);
   advance(24*hour);act('assign',1);
   const [worn,fresh]=view().shifts;
   assert.ok(worn.nextRollChance<fresh.nextRollChance);
   assert.equal(worn.prize,100);
   advance(24*hour);
-  assert.ok(Math.abs(view().shifts[0].nextRollChance-100*3125/720000)<1e-12);
+  assert.ok(Math.abs(view().shifts[0].nextRollChance-.0002)<1e-12);
   e.action('a','list-card',{card:worn.card,variant:'card',venue:'shop',price:1});
   assert.equal(view().shifts[0].nextRollChance,null);
 });
@@ -109,19 +111,24 @@ test('legacy shifts retire their Tired badge while working and resting, retainin
   assert.equal(view().resting[0].status,'');
   act('assign',0);assert.equal(view().shifts[0].status,'Tired');
 });
-test('full-efficiency AG averages 2500 per day, with a 1906.25 first-day mean and 125 at the floor',()=>{
-  const {act,view,setRoll,e}=fixture();
-  // Roll at the boundaries of the actual first and 288th five-minute checks.
-  for(const [card,roll,expectedHits] of [[0,62447,1],[1,62448,0],[2,32863,288]]){
-    setRoll(roll);act('assign',card);
-    const hits=JSON.parse(e.one('SELECT hits FROM mine_shifts WHERE card=?','community-mine'+card).hits);
-    assert.equal(hits.filter(t=>t<=288).length,expectedHits);
-  }
-  const reward=view().shifts[0].prize;
-  assert.equal(reward*288*62500/720000,2500);
-  const firstDay=Array.from({length:288},(_,i)=>reward*62500/720000*(1-.95*(i+.5)/576));
-  assert.ok(Math.abs(firstDay.reduce((sum,n)=>sum+n,0)-1906.25)<1e-8);
-  assert.equal(reward*288*62500/720000*.05,125);
+test('second rolls have the rested, halfway and exhausted odds and skip losing seconds',()=>{
+  const {act,view,advance,e}=fixture();
+  let calls=0;
+  e.rand=n=>{calls++;return n===10000000?5000000:0;}; // median waiting time: 3,466 seconds
+  act('assign',0);
+  assert.ok(calls<110); // schedule the entire 48-hour ramp with about 100 draws
+  const read=()=>view().shifts[0];
+  const reward=read().prize;
+  assert.equal(reward*86400*read().nextRollChance/100,1728);
+  advance(3465999);assert.equal(read().available,0);
+  advance(1);assert.equal(read().available,100);
+  advance(24*hour-3466000);assert.ok(Math.abs(read().nextRollChance-.0101)<1e-12);
+  advance(24*hour);assert.equal(read().efficiency,0);
+  assert.ok(Math.abs(reward*86400*read().nextRollChance/100-17.28)<1e-8);
+  assert.equal(read().rolls,172800);
+  const bank=act('collect',0,{start:read().start}).credits;
+  assert.ok(bank>0);
+  e.rand=()=>0;advance(1000);assert.equal(read().available,100);
   assert.deepEqual([0,1,5,10,15,20,24].map(f=>mineCondition(f,1).status),
     ['','Tired','Sad','Miserable','Despaired','Agonized','Suicidal']);
   assert.equal(mineCondition(1,2).status,'');
@@ -134,7 +141,8 @@ test('enhancing an assigned base keeps debt, original tick cadence and credits a
   e.action('a','enhance',{card,expectedLevel:1,enhancementRevision:3});
   const next=view().shifts[0];assert.equal(next.level,2);assert.equal(next.debt,prior.debt);assert.equal(next.capacity,30);
   assert.ok(next.efficiency>prior.efficiency);assert.equal(next.available,prior.available);assert.equal(next.start,start);
-  advance(180000);assert.equal(act('collect',0,{start}).credits,prior.available+112);
+  advance(299999);assert.equal(view().shifts[0].available,prior.available);
+  advance(1);assert.equal(act('collect',0,{start}).credits,prior.available+112);
 });
 test('a marketplace sale transfers a worn base, its fresh spare stays behind, and escrow recovers slowly',()=>{
   const {e,act,advance,view}=fixture(),card='community-mine0';
@@ -222,6 +230,28 @@ test('rebalance banks old finds once and honors pre-change rest in inventory and
   assert.equal(cardWear(e,'b',card,'card',1),6);
 });
 
+test('five-minute shifts bank past finds at one cutover even when an offline player returns later',()=>{
+  const {act,e,advance,view}=fixture();
+  const start=e.now();
+  act('assign',0);act('assign',1);
+  // Recreate two stored five-minute plans with a claimed hit and a pending bank.
+  e.run("UPDATE mine_shifts SET roll_ms=300000,hits='[1,2,4,5,6]',claimed=1,bank=11,tail=NULL");
+  e.run("UPDATE mine_shifts SET ends=? WHERE card='community-mine1'",start+10*60000);
+  advance(20*60000+500);
+  e.run("DELETE FROM settings WHERE key='mine-second-rolls'");installMine(e);
+  const cutover=e.now();
+  advance(5*60000);
+  const [active,stopped]=view().shifts;
+  assert.equal(e.mineSecondsSince,cutover);
+  assert.equal(active.available,311); // 211 banked + first successful second-plan draw
+  assert.equal(active.rolls,304);
+  assert.equal(active.debt,(e.now()-start)/(2*hour));
+  assert.equal(stopped.available,111);
+  assert.equal(stopped.rolls,2);
+  installMine(e);assert.deepEqual(view().shifts,[active,stopped]);
+  assert.equal(act('collect-all',0).credits,422);
+  assert.equal(act('collect-all',0).credits,0);
+});
 test('collection badges follow the working base, its recovery, and the new owner after a sale',()=>{
   const {e,act,advance,view}=fixture(),card='community-mine0';
   const status=player=>{

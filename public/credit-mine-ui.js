@@ -36,7 +36,7 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
         return `<article class="mine-worker" data-mood="${s.working?e(s.status):'Off duty'}"><div class="mine-portrait">${image({...c,image:stock?.portrait||c.image})}
           ${badge?`<strong class="mine-status">${e(badge)}</strong>`:''}</div>
           <div class="mine-worker-info"><h3>${e(c.name)}</h3><small>${e(c.rarity||'')} · Lv. ${s.level>=MAX_CARD_LEVEL?'Max':s.level}</small>
-          ${s.working?`<div class="mine-eff"><span>Efficiency</span><b>${s.efficiency}%</b></div><progress class="mine-meter" aria-label="Mining efficiency" max="100" value="${s.efficiency}"></progress><div class="mine-rates">${Number.isFinite(s.nextRollChance)?`<span>Next roll chance <b>${s.nextRollChance.toFixed(2)}%</b></span>`:''}<span>Credits per find <b>${s.prize.toLocaleString()}</b></span></div><small>${duration(data.now-s.start)} worked · ${Math.floor(Math.max(0,data.now-s.start)/300000)} rolls</small>`:'<p>Ready to collect</p>'}
+          ${s.working?`<div class="mine-eff"><span>Efficiency</span><b>${s.efficiency}%</b></div><progress class="mine-meter" aria-label="Mining efficiency" max="100" value="${s.efficiency}"></progress><div class="mine-rates">${Number.isFinite(s.nextRollChance)?`<span>Chance per second <b>${s.nextRollChance.toFixed(4)}%</b></span>`:''}<span>Credits per find <b>${s.prize.toLocaleString()}</b></span></div><small>${duration(data.now-s.start)} worked · ${Number(s.rolls || 0).toLocaleString()} rolls</small>`:'<p>Ready to collect</p>'}
           <strong>✦ ${s.available.toLocaleString()} credits</strong></div>
           <div class="mine-actions"><button class="button" data-op="collect" data-card="${e(s.card)}" ${s.working&&!s.available?'disabled':''}>Collect</button>
           ${s.working?`<button class="text-button" data-card="${e(s.card)}" data-op="recall" title="Collect this card’s credits and return it to your inventory">Recall</button>`:''}</div></article>`;
@@ -49,10 +49,10 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
         ${data.shifts.length?`<div class="mine-grid" data-slots="${data.slots}">${data.shifts.map(worker).join('')}</div>`:'<p class="subtext">Your crew is off duty.</p>'}
         <details class="mine-guide"><summary>Shift details</summary>
         <dl class="mine-shift-rules">
-          <div><dt>Earnings</dt><dd>Cards roll for credits every 5 minutes (8.68% chance when fully rested).</dd></div>
-          <div><dt>Scaling</dt><dd>Higher rarity and level yield more credits per find. A level 1 AG averages ~1,906 credits in the first 24 hours.</dd></div>
+          <div><dt>Earnings</dt><dd>Cards roll for credits every second (0.02% chance when fully rested).</dd></div>
+          <div><dt>Scaling</dt><dd>Higher rarity and level yield more credits per find. A level 1 AG averages ~1,300 credits in the first 24 hours.</dd></div>
           <div><dt>Collection</dt><dd>Collect All pays out your crew and keeps cards mining. Recall collects a card’s earnings and returns it to inventory.</dd></div>
-          <div><dt>Fatigue</dt><dd>Efficiency drops over time, hitting a 5% floor after 48 hours for a level 1 card.</dd></div>
+          <div><dt>Fatigue</dt><dd>Efficiency drops over time, reaching 0% after 48 hours for a level 1 card. Even at 0% efficiency, each second has a 0.0002% chance of a find.</dd></div>
           <div><dt>Leveling</dt><dd>Each extra level adds 12 more working hours before hitting the efficiency floor.</dd></div>
           <div><dt>Recovery</dt><dd>5 hours of rest undoes 1 hour of work.</dd></div>
           <div><dt>Card-Specific</dt><dd>Fatigue stays tied to the individual card.</dd></div>
@@ -106,10 +106,10 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
         const shift=data.shifts.find(s=>s.card===button.dataset.card);
         if(shift)await execute('credit-mine',{op:button.dataset.op,card:shift.card,start:shift.start});
       };
-      // Refresh at the next potential find, even if the tab was idle for most of the shift.
-      const next=Math.min(...data.shifts.filter(s=>s.working).map(s=>300000-(data.now-s.start)%300000),
+      // Mining runs offline. Batch display refreshes and reload when a hidden tab resumes.
+      const next=Math.min(data.shifts.some(s=>s.working)?60000:Infinity,
         ...data.resting.map(s=>Math.min(60000,s.readyAt-data.now)));
-      if(Number.isFinite(next))timer=setTimeout(()=>{if(root.isConnected)void load();},Math.max(1000,next+150));
+      if(Number.isFinite(next))timer=setTimeout(()=>{if(root.isConnected&&!document.hidden)void load();},Math.max(1000,next+150));
     }catch(err){
       if(root.isConnected&&request===sequence){
         body.innerHTML=`<p role="alert">${e(err.message)} <button class="text-button">Retry</button></p>`;
