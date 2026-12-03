@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## One-credit mine finds
+
+Runtime `da1fd4e` is live on amqtours-gatcha, Worker version `231c00da-b0a1-41b0-b2a6-73a009731353`. Each successful find pays one credit. A fully rested level 1 AG has a 2.5% chance per second, falling to 0.025% at zero efficiency. Active shifts preserve earlier earnings and fatigue through the transition.
+
+All 781 tests passed. Desktop and mobile checks verified the rate display. Production returned the mine page, served the verified UI asset and required sign-in at the mine API.
+
 ## Per-second mining
 
 Runtime `735ab1a` and the pending pack-dialog fix are live on amqtours-gatcha, Worker version `1211e0a3-bcb9-448f-b696-146113d4d0c3`. One-second mine odds range from 0.02% fully rested to 0.0002% at zero efficiency. The server samples candidate finds in batches and preserves prior earnings, fatigue, and claimed payouts when an existing shift crosses the cutover.

@@ -14,7 +14,7 @@ All multiplayer song selection uses anime, eligible song type, then recording. R
 
 ## Aoji Credit Mine
 
-Each full second is a mining opportunity. The chance decreases linearly from 0.02% at full efficiency to a residual 0.0002% at 0% efficiency. A level 1 AG pays 100 credits per find, averaging 1,728 credits per full-efficiency day or about 1,300 credits in its first continuous day. One fatigue point accrues per two hours worked and recovers per ten hours off duty, including escrow. Level 1 reaches 0% efficiency after 48 hours, and each additional level adds 12 working hours. Auto-assign projects earnings over the next 12 hours using the same curve. Offline finds use sampled gaps, and pre-cutover earnings are carried forward on first settlement.
+Each full second is a mining opportunity. Every find earns one credit. Rarity and level scale the chance per second. A level 1 AG ranges from 2.5% fully rested to 0.025% exhausted, averaging 2,160 credits per full-efficiency day or about 1,625 credits in its first continuous day. Each card retains 1% of its rested chance when exhausted. One fatigue point accrues per two hours worked and recovers per ten hours off duty, including escrow. Level 1 reaches 0% efficiency after 48 hours, and each additional level adds 12 working hours. Auto-assign projects earnings over the next 12 hours using the same curve. Offline finds use sampled gaps, and pre-cutover earnings are carried forward on first settlement.
 
 ## Applications and Addresses
 
