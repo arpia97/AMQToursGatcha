@@ -210,7 +210,7 @@ test('a paid auction transfers fatigue to the bidder and lets the seller collect
   assert.equal(cardWear(e,'b',card,'card',1),1.6);
   assert.equal(act('collect',0,{start},'settled').credits,48);
   assert.equal(act('collect',0,{start},'settled').credits,48);
-  assert.equal(e.one("SELECT count(*) AS n FROM ledger WHERE player='a' AND reason='Aoji Credit Mine'").n,1);
+  assert.equal(e.one("SELECT count(*) AS n FROM ledger WHERE player='a' AND reason='Credit Mine'").n,1);
 });
 test('a higher-level acquisition preserves the former working base as worn spares and keeps fresh copies separate',()=>{
   const {act,e,advance}=fixture(),card='community-mine0';

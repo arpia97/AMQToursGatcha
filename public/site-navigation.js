@@ -5,7 +5,7 @@ export const SITE_ROUTES = [
   ["profile", "My Profile"],
   ["shop", "Shop"],
   ["music", "Music"],
-  ["mine", "Aoji Credit Mine"],
+  ["mine", "Credit Mine"],
   ["pickems", "Pick’ems"],
   ["fusion", "Card Alchemy"],
   ["arcade", "Pachinko"],

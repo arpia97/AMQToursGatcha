@@ -12,7 +12,7 @@ function duration(ms){
 
 export async function mountCreditMine({root,state,demo,api,execute,escape:e,cardBy,image,cardHTML,modal}){
   root.className='credit-mine';
-  root.innerHTML=`<header class="mine-hero"><div><h1>Aoji Credit Mine</h1>
+  root.innerHTML=`<header class="mine-hero"><div><h1>Credit Mine</h1>
     <p>Purge your capitalist enemies and sentence them to revolutionary labor in the coal mines as a sign of absolute devotion to the Supreme Leader.</p></div><img class="mine-aoji" src="aoji-miner.webp" width="420" height="404" alt=""></header><section class="mine-crew"></section>`;
   const body=root.querySelector('.mine-crew');
   if(demo||!state.me){

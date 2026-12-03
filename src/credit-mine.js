@@ -290,7 +290,7 @@ export function changeMine(e,player,b){
     const shifts=e.all('SELECT * FROM mine_shifts WHERE player=? AND retired=0',player);
     let credits=0;
     for(const shift of shifts)credits+=settleShift(e,shift,now,b.op==='recall-all'||shift.ends!==OPEN);
-    if(credits)e.wallet(player,credits,'Aoji Credit Mine',true);
+    if(credits)e.wallet(player,credits,'Credit Mine',true);
     return {credits,message:credits.toLocaleString()+' credits collected.'};
   }
   const card=text(b.card,100);
@@ -310,7 +310,7 @@ export function changeMine(e,player,b){
   if(!row||row.retired||b.start!==row.start)fail('This shift has already changed.',409);
   const recall=b.op==='recall'||row.ends!==OPEN;
   const available=settleShift(e,row,now,recall);
-  if(available)e.wallet(player,available,'Aoji Credit Mine',true);
+  if(available)e.wallet(player,available,'Credit Mine',true);
   return {credits:available,message:recall?'Shift ended · '+available+' credits collected.':available+' credits collected.'};
 }
 // Inventory stacks consist of one enhanced base (slot zero) and ordinary spares.
