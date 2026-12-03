@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Song audio, browsing, quiz scores, wishlist alerts and mine assignment
+
+Runtime `8cd635e` is live on amqtours-gatcha, version `23173a8c-0fd2-4f3a-97ad-f29a353d23dc`. Both apps offer opt-in song volume normalization. Passive refresh retains the active song panel and its query and page. Published ranked quizzes show a desktop sidebar during play. New song listings, auctions and trades deliver wishlist alerts with song metadata. Mine auto-assign ranks empty-slot candidates by expected twelve-hour earnings.
+
+All 778 tests passed, along with syntax checks and the Worker dry build. Local Chrome verified real audio normalization, restoration of the original volume and a filtered page-two refresh. Live verification covered both app entry points, the public quiz API, and the deployed settings, playback, quiz, song browsing, inbox and mine modules. Economic mutations were exercised in disposable local databases.
+
 ## Quiz playback and answer confirmation
 
 Runtime commit 5e49c07 is deployed to amqtours-gatcha as Worker version 333fd08e-8c84-492e-ba41-40112d793356. The shared solo quiz player waits for the selected sample to buffer and start playback before arming the guess deadline. A slow answer POST can be retried with the same key even if the progress read also stalls. Failed confirmation preserves the original answer for manual retry.

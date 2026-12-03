@@ -14,7 +14,7 @@ All multiplayer song selection uses anime, eligible song type, then recording. R
 
 ## Aoji Credit Mine (local draft)
 
-Each five-minute roll has a 25/288 full-efficiency chance to find credits. A level 1 AG pays 100 credits per find for a 2,500-credit full-efficiency daily benchmark. One fatigue point accrues per two hours worked and recovers per ten hours off duty, including escrow. Level 1 reaches 5% efficiency after 48 hours, and each additional level adds 12 working hours. A fresh level 1 AG averages 1,906.25 credits during its first continuous day.
+Each five-minute roll has a 25/288 full-efficiency chance to find credits. A level 1 AG pays 100 credits per find for a 2,500-credit full-efficiency daily benchmark. One fatigue point accrues per two hours worked and recovers per ten hours off duty, including escrow. Level 1 reaches 5% efficiency after 48 hours, and each additional level adds 12 working hours. A fresh level 1 AG averages 1,906.25 credits during its first continuous day. Auto-assign fills free slots by projected earnings over 12 hours, accounting for level, rarity, current fatigue and the efficiency floor.
 
 ## Applications and Addresses
 
