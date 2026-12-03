@@ -730,7 +730,7 @@ export function createQuizUI({
       e(q.name) + '</h2><div class="quiz-disc" aria-hidden="true"></div>' +
       (q.cover ? '<img class="quiz-artist-cover" alt="" src="' + e(q.cover) + '">' : '') + '</header>';
   }
-  const hasSideBoard=()=>!!run && !run.finished && !run.preview && !isYear() && !!activeQuiz()?.published;
+  const hasSideBoard=()=>(gachaLayout || !!run) && !run?.finished && !run?.preview && !isYear() && !!activeQuiz()?.published;
   const sideKey=()=>JSON.stringify([selected,run?.id,getState().me?.id,friendsOnly]);
   function sideHTML(){
     return leaderboardHTML(sideBoard?.key===sideKey()?sideBoard.data:{loading:true},roundCount(),false,true);

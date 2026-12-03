@@ -19,6 +19,7 @@ function fixture(
     readyFailures = 0,
     saved = null,
     published = 0,
+    gachaLayout = false,
     leaderboardRows = [],
     leaderboardMe = null,
     audioCache,
@@ -247,6 +248,7 @@ function fixture(
   };
   ui = createQuizUI({
     api,
+    gachaLayout,
     animeTitle,
     prepareTitles,
     yearTab,
@@ -1643,4 +1645,19 @@ test('published quiz gameplay shows an inline leaderboard and reuses it between 
   f.ui.mount();f.ui.mount();
   assert.match(f.ui.render(),/data-side-board/);
   assert.equal(f.calls.filter(c=>c.path.startsWith('quiz-leaderboard?')).length,1);
+});
+
+test('published quiz lobby loads the sidebar before starting and keeps the mobile leaderboard button',async t=>{
+  const f=fixture(t,{published:1,gachaLayout:true,leaderboardRows:[{id:'player',name:'Ranked Player',best:17,durationMs:35000}]});
+  await f.ui.load();
+  await f.ui.click(f.button('data-quiz-open','q'));
+  f.ui.mount();
+  await flush();
+  const html=f.ui.render();
+  assert.match(html,/Quiz Lobby/);
+  assert.match(html,/quiz-with-sidebar/);
+  assert.match(html,/data-side-board[\s\S]*Ranked Player/);
+  assert.match(html,/data-quiz-leaderboard="q"/);
+  assert.equal(f.calls.filter(c=>c.path.startsWith('quiz-leaderboard?')).length,1);
+  assert.equal(f.audios.length,0);
 });
