@@ -1,8 +1,14 @@
 # Shared Status and Handoff
 
+## Per-second mining
+
+Runtime `735ab1a` and the pending pack-dialog fix are live on amqtours-gatcha, Worker version `1211e0a3-bcb9-448f-b696-146113d4d0c3`. One-second mine odds range from 0.02% fully rested to 0.0002% at zero efficiency. The server samples candidate finds in batches and preserves prior earnings, fatigue, and claimed payouts when an existing shift crosses the cutover.
+
+All 779 tests passed, along with syntax checks and the Worker dry build. Local Chrome verified the mine rates at desktop and mobile widths; live read-only checks verified the mine route, both changed feature assets and the mine API sign-in requirement.
+
 ## Card and song pack interactions
 
-Local runtime `be7cd61` keeps the pack results available during item actions. Closing Collectors, a playlist picker, or a listing form returns to the same page and scroll position. The song receipt updates its controls after protection, listing, and sale. The release is awaiting deployment.
+Runtime `be7cd61` keeps the pack results available during item actions. Closing Collectors, a playlist picker, or a listing form returns to the same page and scroll position. The song receipt updates its controls after protection, listing, and sale. It shipped with the per-second mining update.
 
 All 30 focused tests, syntax checks and the Worker dry build passed. At desktop and mobile widths, local Chrome exercised second-page card and song interactions against disposable data, including a late Collectors response and a single purchase per opening.
 

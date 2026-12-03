@@ -12,9 +12,9 @@ Any active paid Patreon tier on the AMQ Tours campaign qualifies the linked AMQ 
 
 All multiplayer song selection uses anime, eligible song type, then recording. Random and Unwatched slots apply lobby filters before drawing. Watched draws use the mode’s existing anime weights and custom quotas. Within each selected anime, choose uniformly among eligible OP, ED and IN types, then uniformly among distinct recordings of the chosen type. Apply this rule to Watched slots in Mixed lobbies, repeat-show draws and replacement songs.
 
-## Aoji Credit Mine (local draft)
+## Aoji Credit Mine
 
-Each five-minute roll has a 25/288 full-efficiency chance to find credits. A level 1 AG pays 100 credits per find for a 2,500-credit full-efficiency daily benchmark. One fatigue point accrues per two hours worked and recovers per ten hours off duty, including escrow. Level 1 reaches 5% efficiency after 48 hours, and each additional level adds 12 working hours. A fresh level 1 AG averages 1,906.25 credits during its first continuous day. Auto-assign fills free slots by projected earnings over 12 hours, accounting for level, rarity, current fatigue and the efficiency floor.
+Each full second is a mining opportunity. The chance decreases linearly from 0.02% at full efficiency to a residual 0.0002% at 0% efficiency. A level 1 AG pays 100 credits per find, averaging 1,728 credits per full-efficiency day or about 1,300 credits in its first continuous day. One fatigue point accrues per two hours worked and recovers per ten hours off duty, including escrow. Level 1 reaches 0% efficiency after 48 hours, and each additional level adds 12 working hours. Auto-assign projects earnings over the next 12 hours using the same curve. Offline finds use sampled gaps, and pre-cutover earnings are carried forward on first settlement.
 
 ## Applications and Addresses
 
