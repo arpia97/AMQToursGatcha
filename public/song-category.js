@@ -4,8 +4,8 @@ import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from
 import {minimumBid} from './community-market-rules.js';
 
 export const itemKinds=[['character','Characters'],['seiyuu','Seiyuus'],['both','Both'],['song','Song']];
-export function songPanel(section,owner='',escape=String){
-  return `<section data-song-panel="${escape(section)}" data-owner="${escape(owner)}" aria-label="Songs"></section>`;
+export function songPanel(section,owner='',escape=String,toolbar=''){
+  return `<section data-song-panel="${escape(section)}" data-owner="${escape(owner)}" aria-label="Songs">${toolbar ? toolbar + '<div data-song-page aria-live="polite"></div>' : ''}</section>`;
 }
 export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
   const section=root.dataset.songPanel,owner=root.dataset.owner;
@@ -14,7 +14,11 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
   if(!me&&!profile){root.innerHTML='<p class="notice">Sign in to browse song listings.</p>';return;}
   if(shop)return mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSong});
   let page=1,query='',version=0,items=[],libraryVersion='';
-  root.innerHTML=(profile||selling?'<label class="song-category-search"><input class="search" type="search" placeholder="Search song, artist or anime…" aria-label="Search songs"></label>':'')+'<div data-song-page aria-live="polite"></div>';
+  if (!root.querySelector('[data-song-page]')) {
+    const search = profile || selling
+      ? '<label class="song-category-search"><input class="search" type="search" placeholder="Search song, artist or anime…" aria-label="Search songs"></label>' : '';
+    root.innerHTML = search + '<div data-song-page aria-live="polite"></div>';
+  }
   const input=root.querySelector('input[type=search]');
   const results=root.querySelector('[data-song-page]');
   function action(op,label,index){

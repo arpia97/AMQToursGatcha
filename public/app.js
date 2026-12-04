@@ -7,7 +7,7 @@ import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=featured-playlist';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js';
-import {itemKinds,songPanel,mountSongPanel} from './song-category.js';
+import {itemKinds,songPanel,mountSongPanel} from './song-category.js?v=collection-toolbar';
 import {mountCreditMine} from './credit-mine-ui.js?v=current-chance';
 import {createMusicUI} from './music-ui.js?v=playlist-actions';
 import {installSongPreviews} from './song-tiles.js';
@@ -1523,10 +1523,6 @@ function home() {
   );
 }
 function collection() {
-  if (tab === 'song' && !collectionEditor.activeFor(state.me?.id)) {
-    return profileTabs('collection') + '<section class="collection-song-library"><header><h1>My Collection</h1>' +
-      tabs() + '</header>' + (state.me ? songPanel('collection',state.me.id,escape) : empty('Sign in to view your songs.','')) + '</section>';
-  }
   if (
     state.me &&
     (collectionEditor.activeFor(state.me.id) ||
@@ -1544,7 +1540,8 @@ function collection() {
         : features.pinnedAnime()) +
       collectionEditor.render()
     );
-  const items = collectionView(state.inventory, cardBy, {
+  const songs = tab === "song";
+  const items = songs ? [] : collectionView(state.inventory, cardBy, {
     kind: tab,
     query: search,
     sort: ui.collectionSort,
@@ -1552,23 +1549,30 @@ function collection() {
     strict: strictCards("collection"),
     favoriteIds: favoritesOnly("collection") ? new Set(state.cardFavorites || []) : null,
   });
-  const collectionData = collectionPage(items, ui.collectionPage);
-  ui.collectionPage = collectionData.page;
-  return (
-    profileTabs("collection") +
+  const collectionData = songs ? null : collectionPage(items, ui.collectionPage);
+  if (collectionData) ui.collectionPage = collectionData.page;
+  const header = profileTabs("collection") +
     intro(
       '<span class="desktop-collection-title">Your Collection. Your Favourites.</span><span class="mobile-collection-title">My Collection</span>',
       "Every card has a story.",
       state.me ? '<div class="toolbar collection-actions">' +
         (demo ? '' : btn("My Songs", "songbook-owned", "", "secondary")) +
         (state.inventory.length > 1 || ui.animeData?.pinned?.length > 1
-          ? btn("Arrange Collection", "collection-arrange", "", "secondary") : "") +
-        btn("Unwish All", "unwish-all", state.wishlist?.length ? "" : "disabled", "secondary") +
-        btn("Unprotect All", "unprotect-all", state.inventory.some(item => item.protected) ? "" : "disabled", "secondary") +
+          ? btn("Arrange Collection", "collection-arrange", songs ? "disabled" : "", "secondary") : "") +
+        btn("Unwish All", "unwish-all", !songs && state.wishlist?.length ? "" : "disabled", "secondary") +
+        btn("Unprotect All", "unprotect-all", !songs && state.inventory.some(item => item.protected) ? "" : "disabled", "secondary") +
         '</div>' : "",
     ) +
-    (state.me ? features.pinnedAnime() : "") +
-    `<section class="collection-toolbar" aria-label="Collection controls"><div class="filters collection-toolbar-main">${tabs()}<input class="search" id="search" aria-label="Search your collection" placeholder="Search your collection…" value="${escape(search)}">${features.filters("collection")}</div>${state.me ? features.catalogPager(collectionData, ui.collectionPage, "collection-top") : ""}</section>` +
+    (state.me ? features.pinnedAnime() : "");
+  const searchBox = songs
+    ? `<input class="search" type="search" aria-label="Search songs" placeholder="Search song, artist or anime…"${state.me ? "" : " disabled"}>`
+    : `<input class="search" id="search" aria-label="Search your collection" placeholder="Search your collection…" value="${escape(search)}">`;
+  const toolbar = `<section class="collection-toolbar my-collection-controls" aria-label="Collection controls"><div class="filters collection-toolbar-main"${songs ? ' data-filter-scope="collection-songs"' : ''}>${tabs()}${searchBox}${songs ? "" : features.filters("collection")}</div>${state.me && collectionData ? features.catalogPager(collectionData, ui.collectionPage, "collection-top") : ""}</section>`;
+  if (songs) {
+    return header + (state.me ? songPanel("collection", state.me.id, escape, toolbar)
+      : toolbar + empty("Sign in to view your songs.",""));
+  }
+  return header + toolbar + (
     (state.me
       ? items.length
         ? `<div class="card-grid collection-card-grid">${collectionData.items.map((i) => cardHTML(i.c, null, i)).join("")}</div>`
@@ -1831,7 +1835,7 @@ async function loadDynamic({ refreshProfile = false, reuseAnimePage = false } = 
       }),
     );
   if (current === "fusion" && state.me) data = await alchemyUI.load(api);
-  if (current === "collection" && state.me && (tab !== "song" || collectionEditor.activeFor(state.me.id))) {
+  if (current === "collection" && state.me) {
     const pageNumber = ui.animePage || 1;
     if (!reuseAnimePage || ui.animeData?.page !== pageNumber)
       data = await api("anime-collection?page=" + pageNumber);
@@ -2110,7 +2114,7 @@ function render() {
   $("#main").dataset.cardPage = route;
   const songRoot=document.querySelector('#main [data-song-panel]');
   if(songRoot){
-    const viewKey=JSON.stringify([route,songRoot.dataset.songPanel,songRoot.dataset.owner,state.me?.id]);
+    const viewKey=JSON.stringify([route,songRoot.dataset.songPanel,songRoot.dataset.owner,state.me?.id,!!songRoot.querySelector(".my-collection-controls")]);
     if(previousSongs?.dataset.viewKey===viewKey){
       songRoot.replaceWith(previousSongs);
       previousSongs.dispatchEvent(new Event('refresh-song-page'));
@@ -2306,7 +2310,7 @@ async function refresh() {
     ui.animeData = null;
     ui.animeSearch = null;
   }
-  if (page() === "collection" && state.me && tab !== "song" && !ui.animeData) render();
+  if (page() === "collection" && state.me && !ui.animeData) render();
   await loadDynamic({refreshProfile:true});
   render();
   showSpecialPack();
@@ -3252,7 +3256,7 @@ installNavigation(async () => {
   ui.profileCollection.wishlist = false;
   ui.profileCollection.tradeable = false;
   try {
-    if (page() === "collection" && state?.me && tab !== "song" && !sharedRefreshNeeded) render();
+    if (page() === "collection" && state?.me && !sharedRefreshNeeded) render();
     if (sharedRefreshNeeded && page() !== "arcade") await refresh();
     else {
       await loadDynamic();
