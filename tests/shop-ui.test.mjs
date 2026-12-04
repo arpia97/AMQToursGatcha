@@ -70,6 +70,24 @@ function fixture() {
   };
   return { state, ui, h, shop: createShopUI(h, ui) };
 }
+test("Sell Cards paginates below the grid only", () => {
+  const {state, ui, h} = fixture();
+  const cards = Array.from({length:25}, (_, i) => ({...state.catalog[0], id:String(i), name:"Card " + i}));
+  state.inventory = cards.map(c => ({card:c.id, level:1, copies:1}));
+  ui.shopSection = "sell";
+  const shop = createShopUI({...h, cardBy:id => cards[Number(id)]}, ui);
+  for (const page of [1, 2]) {
+    ui.shopSell.page = page;
+    const html = shop.render();
+    const pager = html.indexOf('class="amq-pages"');
+    assert.ok(html.indexOf('data-action="sell-card"') >= 0);
+    assert.ok(pager > html.lastIndexOf('data-action="sell-card"'));
+    assert.equal(pager, html.lastIndexOf('class="amq-pages"'));
+    assert.match(html.slice(pager), new RegExp('aria-current="page" aria-label="Page '+page+' of 2"'));
+    assert.match(html.slice(pager), /data-action="shop-sell-page"/);
+  }
+});
+
 test("shop seller inventory combines type/search/rarity/sort and clamps pages after sales", () => {
   const cards = Array.from({ length: 60 }, (_, i) => ({
     id: String(i),

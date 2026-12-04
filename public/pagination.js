@@ -16,7 +16,7 @@ export function pagination(current, {pages, through, more, action, attrs = '', f
   const first = Math.max(1, Math.min(page - 2, last - count + 1));
   const numbers = Array.from({length:count}, (_, index) => {
     const n = first + index;
-    return n === page ? `<span class="amq-page-current" aria-current="page" aria-label="Page ${n}${known ? ' of '+last : ''}">${n}</span>` : control(n,n,'Page '+n,'number');
+    return n === page ? `<span class="amq-page-current" aria-current="page" aria-label="Page ${n}${known ? ' of '+last : ''}">${n}</span>` : control(n,`<span class="amq-page-label">${n}</span>`,'Page '+n,'number');
   }).join('');
   const arrow = direction => `<svg aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="${direction==='back'?'M10 4L6 8l4 4':'M6 4l4 4-4 4'}"/></svg>`;
   const jump = last > 1 ? `<label class="amq-page-jump">Go to<input type="number" inputmode="numeric" min="1" max="${jumpMax}" placeholder="#"

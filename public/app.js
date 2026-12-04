@@ -1567,7 +1567,7 @@ function collection() {
   const searchBox = songs
     ? `<input class="search" type="search" aria-label="Search songs" placeholder="Search song, artist or anime…"${state.me ? "" : " disabled"}>`
     : `<input class="search" id="search" aria-label="Search your collection" placeholder="Search your collection…" value="${escape(search)}">`;
-  const toolbar = `<section class="collection-toolbar my-collection-controls" aria-label="Collection controls"><div class="filters collection-toolbar-main"${songs ? ' data-filter-scope="collection-songs"' : ''}>${tabs()}${searchBox}${songs ? "" : features.filters("collection")}</div>${state.me && collectionData ? features.catalogPager(collectionData, ui.collectionPage, "collection-top") : ""}</section>`;
+  const toolbar = `<section class="collection-toolbar my-collection-controls" aria-label="Collection controls"><div class="filters collection-toolbar-main"${songs ? ' data-filter-scope="collection-songs"' : ''}>${tabs()}${searchBox}${songs ? "" : features.filters("collection")}</div></section>`;
   if (songs) {
     return header + (state.me ? songPanel("collection", state.me.id, escape, toolbar)
       : toolbar + empty("Sign in to view your songs.",""));
@@ -3737,9 +3737,7 @@ async function handleFeatureClick(a, t) {
       render();
       return true;
     }
-    if (
-      ["collection-goto", "collection-top-goto"].includes(a)
-    ) {
+    if (a === "collection-goto") {
       ui.collectionPage = Number(t.dataset.page);
       render();
       $("#main .filters")?.scrollIntoView({ block: "start" });
