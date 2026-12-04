@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Playlist actions and trade review spacing
+
+Runtime `5163abb` deployed to `amqtours-gatcha` as `942e154b-f06f-426d-96fe-37dcdd4cec7d`. Playlist actions align at the same height, with a compact icon menu and a separated delete action. Trade decisions have an equal-width footer below the credits. Chrome verified geometry at 320 px and 840 px and Escape dismissal using sample data. All 38 focused tests, syntax checks, build and diff checks passed. The live Music and Shop routes served the updated shell and all four modified script and stylesheet responses matched the tested files.
+
 ## Faster profile and collection navigation
 
 Runtime `c371dd2` deployed to `amqtours-gatcha` as `fb9bd759-7a18-4dd1-bfd6-445cdff22c9e`. Profiles request 20 preview cards and load pinned anime separately. Collection tabs fetch their own authorized page directly. My Collection can render inventory before anime totals finish. The directory uses compact portraits.
