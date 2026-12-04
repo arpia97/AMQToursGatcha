@@ -4635,15 +4635,10 @@ html[data-pack-motion="reduced"] .pack-results .portrait::after {
   padding: 9px 10px;
   font-size: 12px;
 }
-.trade-search .trade-kind-tabs {
-  flex: 0 0 auto;
-  padding: 3px;
-}
 .trade-search > .collection-checkboxes {
   align-self: center;
 }
 @media (max-width: 600px) {
-  .trade-search .trade-kind-tabs { flex-basis: 100%; width: max-content; }
   .trade-search .search { flex-basis: 100%; }
   .trade-search > select { flex: 1 1 140px; width: 0; }
 }
@@ -5690,7 +5685,6 @@ dialog.settings-modal { width: 600px; max-width: calc(100vw - 30px); }
 .pack-credits-left { margin: 8px 0 4px; font-weight: 600; font-size: 14px; }
 .pack-autosell-summary { margin: 8px 0 14px; }
 .pack-autosell-tag { display: inline-block; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; background: #dfbc871f; color: #f0d096; border: 1px solid #dfbc8740; }
-.trade-kind-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
 .profile-wishlist-header {
   display: flex;
   align-items: center;

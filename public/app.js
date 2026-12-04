@@ -58,7 +58,7 @@ import { createTitleOrderEditor } from "./title-order.js";
 import { loadOnce, loadStylesheet } from "./route-resources.js";
 import { loadQuizTitleDisplay, quizAnimeTitle } from "./quiz-title-display.js";
 import { pageErrorHTML } from "./page-error.js";
-import { createTradesUI } from "./trades-ui.js?v=song-offers";
+import { createTradesUI } from "./trades-ui.js?v=trade-category-row";
 import { createShowcaseEditor } from "./showcase-order.js";
 import {
   createWishlistEditor,
