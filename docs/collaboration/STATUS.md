@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Catalogue pagination
+
+Runtime `dcb1102` shipped as Worker `0fe1483c-476c-44de-862f-6bd1752e6cf0`. The Catalogue renders one pager below the card grid. Three collection tests passed. Verified one pager on the live Catalogue and used it to navigate from page 1 to page 2 and back.
+
 ## Collection and shop pagination
 
 Runtime `f5635df` shipped to Gacha and Play on Worker `a7153f97-543a-4077-9687-32b4b0e998a8` and Tours portal `c489a8b8762f1188` on Worker `9b41c7be-d756-400b-9102-6b5f062414fa`. Sell Cards and My Collection render their card pager below the grid. Page numbers share compact hover and selected highlight dimensions. Verified 14 focused tests, both builds, syntax checks, browser hover dimensions at three viewport widths, and live asset matches.
