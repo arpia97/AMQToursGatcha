@@ -178,6 +178,16 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
   function playerSlot(id,fallback){
     return `<div class="music-player-slot" data-music-player="${e(id)}"><div class="music-player-idle">${fallback}</div></div>`;
   }
+  function playlistOption(action, label, disabled = false) {
+    const paths = {
+      shuffle: 'M3 6h2c5 0 8 12 13 12h3m-4-4 4 4-4 4M3 18h2c2 0 4-2 5-4m4-5c2-2 3-3 5-3h2m-4-4 4 4-4 4',
+      rename: 'm4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4',
+      delete: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+    };
+    const icon = action === 'feature' ? cardActionIcon('showcase') :
+      `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[action]}"/></svg>`;
+    return `<button type="button" data-music="${action}" ${disabled ? 'disabled' : ''}>${icon}${label}</button>`;
+  }
   function listsPage(){
     if(!list)return `<section class="music-playlists"><h2>My Playlists</h2><ul>${playlistLinks()}</ul></section>`;
     const prefs=scope().filters;
@@ -192,8 +202,8 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
       <div class="playlist-identity"><button class="playlist-back" title="All playlists" aria-label="All playlists" data-music="back">‹</button><h2>${e(list.name)}</h2>
         <small>${list.tracks.length} ${list.tracks.length===1?'song':'songs'}</small></div>
       <div class="music-playlist-tools">${list.automatic?'':btn('to-book','+ Add songs')}${btn('start','Jam Party',!first||home.room?'disabled':'')}
-        <details class="music-options"><summary aria-label="Playlist options">•••</summary><div>
-          ${btn('shuffle','Shuffle',first?'':'disabled')}${btn('feature','Feature on profile',first?'':'disabled')}${list.automatic?'':btn('rename','Rename')+btn('delete','Delete playlist')}</div></details></div>
+        <details class="music-options"><summary aria-label="Playlist options" title="Playlist options">•••</summary><div class="playlist-options-list">
+          ${playlistOption('shuffle','Shuffle',!first)}${playlistOption('feature','Feature on profile',!first)}${list.automatic?'':playlistOption('rename','Rename')+playlistOption('delete','Delete playlist')}</div></details></div>
     </header>
     <div class="music-session">
       <aside class="music-session-player" aria-label="Playlist player">${playerSlot(list.id,idle)}</aside>
@@ -316,6 +326,10 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
       void run(()=>move(source.from,Number(row.dataset.row)));
   };
   root.onkeydown=ev=>{
+    const menu=ev.target.closest('.music-options[open]');
+    if(menu && ev.key==='Escape'){
+      menu.open=false;menu.querySelector('summary').focus();ev.preventDefault();return;
+    }
     const handle=ev.target.closest('[data-handle]');
     if(!handle||!['ArrowUp','ArrowDown'].includes(ev.key))return;
     ev.preventDefault();

@@ -2637,8 +2637,17 @@ html[data-pack-motion="reduced"] .pack-results .portrait::after {
   color: var(--muted, #a8afc1);
 }
 .trade-offer-actions {
-  justify-content: flex-end;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.trade-offer-actions .button {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 5px;
 }
 .trade-picker-filters {
   display: flex;

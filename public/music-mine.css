@@ -10,6 +10,17 @@
 .music-options summary::-webkit-details-marker {display:none;}
 .music-options>div {position:absolute;right:0;top:calc(100% + .25rem);display:grid;gap:.2rem;min-width:10rem;padding:.35rem;border:1px solid var(--border);border-radius:8px;background:var(--panel);box-shadow:0 6px 18px #0005;}
 .music-options>div .button {justify-content:flex-start;}
+.music-playlist-heading .music-playlist-tools {gap:.45rem;align-items:center;}
+.music-playlist-heading .music-playlist-tools>.button,
+.music-playlist-heading .music-options summary {box-sizing:border-box;height:2.4rem;min-height:2.4rem;display:inline-flex;align-items:center;justify-content:center;margin:0;}
+.music-playlist-heading .music-playlist-tools>.button {padding:0 .85rem;white-space:nowrap;}
+.music-playlist-heading .music-options summary {width:2.4rem;padding:0;letter-spacing:.06em;}
+.music-playlist-heading .music-options[open] summary {background:#353140;border-color:#756686;}
+.music-options>.playlist-options-list {top:calc(100% + .4rem);width:12rem;max-width:calc(100vw - 2rem);min-width:0;gap:0;padding:.3rem;background:#21222c;border-color:#454451;box-shadow:0 8px 24px #0006;}
+.playlist-options-list button {display:flex;align-items:center;gap:.65rem;width:100%;min-height:2.15rem;padding:.3rem .6rem;text-align:left;color:inherit;background:transparent;border:0;border-radius:4px;font:inherit;font-size:.85rem;font-weight:550;}
+.playlist-options-list button:is(:hover,:focus-visible):enabled {background:#34343f;}
+.playlist-options-list svg {width:1rem;height:1rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.playlist-options-list [data-music=delete] {color:#ff9ca9;margin-top:.25rem;border-top:1px solid var(--border);border-radius:0 0 4px 4px;}
 .music-playlist-tools>.button:first-child {background:#ccbde8;color:#211a2f;}
 .music-order-tools {justify-content:flex-end;}
 .music-order-tools .button {min-height:30px;padding:.25rem .6rem;}
@@ -107,6 +118,8 @@
   .music-playlist-heading>div:first-child {display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:.25rem;}
   .music-playlist-heading [data-music=back] {grid-column:1/-1;justify-self:start;}
   .music-playlist-heading h2 {margin:0;}
+  .music-playlist-heading .music-playlist-tools {width:100%;}
+  .music-playlist-heading .music-playlist-tools>.button {flex:1;}
   .music-playlist-tools .music-options {margin-left:auto;}
   .music-room-heading {display:flex;align-items:center;justify-content:space-between;gap:.3rem;}
   .music-people ul {flex-wrap:wrap;overflow:visible;}
