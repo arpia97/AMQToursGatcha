@@ -1615,11 +1615,11 @@ export class Engine {
   pickemPage(player, page = 1) {
     integer(page, 1, 10000);
     const rows = this.all(
-      "SELECT p.*,v.winner AS prediction,v.score_a AS prediction_a,v.score_b AS prediction_b FROM pickems p LEFT JOIN predictions v ON v.pickem=p.id AND v.player=? ORDER BY p.id DESC LIMIT 21 OFFSET ?",
+      "SELECT p.*,v.winner AS prediction,v.score_a AS prediction_a,v.score_b AS prediction_b FROM pickems p LEFT JOIN predictions v ON v.pickem=p.id AND v.player=? ORDER BY p.id DESC LIMIT 81 OFFSET ?",
       player || "",
       (page - 1) * 20,
     );
-    return { pickems: rows.slice(0, 20), page, hasMore: rows.length > 20 };
+    return { pickems: rows.slice(0, 20), page, through: page - 1 + Math.ceil(rows.length / 20), hasMore: rows.length > 20 };
   }
 }
 const SCHEMA = `

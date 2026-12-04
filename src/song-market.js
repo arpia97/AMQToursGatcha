@@ -145,10 +145,10 @@ export function songListingPage(e,player,section,page,params=new URLSearchParams
   const columns='m.bid,m.reserve,m.winner,m.ends,m.starts AS created';
   const rows=e.all(`SELECT m.id AS listing,m.seller,${columns},coalesce(p.display_name,p.name) AS sellerName,s.recording
     FROM ${table} m JOIN song_listed l ON l.token=m.card JOIN songbook_owned s ON s.id=l.owned JOIN players p ON p.id=m.seller
-    WHERE m.kind='song' AND ${where} ${mine?' AND m.seller=?':''} ORDER BY m.id DESC LIMIT 21 OFFSET ?`,
+    WHERE m.kind='song' AND ${where} ${mine?' AND m.seller=?':''} ORDER BY m.id DESC LIMIT 81 OFFSET ?`,
     ...args,(page-1)*20);
   return {rows:rows.slice(0,20).map(({recording,...item})=>{
     const {title,artist,anime}=JSON.parse(recording);
     return {...item,title,artist,anime};
-  }),page,hasMore:rows.length>20};
+  }),page,through: page - 1 + Math.ceil(rows.length / 20),hasMore:rows.length>20};
 }

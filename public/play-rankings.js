@@ -109,7 +109,7 @@ export function rankingResultsHTML(format,page,data,esc,sort,dir,profileHref,fri
     ];
   });
   const navigation = page || data.more
-    ? pagination(page+1,{more:data.more,field:'data-rank-page',zeroBased:true}) : '';
+    ? pagination(page+1,{through:data.through,more:data.more,field:'data-rank-page',zeroBased:true}) : '';
   return pinnedStanding()+(rows.length?table(columns,rows,sort,dir,ownIndex):'<p class="ranking-empty">'+(friendsOnly?'No ranked results for you or your friends yet.':'No ranked results yet for '+formats[format]+'.')+'</p>')+
     navigation;
 }

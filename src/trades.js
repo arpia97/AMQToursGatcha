@@ -492,10 +492,10 @@ export class Trades {
     const hasFilter =
       !!query || activeKind !== "both" || !!activeRarity || !!activeRole;
     let rows;
-    if(songs)rows=this.e.all(`${select} ORDER BY ${activeSort==="oldest"?"l.id ASC":"l.id DESC"} LIMIT 13 OFFSET ?`,...args,(page-1)*12);
+    if(songs)rows=this.e.all(`${select} ORDER BY ${activeSort==="oldest"?"l.id ASC":"l.id DESC"} LIMIT 49 OFFSET ?`,...args,(page-1)*12);
     else if (!hasFilter && activeSort === "newest")
       rows = this.e.all(
-        `${select} ORDER BY l.id DESC LIMIT 13 OFFSET ?`,
+        `${select} ORDER BY l.id DESC LIMIT 49 OFFSET ?`,
         ...args,
         (page - 1) * 12,
       );
@@ -506,7 +506,7 @@ export class Trades {
         needSorted = activeSort !== "newest",
         filtered = [];
       let cursor = Number.MAX_SAFE_INTEGER;
-      while (needSorted || filtered.length < offset + 13) {
+      while (needSorted || filtered.length < offset + 49) {
         const batch = this.e.all(
           `${select} AND l.id<? ORDER BY l.id DESC LIMIT 100`,
           ...args,
@@ -546,7 +546,7 @@ export class Trades {
           return nameCmp(a.c || {}, b.c || {}) || b.l.id - a.l.id;
         });
       }
-      rows = filtered.slice(offset, offset + 13).map((x) => x.l);
+      rows = filtered.slice(offset, offset + 49).map((x) => x.l);
     }
     const items = rows.slice(0, 12).map((l) => ({
       ...l,
@@ -571,7 +571,7 @@ export class Trades {
       sort: activeSort,
       wishlistOnly,
       hideCompleted,
-      hasMore: rows.length > 12,
+      through: page - 1 + Math.ceil(rows.length / 12), hasMore: rows.length > 12,
       cards: this.e.catalogStore.cards([
         ...new Set(
           items.flatMap((l) => [

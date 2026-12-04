@@ -15,5 +15,5 @@ export function friendsPanel(data, {escape:e, avatarHTML, profileURL, viewer}) {
   return '<section class="friends-panel"><h2>Friends</h2><nav class="tabs" aria-label="Friends Lists">' +
     [['added','Added'],['incoming','Added You']].map(([view,label]) => '<button type="button" class="tab ' + (data.view===view?'active':'') + '" data-action="friends-open" data-view="' + view + '">' + label + '</button>').join('') +
     '</nav><div class="friends-list">' + (data.rows.length ? data.rows.map(p => '<div class="friend-row"><a href="' + profileURL(p.id) + '" data-close-dialog>' + avatarHTML(p) + '<span>' + e(p.name) + '</span></a>' + friendButton(p,viewer,e) + '</div>').join('') : '<p class="notice">' + (data.view==='added'?'Add players from their profiles or the Players tab.':'No one has added you yet.') + '</p>') +
-    '</div>'+pagination(data.page,{more:data.hasMore,action:'friends-open',attrs:`data-view="${data.view}"`})+'</section>';
+    '</div>'+pagination(data.page,{through:data.through,more:data.hasMore,action:'friends-open',attrs:`data-view="${data.view}"`})+'</section>';
 }

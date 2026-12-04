@@ -350,7 +350,7 @@ export class Catalog {
       const rows = this.e.all(
         `SELECT * FROM catalog WHERE kind='seiyuu' AND active=1 AND (${search.where}) ORDER BY name COLLATE NOCASE,id LIMIT ? OFFSET ?`,
         ...search.args,
-        limit + 1,
+        q ? limit * 4 + 1 : limit + 1,
         offset,
       );
       return {
@@ -358,6 +358,7 @@ export class Catalog {
         page,
         limit,
         hasMore: rows.length > limit,
+        through: page - 1 + Math.ceil(rows.length / limit),
         total: q ? null : this.summary().seiyuu,
       };
     }
@@ -375,11 +376,13 @@ export class Catalog {
         .map((c) => c.id),
     );
     const cards = [];
+    const lookahead = q ? limit * 4 : limit;
     if (kind === "character" && this.tenrai.manifest()) {
-      const result = this.tenrai.browse(q, offset, limit, local, overrides);
+      const result = this.tenrai.browse(q, offset, lookahead, local, overrides);
       return {
-        ...result,
-        cards: this.popularity.decorate(result.cards),
+        hasMore: result.hasMore || result.cards.length > limit,
+        through: page - 1 + Math.ceil((result.cards.length + Number(result.hasMore)) / limit),
+        cards: this.popularity.decorate(result.cards.slice(0, limit)),
         page,
         limit,
         total: q ? null : this.summary()[kind],
@@ -389,7 +392,7 @@ export class Catalog {
       more = false;
     const add = (c) => {
       if (seen++ < offset) return false;
-      if (cards.length === limit) {
+      if (cards.length === lookahead) {
         more = true;
         return true;
       }
@@ -420,10 +423,11 @@ export class Catalog {
       }
     }
     return {
-      cards: this.popularity.decorate(cards),
+      cards: this.popularity.decorate(cards.slice(0, limit)),
       page,
       limit,
-      hasMore: more,
+      through: page - 1 + Math.ceil((cards.length + Number(more)) / limit),
+      hasMore: more || cards.length > limit,
       total: q ? null : this.summary()[kind],
     };
   }
@@ -615,7 +619,7 @@ export class Catalog {
         if (filters.rarity && (c.rarity || "Pending") !== filters.rarity)
           continue;
         if (matched++ < offset) continue;
-        if (cards.length === limit) {
+        if (cards.length === 4 * limit) {
           more = true;
           return true;
         }
@@ -664,7 +668,9 @@ export class Catalog {
         )
           break;
     }
-    return { cards, page, limit, hasMore: more, total: null };
+    return { cards: cards.slice(0, limit), page, limit, total: null,
+      through: page - 1 + Math.ceil((cards.length + Number(more)) / limit),
+      hasMore: more || cards.length > limit };
   }
   importChunk(b) {
     if (this.e.one("SELECT key FROM catalog_meta WHERE key='acdb-retired'"))

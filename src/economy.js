@@ -1152,11 +1152,11 @@ export class Economy {
       }
       rows = sortMarketItems(rows, metadata, sort).slice(
         (page - 1) * 40,
-        page * 40 + 1,
+        page * 40 + 121,
       );
     } else
       rows = e.all(
-        query + " ORDER BY " + orders[sort] + " LIMIT 41 OFFSET ?",
+        query + " ORDER BY " + orders[sort] + " LIMIT 161 OFFSET ?",
         ...args,
         (page - 1) * 40,
       );
@@ -1168,7 +1168,7 @@ export class Economy {
       sort,
       wishlistOnly,
       query: queryText,
-      hasMore: rows.length > 40,
+      through: page - 1 + Math.ceil(rows.length / 40), hasMore: rows.length > 40,
       cards: metadata
         ? [...new Set(items.map((l) => l.card))]
             .map((id) => metadata.get(id))
@@ -1192,7 +1192,7 @@ export class Economy {
     const direction = metric === "gambling_lost" ? "ASC" : "DESC";
     const scope = this.e.friends.filter("p.id", viewer, friendsOnly, true);
     const rows = this.e.all(
-      `SELECT p.id,COALESCE(p.display_name,p.name) AS name,p.avatar_card,p.avatar_crop,(SELECT level FROM inventory i WHERE i.player=p.id AND i.card=p.avatar_card) AS avatar_level,CASE WHEN COALESCE(p.private_balance,0)=1 THEN NULL ELSE p.earned END AS earned,CASE WHEN COALESCE(p.private_balance,0)=1 THEN NULL ELSE p.balance END AS balance,${expression} AS value,RANK() OVER (ORDER BY ${expression} ${direction}) AS rank,COALESCE(g.net,0) AS gambling_net FROM players p LEFT JOIN (SELECT player,sum(payout-stake) AS net,count(*) AS rounds FROM gambling_rounds WHERE stake>0 AND game NOT LIKE '%-reverted' GROUP BY player) g ON g.player=p.id WHERE ${gambling ? "g.rounds>0" : expression + ">0 AND COALESCE(p.private_balance,0)=0"}${scope.sql} ORDER BY value ${direction},p.id LIMIT 51 OFFSET ?`,
+      `SELECT p.id,COALESCE(p.display_name,p.name) AS name,p.avatar_card,p.avatar_crop,(SELECT level FROM inventory i WHERE i.player=p.id AND i.card=p.avatar_card) AS avatar_level,CASE WHEN COALESCE(p.private_balance,0)=1 THEN NULL ELSE p.earned END AS earned,CASE WHEN COALESCE(p.private_balance,0)=1 THEN NULL ELSE p.balance END AS balance,${expression} AS value,RANK() OVER (ORDER BY ${expression} ${direction}) AS rank,COALESCE(g.net,0) AS gambling_net FROM players p LEFT JOIN (SELECT player,sum(payout-stake) AS net,count(*) AS rounds FROM gambling_rounds WHERE stake>0 AND game NOT LIKE '%-reverted' GROUP BY player) g ON g.player=p.id WHERE ${gambling ? "g.rounds>0" : expression + ">0 AND COALESCE(p.private_balance,0)=0"}${scope.sql} ORDER BY value ${direction},p.id LIMIT 201 OFFSET ?`,
       ...scope.args,
       (page - 1) * 50,
     );
@@ -1200,7 +1200,7 @@ export class Economy {
       metric,
       page,
       rows: rows.slice(0, 50),
-      hasMore: rows.length > 50,
+      through: page - 1 + Math.ceil(rows.length / 50), hasMore: rows.length > 50,
       cards: this.e.catalogStore.cards(
         rows
           .slice(0, 50)

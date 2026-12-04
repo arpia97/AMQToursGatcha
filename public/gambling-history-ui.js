@@ -154,7 +154,7 @@ export function gamblingHistoryModalHTML(
 
   const page = data?.page || 1;
   const hasMore = !!data?.hasMore;
-  const pagerHTML = pagination(page,{more:hasMore,action:'gambling-history-page'});
+  const pagerHTML = pagination(page,{through:data?.through,more:hasMore,action:'gambling-history-page'});
 
   return headerHTML + listHTML + pagerHTML;
 }

@@ -17,7 +17,7 @@ export function playRankingPage(read, source, args, {quiz=false, page=0, sort, d
   const filterArgs=friendIds===null?[]:[JSON.stringify(friendIds)];
   const standings=`WITH standings AS (${source}), ranked AS (
     SELECT *,ROW_NUMBER() OVER (ORDER BY ${defaultOrder}) AS rank FROM standings)`;
-  const pageQuery=`SELECT * FROM ranked ${scope} ORDER BY ${ordering},rank LIMIT 51 OFFSET ?`;
+  const pageQuery=`SELECT * FROM ranked ${scope} ORDER BY ${ordering},rank LIMIT 201 OFFSET ?`;
   const params=[...args,...filterArgs,page*50];
   const rows=viewer==null ? read(standings+' '+pageQuery,...params) : read(
     `${standings}, page_rows AS (${pageQuery})
@@ -29,5 +29,5 @@ export function playRankingPage(read, source, args, {quiz=false, page=0, sort, d
     id:player,...row,...(quiz?{}:{record:wins==null?null:[wins,losses,ties]})
   });
   const own=rows[0]?.pinned===1?formatRow(rows.shift()):null;
-  return {rows:rows.slice(0,50).map(formatRow),own,more:rows.length>50,...(friendIds===null?{}:{friendsOnly:true})};
+  return {rows:rows.slice(0,50).map(formatRow),own,through:page+Math.ceil(rows.length/50),more:rows.length>50,...(friendIds===null?{}:{friendsOnly:true})};
 }

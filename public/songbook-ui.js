@@ -47,7 +47,7 @@ export function createSongbookUI({api,modal,itemModal=()=>modal,escape:e,execute
       ${data.progress?songProgress(data.progress):''}
       ${data.rows.some(song=>song.audio)?volumeControl:''}
       ${tiles?`<ul class="song-tiles">${tiles}</ul>`:'<p class="subtext">No songs to show.</p>'}
-      ${pagination(current.page,{pages:data.maxPage,more:data.hasMore,action:'songbook-page'})}</section>`,true,'songbook-dialog');
+      ${pagination(current.page,{pages:data.maxPage,through:data.through,more:data.hasMore,action:'songbook-page'})}</section>`,true,'songbook-dialog');
     restore();
   }
   function pullTile(song){

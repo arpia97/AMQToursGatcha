@@ -319,7 +319,7 @@ export class AnimeCollection {
     const progress = this.progress(player, key);
     if (!progress) fail("This anime is not in the catalogue yet.", 404);
     const rows = this.e.all(
-      `WITH associated AS (${animeLinks("s.series_key=?")}), owned AS (${ownedCards}) SELECT card,card IN(SELECT card FROM owned) AS owned FROM associated ORDER BY card LIMIT 25 OFFSET ?`,
+      `WITH associated AS (${animeLinks("s.series_key=?")}), owned AS (${ownedCards}) SELECT card,card IN(SELECT card FROM owned) AS owned FROM associated ORDER BY card LIMIT 97 OFFSET ?`,
       key,
       key,
       ...Array(5).fill(player),
@@ -329,7 +329,7 @@ export class AnimeCollection {
     return {
       ...progress,
       page,
-      hasMore: rows.length > 24,
+      through: page - 1 + Math.ceil(rows.length / 24), hasMore: rows.length > 24,
       cards: this.e.catalogStore
         .cards([...states.keys()])
         .map((c) => ({ ...c, owned: states.get(c.id) })),
@@ -389,6 +389,7 @@ export class AnimeCollection {
     return {
       series: rows.slice(offset, offset + 24),
       page,
+      maxPage: Math.max(1, Math.ceil(rows.length / 24)),
       hasMore: rows.length > offset + 24,
       indexing: this.read().phase !== "done",
       pinned: this.pinned(player),

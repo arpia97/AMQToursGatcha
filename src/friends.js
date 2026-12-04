@@ -54,8 +54,8 @@ export class Friends {
     if (!["added","incoming"].includes(view)) fail("Choose a friends list.");
     const outgoing = view === "added", field = outgoing ? "friend" : "player";
     const online = presence ? ",EXISTS(SELECT 1 FROM friend_presence fp WHERE fp.player=p.id AND fp.expires>?) AS online" : "";
-    const rows = this.e.all(`SELECT p.id,COALESCE(p.display_name,p.name) AS name,p.avatar_card,p.avatar_crop,(SELECT level FROM inventory i WHERE i.player=p.id AND i.card=p.avatar_card) AS avatar_level${online} FROM player_friends f JOIN players p ON p.id=f.${field} WHERE f.${outgoing ? "player" : "friend"}=? ORDER BY ${presence?'online DESC,':''}name COLLATE NOCASE,p.id LIMIT 26 OFFSET ?`, ...(presence?[this.e.now()]:[]), player, (page-1)*25);
-    return { view, page, hasMore: rows.length>25, rows:this.decorate(rows.slice(0,25),player), cards:this.e.catalogStore.cards(rows.slice(0,25).map(r=>r.avatar_card).filter(Boolean)) };
+    const rows = this.e.all(`SELECT p.id,COALESCE(p.display_name,p.name) AS name,p.avatar_card,p.avatar_crop,(SELECT level FROM inventory i WHERE i.player=p.id AND i.card=p.avatar_card) AS avatar_level${online} FROM player_friends f JOIN players p ON p.id=f.${field} WHERE f.${outgoing ? "player" : "friend"}=? ORDER BY ${presence?'online DESC,':''}name COLLATE NOCASE,p.id LIMIT 101 OFFSET ?`, ...(presence?[this.e.now()]:[]), player, (page-1)*25);
+    return { view, page, through:page-1+Math.ceil(rows.length/25),hasMore: rows.length>25, rows:this.decorate(rows.slice(0,25),player), cards:this.e.catalogStore.cards(rows.slice(0,25).map(r=>r.avatar_card).filter(Boolean)) };
   }
   notifyQuiz(player, quiz, previous, current, run, excluded = null) {
     const beats = (a,b) => a && (a.best>b.best || (a.best===b.best && (a.best_duration_ms ?? Number.MAX_SAFE_INTEGER)<(b.best_duration_ms ?? Number.MAX_SAFE_INTEGER)));

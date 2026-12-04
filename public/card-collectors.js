@@ -25,5 +25,5 @@ export function collectionPeoplePanel(data,{escape:e,number:n,avatarHTML,profile
     <nav class="tabs" aria-label="${kind==='song'?'Song':'Card'} Collectors">${tabs}</nav>
     <label class="check-label"><input id="collector-friends-only" type="checkbox" ${identity} data-filter-action="${action}" data-view="${data.view}" ${data.friendsOnly?'checked':''} ${signedIn?'':'disabled'}> Friends Only</label>
     <div class="collector-people">${people||`<p class="notice">${empty}</p>`}</div>
-    ${pagination(data.page,{more:data.hasMore,action,attrs:attrs+' data-view="'+data.view+'"'})}</section>`;
+    ${pagination(data.page,{pages:Math.ceil(data.counts[data.view]/25),more:data.hasMore,action,attrs:attrs+' data-view="'+data.view+'"'})}</section>`;
 }

@@ -135,7 +135,7 @@ export function createTradesUI(h, ui) {
               ? "Try another name or clear your search."
               : `List a ${kind === "song" ? "song" : "card"} or make an offer to another collector.`,
           )) +
-      pagination(data.page,{more:data.hasMore,action:'trade-page'})
+      pagination(data.page,{through:data.through,more:data.hasMore,action:'trade-page'})
     );
   }
   function openPicker(listing = null) {
@@ -419,7 +419,7 @@ export function createTradesUI(h, ui) {
         return `<button type="button" class="trade-picker-card trade-song-option" data-action="trade-song" data-id="${e(song.id)}" ${reason || bundle.length >= 10 ? "disabled" : ""}>${listedItem({song})}<span class="trade-song-state">${state}</span></button>`;
       });
       return pickerLayout(filters + '<div class="trade-picker-grid">'+ (rows.join('') || '<p>No matching songs.</p>') +
-        '</div>'+pagination(data.page,{more:data.hasMore,action:'trade-picker-page'}));
+        '</div>'+pagination(data.page,{through:data.through,more:data.hasMore,action:'trade-picker-page'}));
     }
     const available = (i) =>
       i.copies -

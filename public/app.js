@@ -1641,7 +1641,7 @@ function pickems() {
   const focused = !!ui.pickemData?.focused;
   const navigation = focused
     ? `<a class="button secondary" href="${routeHref("pickems")}">← All Pick’ems</a>`
-    : features.pager("pickems", ui.pickemPage, ui.pickemData?.hasMore);
+    : features.pager("pickems", ui.pickemPage, ui.pickemData);
   return pickemDirectory(tours, ui.pickemDetail, {
     escape, number, now: state.now, focused, drafts: ui.pickemDrafts, signedIn: !!state.me,
   }, navigation, focused

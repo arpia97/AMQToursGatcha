@@ -146,13 +146,13 @@ export class Mahjong {
     integer(page, 1, 10000);
     const current = this.read(player);
     const rows = this.e.all(
-      "SELECT id,stake,payout,at,outcome FROM gambling_rounds WHERE player=? AND game='mahjong' AND json_extract(outcome,'$.status') IN ('won','ended','exhausted') ORDER BY id DESC LIMIT 11 OFFSET ?",
+      "SELECT id,stake,payout,at,outcome FROM gambling_rounds WHERE player=? AND game='mahjong' AND json_extract(outcome,'$.status') IN ('won','ended','exhausted') ORDER BY id DESC LIMIT 41 OFFSET ?",
       player,
       (page - 1) * 10,
     );
     return {
       page,
-      hasMore: rows.length > 10,
+      through: page - 1 + Math.ceil(rows.length / 10), hasMore: rows.length > 10,
       items: rows.slice(0, 10).map((row) => {
         const detail =
           current?.id === row.id

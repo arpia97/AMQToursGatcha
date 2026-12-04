@@ -199,20 +199,20 @@ export class Pachinko {
     const targetGame = map[game] || (game === "all" ? "" : game);
     const rows = targetGame
       ? this.e.all(
-          "SELECT id,game,stake,payout,at,outcome FROM gambling_rounds WHERE player=? AND game=? AND game NOT LIKE '%-reverted' AND outcome!='{}' AND json_extract(outcome,'$.status') IN ('complete','won','ended','exhausted','archived') ORDER BY id DESC LIMIT 11 OFFSET ?",
+          "SELECT id,game,stake,payout,at,outcome FROM gambling_rounds WHERE player=? AND game=? AND game NOT LIKE '%-reverted' AND outcome!='{}' AND json_extract(outcome,'$.status') IN ('complete','won','ended','exhausted','archived') ORDER BY id DESC LIMIT 41 OFFSET ?",
           player,
           targetGame,
           (page - 1) * 10,
         )
       : this.e.all(
-          "SELECT id,game,stake,payout,at,outcome FROM gambling_rounds WHERE player=? AND game NOT LIKE '%-reverted' AND outcome!='{}' AND json_extract(outcome,'$.status') IN ('complete','won','ended','exhausted','archived') ORDER BY id DESC LIMIT 11 OFFSET ?",
+          "SELECT id,game,stake,payout,at,outcome FROM gambling_rounds WHERE player=? AND game NOT LIKE '%-reverted' AND outcome!='{}' AND json_extract(outcome,'$.status') IN ('complete','won','ended','exhausted','archived') ORDER BY id DESC LIMIT 41 OFFSET ?",
           player,
           (page - 1) * 10,
         );
     return {
       page,
       game: game || "all",
-      hasMore: rows.length > 10,
+      through: page - 1 + Math.ceil(rows.length / 10), hasMore: rows.length > 10,
       items: rows.slice(0, 10).map((row) => {
         let outcome = null;
         try {

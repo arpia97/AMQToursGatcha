@@ -32,6 +32,6 @@ export function animeChecklist(
           "</div></div>",
       )
       .join("") +
-    '</div>'+pagination(data.page,{more:data.hasMore,action:'anime-checklist-page'})+'<div class="form-error" role="alert"></div></section>'
+    '</div>'+pagination(data.page,{through:data.through,more:data.hasMore,action:'anime-checklist-page'})+'<div class="form-error" role="alert"></div></section>'
   );
 }

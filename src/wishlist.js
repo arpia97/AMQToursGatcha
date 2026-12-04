@@ -377,7 +377,7 @@ export class Wishlist {
  SELECT id,card,level,extra_copies,price,'sale' AS venue,created AS at,created AS listedAt,json_extract(artwork,'$.selected') AS portrait FROM market_listings WHERE seller=? AND status='open'
  UNION ALL SELECT id,card,level,extra_copies,CASE WHEN bid>0 THEN bid ELSE reserve END AS price,'auction' AS venue,ends AS at,starts AS listedAt,json_extract(artwork,'$.selected') AS portrait FROM auctions WHERE seller=? AND closed=0 AND paid=0 AND ends>?
  UNION ALL SELECT id,card,level,extra_copies,NULL AS price,'trade' AS venue,created_at AS at,created_at AS listedAt,json_extract(artwork,'$.selected') AS portrait FROM trade_listings WHERE seller=? AND status='open'
- ) ORDER BY at DESC,venue,id DESC LIMIT 25 OFFSET ?`,
+ ) ORDER BY at DESC,venue,id DESC LIMIT 97 OFFSET ?`,
         id,
         id,
         e.now(),
@@ -425,6 +425,7 @@ export class Wishlist {
       page,
       ...(wishlistKind !== undefined ? { kind: wishlistKind, ownershipHidden } : {}),
       ...(total !== undefined ? { total } : {}),
+      through: page - 1 + Math.ceil(rows.length / 24),
       hasMore: rows.length > 24,
       rows: visible.map((row) => ({
         ...row,

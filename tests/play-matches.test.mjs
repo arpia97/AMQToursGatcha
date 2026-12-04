@@ -24,6 +24,12 @@ test('Quiz ranking sorts across pages, retains overall ranks and places untimed 
     assert.deepEqual(page(0,'asc',[1,52]).rows.map(r=>r.rank),[52,1]);
     assert.equal(page(0,'asc',[1,52]).more,false);
     assert.deepEqual(page(0,'asc',[]).rows,[]);
+    assert.equal(defaults.through,2);
+    for(let i=53;i<=201;i++)insert.run(i,'Player '+i,0,1,1,null);
+    const first=page(0,'asc');
+    assert.equal(first.through,5);
+    assert.equal(first.rows.length,50);
+    assert.equal(page(0,'asc',[1,52]).through,1);
   } finally {db.close();}
 });
 import {playFieldMatches,buildArtistLibrary,artistMatches,recordingArtistRules,submittedArtists,titleMatches} from '../src/play-artists.js';

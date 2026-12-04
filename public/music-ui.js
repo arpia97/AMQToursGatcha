@@ -120,7 +120,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
   }
   function pages(data){
     const page=scope().page;
-    return page>1||data.hasMore?pagination(page,{pages:data.maxPage,more:data.hasMore,attrs:'data-music="page"'}):'';
+    return page>1||data.hasMore?pagination(page,{pages:data.maxPage,through:data.through,more:data.hasMore,attrs:'data-music="page"'}):'';
   }
   function cataloguePage(){
     const exchange=new URLSearchParams(location.search).get('choose')==='1';
@@ -292,7 +292,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     if(friends)rememberCards(data.cards);
     const friendRow=r=>btn('send',avatar({...r,inventory:[]})+'<strong>'+e(r.name)+'</strong><small class="jam-invite-status">'+(r.online?'Online':'Offline')+'</small>',
       `data-id="${e(r.id)}" data-invite-friend data-online="${r.online?'yes':'no'}"`);
-    modal(`<h2>${friends?'Invite friends':'Add a song'}</h2><div class="music-picker">${data.rows.map(r=>friends?friendRow(r):btn('enqueue',e(musicSongTitle(r)+' · '+r.artist),`data-id="${e(r.id)}"`)).join('')||'<p>No entries available.</p>'}</div>${pagination(n,{pages:data.maxPage,more:data.hasMore,field:'data-id',attrs:`data-music="picker-page" data-kind="${friends?'friends':'songs'}"`})}`);
+    modal(`<h2>${friends?'Invite friends':'Add a song'}</h2><div class="music-picker">${data.rows.map(r=>friends?friendRow(r):btn('enqueue',e(musicSongTitle(r)+' · '+r.artist),`data-id="${e(r.id)}"`)).join('')||'<p>No entries available.</p>'}</div>${pagination(n,{pages:data.maxPage,through:data.through,more:data.hasMore,field:'data-id',attrs:`data-music="picker-page" data-kind="${friends?'friends':'songs'}"`})}`);
   }
   async function move(from,to){
     await change({op:'reorder',list:list.id,rev:list.rev,from,to});await refresh();

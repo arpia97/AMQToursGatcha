@@ -140,7 +140,7 @@ export function createMahjongUI({
                   )
                   .join("")
               : "<p>No completed hands yet. Finish or end a hand to add it here.</p>") +
-          pagination(data?.page||1,{more:data?.hasMore,action:'mahjong-history-page'})
+          pagination(data?.page||1,{through:data?.through,more:data?.hasMore,action:'mahjong-history-page'})
         : "") +
       "</section>"
     );

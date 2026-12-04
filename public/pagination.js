@@ -1,8 +1,8 @@
 // Attributes and field names are supplied by each view's existing navigation handler.
-export function pagination(current, {pages, more, action, attrs = '', field = 'data-page', relative = false, zeroBased = false, href, summary = '', label = 'Pagination'} = {}) {
+export function pagination(current, {pages, through, more, action, attrs = '', field = 'data-page', relative = false, zeroBased = false, href, summary = '', label = 'Pagination'} = {}) {
   const page = Math.max(1, Number(current) || 1);
   const known = Number.isInteger(pages) && pages > 0;
-  const last = known ? pages : page + (more ? 1 : 0);
+  const last = known ? pages : Math.max(page + (more ? 1 : 0), Number(through) || 0);
   const jumpMax = known || !more ? last : 10000;
   const attributes = action ? `data-action="${action}" ${attrs}` : attrs;
   function control(n, content, title, kind, disabled = false) {
@@ -12,29 +12,17 @@ export function pagination(current, {pages, more, action, attrs = '', field = 'd
     const value = relative ? n - page : n - Number(zeroBased);
     return `<button type="button" ${common} ${attributes} ${field}="${value}">${content}</button>`;
   }
-  // A gap is a real ellipsis; an empty slot reserves space without implying another page.
-  let slots;
-  if (last <= 5) {
-    slots = Array.from({length:5}, (_, i) => i < last ? i+1 : null);
-  } else if (!known) {
-    slots = [1, 'gap', last-2, last-1, last];
-  } else if (page <= 3) {
-    slots = [1, 2, 3, 'gap', last];
-  } else if (page >= last-2) {
-    slots = [1, 'gap', last-2, last-1, last];
-  } else {
-    slots = [1, 'gap', page, 'gap', last];
-  }
-  const numbers = slots.map(n=>{
-    if (n === null) return '<span aria-hidden="true"></span>';
-    if (n === 'gap') return '<span class="amq-page-gap" aria-hidden="true">…</span>';
+  const count = Math.min(5, last);
+  const first = Math.max(1, Math.min(page - 2, last - count + 1));
+  const numbers = Array.from({length:count}, (_, index) => {
+    const n = first + index;
     return n === page ? `<span class="amq-page-current" aria-current="page" aria-label="Page ${n}${known ? ' of '+last : ''}">${n}</span>` : control(n,n,'Page '+n,'number');
   }).join('');
   const arrow = direction => `<svg aria-hidden="true" focusable="false" viewBox="0 0 16 16"><path d="${direction==='back'?'M10 4L6 8l4 4':'M6 4l4 4-4 4'}"/></svg>`;
   const jump = last > 1 ? `<label class="amq-page-jump">Go to<input type="number" inputmode="numeric" min="1" max="${jumpMax}" placeholder="#"
     aria-label="Go to page, press Enter" enterkeyhint="go"></label><span hidden data-page-destination>${control(page,'Go','Go to page','destination')}</span>` : '';
   return `<nav class="amq-pages" aria-label="${label}" data-page-field="${field}" data-page-offset="${relative ? page : Number(zeroBased)}">
-    <span class="amq-page-group">${control(page-1,arrow('back'),'Previous page','arrow',page<=1)}${numbers}${control(page+1,arrow('forward'),'Next page','arrow',page>=last)}</span>
+    <span class="amq-page-group" style="--page-count:${count}">${control(page-1,arrow('back'),'Previous page','arrow',page<=1)}${numbers}${control(page+1,arrow('forward'),'Next page','arrow',page>=last)}</span>
     ${jump}${summary ? `<small class="amq-page-summary">${summary}</small>` : ''}</nav>`;
 }
 

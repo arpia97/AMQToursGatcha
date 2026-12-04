@@ -228,6 +228,6 @@ export function profileCardPanel(
                 : "No cards in this collection yet."
               : "No active shop, auction or trade listings.") +
         "</p>") +
-    pagination(data.page,{more:data.hasMore,action:'profile-cards-page'})+'</section>'
+    pagination(data.page,{pages:Math.ceil(data.total/24),through:data.through,more:data.hasMore,action:'profile-cards-page'})+'</section>'
   );
 }

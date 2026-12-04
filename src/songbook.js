@@ -184,9 +184,9 @@ export async function profileSongPage(e,viewer,params,library){
   const query=`SELECT s.recording${fields} FROM songbook_owned s ${view==='favorites'?'JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id AND f.favorite=1':''}
     WHERE s.player=? AND (?='' OR instr(lower(json_extract(s.recording,'$.title')||' '||json_extract(s.recording,'$.artist')||' '||json_extract(s.recording,'$.anime')),lower(?))>0 OR EXISTS (SELECT 1 FROM json_each(s.recording,'$.anime') a
       WHERE json_extract(a.value,'$.mal') IN (SELECT value FROM json_each(?))))
-    ORDER BY s.acquired DESC,s.id DESC LIMIT 21 OFFSET ?`;
+    ORDER BY s.acquired DESC,s.id DESC LIMIT 81 OFFSET ?`;
   const rows=e.all(query,player,q,q,JSON.stringify(q?matchingAnimeIds(q):[]),(page-1)*20);
-  return {rows:rows.slice(0,20).map(({recording,...state})=>({...publicSong(storedSong(recording)),...state})),hasMore:rows.length>20,page};
+  return {rows:rows.slice(0,20).map(({recording,...state})=>({...publicSong(storedSong(recording)),...state})),through:page-1+Math.ceil(rows.length/20),hasMore:rows.length>20,page};
 }
 
 export async function songbookRequest(e,player,path,url,post,body,key,library,checkSession){
@@ -236,15 +236,15 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
       const direction=url.searchParams.get('acquired')==='oldest'?'ASC':'DESC';
       const ordering=url.searchParams.has('acquired')?' ORDER BY s.acquired '+direction+', s.id '+direction:' ORDER BY s.id DESC';
       let rows=filtered?e.all(ownedSelect+ordering,player).map(ownedRecording)
-        :e.all(ownedSelect+ordering+' LIMIT 21 OFFSET ?',player,offset).map(ownedRecording);
+        :e.all(ownedSelect+ordering+' LIMIT 81 OFFSET ?',player,offset).map(ownedRecording);
       if(filtered){
         rows=rows.filter(song=>matchesSong(song,filters)&&matchesSongFlags(song,filters));
         if(['difficulty','popularity'].includes(filters.order))await fillSongMetrics(e,player,rows,library);
         if(filters.order)rows.sort((a,b)=>compareSongs(a,b,filters.order)||b.id-a.id);
         if(tail){page=Math.max(1,Math.ceil(rows.length/20));offset=(page-1)*20;}
-        rows=rows.slice(offset,offset+21);
+        rows=rows.slice(offset,offset+81);
       }
-      return {rows:rows.slice(0,20),page,hasMore:rows.length>20,notes:notes(e,player)};
+      return {rows:rows.slice(0,20),page,through:page-1+Math.ceil(rows.length/20),hasMore:rows.length>20,notes:notes(e,player)};
     }
     const malIds=series?e.all('SELECT DISTINCT anime_id FROM character_appearances WHERE series_key=? AND anime_id>0',text(series,1000)).map(r=>r.anime_id):[];
     const flags=filters.ownership||filters.favorite||filters.protected||filters.hideProtected

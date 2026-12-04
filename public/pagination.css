@@ -4,8 +4,8 @@ nav.amq-pages {
   margin:.7rem auto; padding:.3rem 0; color:#adb5c4; font-size:.85rem;
 }
 .amq-pages .amq-page-group {
-  display:grid; grid-template-columns:2rem repeat(5,minmax(0,1fr)) 2rem;
-  align-items:center; gap:.2rem; width:17.7rem; max-width:100%;
+  display:grid; grid-template-columns:2rem repeat(var(--page-count),minmax(0,1fr)) 2rem;
+  align-items:center; gap:.2rem; width:calc(4.2rem + var(--page-count) * 2.7rem); max-width:100%;
 }
 .amq-pages .amq-page-jump {
   display:inline-flex; flex-flow:row wrap; align-items:center; justify-content:center; gap:.2rem; margin:0;
@@ -25,8 +25,7 @@ nav.amq-pages {
   display:block; width:1rem; height:1rem; margin:0; pointer-events:none;
   fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
 }
-.amq-pages .amq-page-group .amq-page-current {background:#b4dec7;color:#13271e;font-weight:700}
-.amq-pages .amq-page-group .amq-page-gap {min-width:.9rem;padding:0}
+.amq-pages .amq-page-group .amq-page-current {justify-self:center;min-height:1.45rem;min-width:1.45rem;padding:0 .2rem;border-radius:.3rem;background:#b4dec7;color:#13271e;font-weight:700}
 .amq-pages button:disabled {opacity:.4;cursor:default}
 .amq-pages :is(a,button):not(:disabled):hover {background:#2b3933;color:#d3eddf;cursor:pointer}
 .amq-pages :is(a,button,input):focus-visible {outline:2px solid #b4dec7;outline-offset:2px}
