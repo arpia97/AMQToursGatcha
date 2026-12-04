@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Expanded song filters
+
+Runtime `1c059c5` deployed as Worker version `f2794e1b-b0e9-4de3-8694-d3743f0eda0b`. Chrome measured all seven expanded song filter controls at the same top edge and 38 px high on desktop, checked wrapping down to 320 px and exercised selecting and clearing a filter. Both marketplace UI tests and the build passed. Live Music and Shop reference the new stylesheet and the served CSS matches the release.
+
 ## Songbook badges and marketplace tile alignment
 
 Runtime `c49a132` deployed to the production Worker as `edd9a5e3-c497-4b40-8a4d-d3a145de58c6`. My Songs uses the marketplace's individual color-coded badges beside each title. Chrome verified single and combined types at 320, 390 and 1360 px. The marketplace layout was checked at 320, 390, 840 and 1360 px with one- and two-line titles and multiple or missing badges. Badges align with the poster top and metadata fits within the poster height. The 36 focused tests, syntax checks and build passed. Live Music and Shop routes and all changed script and stylesheet assets were verified.

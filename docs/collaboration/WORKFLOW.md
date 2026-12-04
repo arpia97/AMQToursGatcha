@@ -40,7 +40,7 @@ Browser QA should cover the changed interaction at desktop and narrow mobile wid
 
 ## Integration and Deployment
 
-For completed AMQ Tours Play changes, the owner requests automatic production deployment after validation. Include the pending Play changes and verify the relevant live routes. An explicit preview-only or hold request takes precedence.
+Deploy all completed AMQ Tours changes to production after validation and verify the affected live routes. Hold deployment when the owner specifically requests a hold or asks to review a preview before release.
 
 One collaborator owns integration and deployment for a task. Review the combined diff, resolve conflicts intentionally, and verify the final integrated commit. Recheck remote HEAD and local work immediately before pushing. A non-fast-forward push requires integration, not a force push.
 
