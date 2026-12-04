@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Quiz audio loading recovery
+
+Runtime `8990ab9` is live on `amqtours-gatcha`, version `1b66cca2-8920-4ae8-b7ad-d50a5c9a3316`. The browser rechecks the sample position and buffer on the quiz clock tick. A source making no progress gets six seconds before failover. All 785 tests, syntax checks and the build passed. Local Chrome played the selected sample with readiness events suppressed, and the live Play and Gacha pages and assets serve the new version.
+
 ## Credit Mine rename
 
 Runtime `f53e028` is live on `amqtours-gatcha`, version `b646aa86-98e2-44ef-b988-077c874cd845`. The mine heading, navigation label and new payout records use Credit Mine. All 22 mining tests passed. Live checks verified the route and both renamed UI labels.
