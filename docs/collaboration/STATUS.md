@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Collection and shop pagination
+
+Runtime `f5635df` shipped to Gacha and Play on Worker `a7153f97-543a-4077-9687-32b4b0e998a8` and Tours portal `c489a8b8762f1188` on Worker `9b41c7be-d756-400b-9102-6b5f062414fa`. Sell Cards and My Collection render their card pager below the grid. Page numbers share compact hover and selected highlight dimensions. Verified 14 focused tests, both builds, syntax checks, browser hover dimensions at three viewport widths, and live asset matches.
+
 ## Donator weekly catch-up cutoff
 
 Gacha and Play runtime `504be68` deployed to 100% of traffic as Worker `5f815cad-c62d-4c86-ac09-c2dc42982535`. Late Donators can receive unpaid extras for signed-in days on their current streak card starting Monday at 00:00 KST. The automatic check and manual daily claim enforce the same cutoff. All 788 tests passed, including the Sunday-to-Monday transition, same-day upgrades, legacy receipts and duplicate claims. Verified the production sign-in module against the release and checked both site routes.
