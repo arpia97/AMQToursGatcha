@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Centered pagination across Gacha, Play and Tours
+
+Gacha and Play runtime `55b220e` shipped as Worker `0085d481-d5a1-405c-a084-eae017b97535`. Tours shipped portal release `e1efabb61a670ee1` on Worker `1806eb2d-41cd-4cd5-a88a-ccd6d966e844`. Paginated lists share dark centered controls, a mint current page, numbered links, previous and next arrows, and an Enter-to-jump input. Exact totals expose the last page. Offset-only endpoints retain their existing queries. All 787 Gacha/Play tests and 16 focused Tours checks passed. Local Chrome verified centering and page jumps for both numbering bases, relative offsets and filtered URLs at 320, 390, 1280 and 2560 px. Production checks covered both releases, navigation to catalogue page 2 and centered controls on Play rankings, Tours players and archived brackets.
+
 ## 1-Team answer keyboard focus
 
 Runtime `1a3cc70` deployed as Worker `1b5d293a-f39a-4bf1-962a-44cf8824b197`. Clicking back into the team answer area focuses the visible input. Tab uses the enabled fields in the form and also works from a category button. Local Chrome exercised returning from outside the form, forward and reverse navigation, wrapping, and teammate claims at 390 and 1280 px. All 32 focused tests, syntax checks and the build passed. The live Song/Artist route and both scripts matched the release.
