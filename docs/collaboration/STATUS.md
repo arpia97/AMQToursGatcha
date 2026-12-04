@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## 1-Team answer keyboard focus
+
+Runtime `1a3cc70` deployed as Worker `1b5d293a-f39a-4bf1-962a-44cf8824b197`. Clicking back into the team answer area focuses the visible input. Tab uses the enabled fields in the form and also works from a category button. Local Chrome exercised returning from outside the form, forward and reverse navigation, wrapping, and teammate claims at 390 and 1280 px. All 32 focused tests, syntax checks and the build passed. The live Song/Artist route and both scripts matched the release.
+
 ## 1-Team Song/Artist answer layout
 
 Runtime `06ff116` deployed as Worker `165f52cc-12ea-4e52-958a-9361d3ab2e96`. The single-team panel fits its answers and vote counts in both gameplay phases and stacks the three fields in narrow panels. Chrome checked a three-player fixture at widths from 320 to 3840 px. All 24 focused tests and the build passed. Production serves the verified Play shell, script and stylesheet.
