@@ -4,6 +4,10 @@
   "workers_dev": false,
   "preview_urls": false,
   "main": "src/worker.js",
+  "build": {
+    "command": "node tools/build-site-assets.mjs",
+    "watch_dir": ["public", "tools/build-site-assets.mjs"]
+  },
   "minify": true,
   "keep_names": true,
   "upload_source_maps": true,
@@ -13,7 +17,7 @@
   "d1_databases": [{"binding":"GAME_RECORDS","database_name":"amqtours-game-records","database_id":"687446ba-799f-4512-9231-4faa775e18a3"}],
   "triggers": { "crons": ["12 4 * * SUN","*/2 * * * *"] },
   "assets": {
-    "directory": "./public",
+    "directory": "./.generated/site",
     "binding": "ASSETS",
     "run_worker_first": ["/api/*", "/play", "/play/*", "/quiz-library/master-answers.json"],
   },

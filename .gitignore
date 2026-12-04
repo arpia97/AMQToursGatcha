@@ -3,6 +3,7 @@ node_modules/
 .dev.vars
 .env*
 dist/
+.generated/
 *.sqlite*
 *.log
 coverage/

@@ -12,7 +12,14 @@
   --radius: 15px;
   font-family: Inter, "Segoe UI", Arial, sans-serif;
   font-synthesis: none;
-  font-size: 14px;
+  font-size: 87.5%;
+}
+/* Grow the desktop interface with the usable viewport. Short ultrawide windows
+   keep a smaller scale so navigation and game controls remain within reach. */
+@media screen and (min-width: 120em) {
+  :root {
+    font-size: clamp(.875rem, min(calc(.215rem + .55vw), 1.75vh), 1.75rem);
+  }
 }
 * {
   box-sizing: border-box;
