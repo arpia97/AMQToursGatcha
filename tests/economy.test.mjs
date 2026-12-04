@@ -1414,6 +1414,36 @@ test("late Donators collect only unpaid extras for signed-in days in this streak
   assert.equal(check().catchUp,null);
 });
 
+test("Monday midnight KST expires prior-week Donator extras without resetting the streak",()=>{
+  const {e,tick,act}=fixture(), day=86400000;
+  e.host('players',{players:[{id:'late',name:'Late'}]});
+  const monday=Date.parse('2026-12-07T00:00:00+09:00');
+  tick(monday-day-1-e.now()); // Saturday, one millisecond before Sunday.
+  const signIn=id=>e.economy.checkIn(id);
+  const enable=id=>e.run("UPDATE players SET donator_until=? WHERE id=?",monday+7*day,id);
+  for(const id of ['buyer','seller','late'])signIn(id);
+  tick(day); // Last millisecond of Sunday.
+  for(const id of ['buyer','seller','late'])signIn(id);
+  enable('seller');
+  assert.deepEqual(signIn('seller').catchUp,{days:[1,2],credits:600,packs:{},notes:2});
+  tick(1);
+  enable('buyer');
+  const mondayAward=signIn('buyer');
+  assert.equal(mondayAward.day,3);
+  assert.equal(mondayAward.credits,1000);
+  assert.equal(mondayAward.catchUp,null);
+  assert.equal(signIn('buyer'),null);
+
+  // Donate after Monday's regular reward, with a legacy account missing the paid mask.
+  signIn('late');
+  e.run("UPDATE players SET login_bonus_mask=NULL WHERE id='late'");
+  enable('late');
+  const catchUp=act('late','daily',{}).catchUp;
+  assert.deepEqual(catchUp,{days:[3],credits:500,packs:{normal:1},notes:1});
+  assert.equal(signIn('late'),null);
+  assert.throws(()=>act('late','daily',{}),/already claimed/);
+});
+
 test("both sites request same-day catch-up only while a Donator bonus is outstanding",async t=>{
   const original=Object.getOwnPropertyDescriptor(globalThis,'document');
   Object.defineProperty(globalThis,'document',{configurable:true,value:{hidden:false}});
@@ -1430,6 +1460,10 @@ test("both sites request same-day catch-up only while a Donator bonus is outstan
   state.me.donator=true;
   await checkLoginStreak(state,api);assert.equal(requests,1);
   assert.deepEqual(state.streakAward.catchUp.days,[1,2,3]);
+  await checkLoginStreak(state,api);assert.equal(requests,1);
+  // Saturday and Sunday's unpaid bits stay clear after Monday's award.
+  state.now=Date.parse('2026-12-07T00:00:00+09:00');
+  Object.assign(state.me,{daily:'2026-12-07',login_days:3,login_bonus_mask:4});
   await checkLoginStreak(state,api);assert.equal(requests,1);
 });
 

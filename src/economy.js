@@ -1,4 +1,4 @@
-import {loginDay,streakReward,weeklyRewards,weeklySignInStarts} from "../public/weekly-streak.js";
+import {eligibleBonusMask,loginDay,streakReward,weeklyRewards,weeklySignInStarts} from "../public/weekly-streak.js";
 import {lockSongListing,releaseSongListing,listedSongNotice,checkSongBuyer} from './song-market.js';
 import {findEnhancedCopy,saveEnhancedCopy} from './enhanced-copies.js';
 import {receiveArtwork} from './card-gallery.js';
@@ -245,14 +245,16 @@ export class Economy {
     let mask = earlierDays ? (p.login_bonus_mask ?? this.previousBonusMask(player, firstDate, earlierDays)) : 0;
     const catchUp = {days: [], credits: 0, packs: {}, notes: 0};
     if (p.donator) {
+      const eligible = eligibleBonusMask(now, reward.day);
       for (let index = 0; index < earlierDays; index++) {
-        if (mask & (1 << index)) continue;
+        const bit = 1 << index;
+        if (!(eligible & bit) || (mask & bit)) continue;
         const {credits, pack} = weeklyRewards[index];
         catchUp.days.push(index + 1);
         catchUp.credits += credits;
         if (pack) catchUp.packs[pack] = (catchUp.packs[pack] || 0) + 1;
         catchUp.notes++;
-        mask |= 1 << index;
+        mask |= bit;
       }
       if (catchUp.days.length) this.grantLoginReward(player, catchUp.credits, catchUp.packs, catchUp.notes, 'Donator sign-in catch-up');
     }

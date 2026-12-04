@@ -2,11 +2,18 @@ export const weeklyRewards = [
   {credits:300}, {credits:300}, {credits:500,pack:'normal'}, {credits:500},
   {credits:700,pack:'premium'}, {credits:700}, {credits:1000,pack:'special'}
 ];
-export const loginDay = now => new Date(now + 9 * 3600000).toISOString().slice(0,10);
+const kstOffset = 9 * 3600000;
+export const loginDay = now => new Date(now + kstOffset).toISOString().slice(0,10);
 export const weeklySignInStarts = Date.parse('2026-11-30T00:00:00+09:00');
 export function streakReward(consecutive,donator){
   const day=(Math.max(1,consecutive)-1)%7+1, reward=weeklyRewards[day-1];
   return {day,consecutive,notes:donator?1:0,credits:reward.credits*(donator?2:1),pack:reward.pack||null,packs:reward.pack?(donator?2:1):0};
+}
+// Bit zero is streak Day 1. Earlier days expire at Monday 00:00 KST.
+export function eligibleBonusMask(now, streakDay) {
+  const daysSinceMonday = (new Date(now + kstOffset).getUTCDay() + 6) % 7;
+  const firstIndex = Math.max(0, streakDay - 1 - daysSinceMonday);
+  return (1 << streakDay) - (1 << firstIndex);
 }
 const packName = key => key[0].toUpperCase()+key.slice(1)+' pack';
 const coinArt = `<svg aria-hidden="true" viewBox="0 0 64 56" class="streak-coins">
@@ -41,7 +48,7 @@ export function streakPanel(reward,donator){
     <div class="streak-receipt"><span>Today’s reward</span><strong>${today.join(' · ')}</strong></div></header>
     <ol class="streak-cards">${cards}</ol>
     <div class="streak-extra" ${donator?'':'aria-disabled="true"'}><svg viewBox="0 0 24 24" aria-hidden="true">${bonusIcon}</svg>
-    <div><strong>Donator bonus</strong><p>Double credits and packs, plus <span class="streak-note"><i aria-hidden="true">♫</i> 1 Note</span> each day.</p>${extra ? `<p class="streak-catchup"><strong>Catch-up · ${extra.days.length === 1 ? 'Day' : 'Days'} ${extra.days.join(', ')}</strong><br>${catchUpText} added</p>` : ''}</div><b>${donator?'Active':'Locked'}</b></div>
+    <div><strong>Donator bonus</strong><p>Double credits and packs, plus <span class="streak-note"><i aria-hidden="true">♫</i> 1 Note</span> each day. Catch-up covers sign-ins this week, starting Monday at midnight KST.</p>${extra ? `<p class="streak-catchup"><strong>Catch-up · ${extra.days.length === 1 ? 'Day' : 'Days'} ${extra.days.join(', ')}</strong><br>${catchUpText} added</p>` : ''}</div><b>${donator?'Active':'Locked'}</b></div>
     </section>`;
 }
 
@@ -77,7 +84,8 @@ export async function checkLoginStreak(state,api){
   const me = state.me;
   if(me.daily === loginDay(state.now)){
     const day = streakReward(me.login_days, false).day;
-    if(!me.donator || me.login_bonus_mask === (1 << day) - 1)return;
+    const eligible = eligibleBonusMask(state.now, day);
+    if(!me.donator || (me.login_bonus_mask & eligible) === eligible)return;
   }
   const result=await api('login-check-in',{player:state.me.id});
   for(const key of ['daily','login_days','login_bonus_mask','balance','earned'])state.me[key]=result[key];
