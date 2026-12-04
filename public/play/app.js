@@ -276,7 +276,7 @@ const loadOverview=loadOnce(async()=>{
   return module.mountPlayOverview;
 });
 const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=board-dismiss"));
-const loadMultiplayerStyles = loadOnce(() => loadStylesheet(new URL("../play-song.css?v=round-history-spacing", import.meta.url)));
+const loadMultiplayerStyles = loadOnce(() => loadStylesheet(new URL("../play-song.css?v=team-answer-sizing", import.meta.url)));
 const loadMultiplayer = loadOnce(async () => {
   const [{ createSongArtistUI }] = await Promise.all([
     import("../play-song-ui.js?v=song-list-image"), loadMultiplayerStyles(),

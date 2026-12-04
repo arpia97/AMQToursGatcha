@@ -712,10 +712,21 @@ dialog.play-lobby-dialog { border-radius:5px; border-top:3px solid var(--mint); 
 .song-broadcast .sa-song-panel .sa-locked-answer {display:block;grid-column:1/-1;height:1.4em;line-height:1.4;margin:4px 0 0;white-space:nowrap;overflow:auto}
 .song-broadcast .sa-locked-answer[hidden] {visibility:hidden}
 .song-broadcast .song-broadcast-body {min-height:13rem}
-.song-broadcast .arena-option strong,.song-broadcast .sa-team-answer-value {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.song-broadcast .arena-option strong,.song-broadcast .is-versus .sa-team-answer-value:not([hidden]) {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .song-broadcast .arena-ballot[aria-label="Pair vote"] {block-size:12rem;overflow:auto;align-content:start}
 .song-broadcast .lobby-ballot {block-size:clamp(8rem,25vh,14rem);overflow:auto;align-content:start}
-.song-broadcast .sa-live-answer-sides:not([hidden]) {block-size:clamp(9rem,28vh,18rem);overflow:auto}
+.song-broadcast .sa-live-answer-sides.is-versus:not([hidden]) {block-size:clamp(9rem,28vh,18rem);overflow:auto}
+.sa-live-answer-sides:not(.is-versus) {container:team-answers / inline-size}
+.sa-live-answer-sides:not(.is-versus) .sa-team-answer-tile {gap:8px;padding-block:10px}
+.sa-live-answer-sides:not(.is-versus) .sa-team-answer-value {min-height:0}
+.sa-live-answer-sides:not(.is-versus) .sa-artist-list {margin:0}
+@container team-answers (max-width:43rem) {
+  .sa-team-answer-tiles {grid-template-columns:minmax(0,1fr)}
+  .sa-team-answer-tile {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);grid-template-areas:"heading answer" "reactions reactions"}
+  .sa-team-answer-tile header {grid-area:heading}
+  .sa-team-answer-value,.sa-team-answer-tile .sa-artist-list {grid-area:answer}
+  .sa-team-answer-tile .sa-reactions {grid-area:reactions}
+}
 .song-broadcast .arena-option {min-height:4rem}
 .sa-match-layout [data-match-reconnecting] {position:absolute;z-index:1;background:var(--panel)}
 
