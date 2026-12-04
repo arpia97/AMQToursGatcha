@@ -9,7 +9,7 @@ test('marketplace renders older listing responses and preserves navigation until
   const song={listing:1,price:125,title:'Theme',artist:'Singer',anime:[],seller:'seller',sellerName:'Seller'};
   const pages=[], responses=[
     {page:1,hasMore:true,rows:[song]},
-    {page:2,hasMore:false,rows:[song]},
+    {page:2,hasMore:false,rows:[{...song,anime:[{types:['IN','OP']},{types:['ED','OP']}]}]},
     {page:1,hasMore:true,total:21,maxPage:2,rows:[song]},
     {page:1,total:0,maxPage:1,hasMore:false,rows:[]},
   ];
@@ -21,12 +21,14 @@ test('marketplace renders older listing responses and preserves navigation until
   const step=n=>root.onclick({target:{closest:()=>({dataset:{marketStep:String(n)}})}});
   await tick();
   assert.match(results.innerHTML,/Theme/);
+  assert.doesNotMatch(results.innerHTML,/class="song-market-types"/);
   assert.match(results.innerHTML,/data-flag="wishlist" data-listing="1"/);
   assert.match(results.innerHTML,/data-action="songbook-collection" data-listing="1"/);
   assert.doesNotMatch(results.innerHTML,/data-flag="protected"|data-action="music-pick"/);
   assert.doesNotMatch(results.innerHTML,/undefined|NaN|0 listings/);
   assert.match(results.innerHTML,/data-market-step="1" >Next/);
   step(1);await tick();
+  assert.deepEqual([...results.innerHTML.matchAll(/title="(Opening|Ending|Insert)">([A-Z]+)<\/span>/g)].map(m=>m.slice(1)),[['Opening','OP'],['Ending','ED'],['Insert','IN']]);
   assert.match(results.innerHTML,/value="2" required> of 2/);
   assert.match(results.innerHTML,/disabled>Next/);
   step(-1);await tick();

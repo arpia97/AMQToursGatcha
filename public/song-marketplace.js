@@ -1,7 +1,7 @@
 import {liveSearch} from './live-search.js';
 import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js';
 
-import {songQuickActions,songCollectionButton,songAddButton,songMarketTrack} from './song-tiles.js';
+import {songQuickActions,songCollectionButton,songAddButton,songMarketTrack} from './song-tiles.js?v=market-types';
 
 // Buying refreshes the wallet and remounts the shop. Retain each listing tab's
 // applied filters and page for this signed-in viewer across those renders.
@@ -22,7 +22,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
   function listingTile(s){
     const own=s.seller===me;
     return `<li class="song-market-tile" ${s.created?`title="Listed ${e(new Date(s.created).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'long'}))}"`: ''}>
-      ${songMarketTrack(s,e)}
+      ${songMarketTrack(s,e,{showTypes:true})}
       <div class="song-tile-options">${songQuickActions(s,e)}${songCollectionButton(s,e)}</div>
       ${s.id?`<div class="song-market-playback">${s.audio?`<button type="button" class="song-dock-play" data-market-play="${Number(s.listing)}">▶ Play</button>`:''}${songAddButton(s,e)}</div>`:''}
       <div class="song-market-sale"><div><span class="song-market-seller" title="${e(s.sellerName)}">${e(s.sellerName)}</span>

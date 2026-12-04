@@ -5,10 +5,15 @@ import {SONG_EXCHANGE_COST,SONG_SELL_PRICE} from './song-pack-rules.js';
 import {songPoster} from './song-posters.js';
 import {cardActionIcon} from './card-quick-actions.js';
 
-export function songMarketTrack(song,e){
+const marketSongTypes = [['OP','Opening'], ['ED','Ending'], ['IN','Insert']];
+
+export function songMarketTrack(song,e,{showTypes=false}={}){
   const anime=musicAnimeTitle(song.anime?.[0]);
+  const badges = showTypes ? marketSongTypes
+    .filter(([type]) => song.anime?.some(entry => entry.types?.includes(type)))
+    .map(([type,label]) => `<span class="song-tile-type song-tile--${label.toLowerCase()}" title="${label}">${type}</span>`).join('') : '';
   return `<div class="song-market-track"><div class="song-market-cover"><span aria-hidden="true">♫</span>${songPoster(song)}</div>
-    <div class="song-market-info"><strong title="${e(musicSongTitle(song))}">${e(musicSongTitle(song))}</strong>
+    <div class="song-market-info">${badges ? `<div class="song-market-types">${badges}</div>` : ''}<strong title="${e(musicSongTitle(song))}">${e(musicSongTitle(song))}</strong>
     <span title="${e(song.artist)}">${e(song.artist)}</span><small title="${e(anime)}">${e(anime)}</small></div></div>`;
 }
 export function songListButton(song,e,venue='shop',{allowUnprotect=false}={}){
