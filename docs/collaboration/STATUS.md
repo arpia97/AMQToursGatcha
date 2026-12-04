@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Stable pagination controls
+
+Runtime `9b6dc55` shipped to Gacha and Play on Worker `adc77fb9-ce3f-4f1a-8f15-c90c2d446068` and to Tours as portal release `ca89813a79fb8b96` on Worker `8ccc2bd8-7a76-4c50-8a93-a05918f16e86`. Five reserved page positions keep the controls still. Browser checks covered five pager variants, nine pages and four viewport widths, including arrow centering and jump navigation. Live page and asset checks passed.
+
 ## Centered pagination across Gacha, Play and Tours
 
 Gacha and Play runtime `55b220e` shipped as Worker `0085d481-d5a1-405c-a084-eae017b97535`. Tours shipped portal release `e1efabb61a670ee1` on Worker `1806eb2d-41cd-4cd5-a88a-ccd6d966e844`. Paginated lists share dark centered controls, a mint current page, numbered links, previous and next arrows, and an Enter-to-jump input. Exact totals expose the last page. Offset-only endpoints retain their existing queries. All 787 Gacha/Play tests and 16 focused Tours checks passed. Local Chrome verified centering and page jumps for both numbering bases, relative offsets and filtered URLs at 320, 390, 1280 and 2560 px. Production checks covered both releases, navigation to catalogue page 2 and centered controls on Play rankings, Tours players and archived brackets.
