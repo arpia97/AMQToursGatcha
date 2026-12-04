@@ -2037,12 +2037,12 @@ export class Game extends DurableObject {
         session?.player,
       );
       const profiles = result.profiles;
-      return json({
-        ...result,
-        cards: e.catalogStore.cards([
-          ...new Set(profiles.map((p) => p.avatar_card).filter(Boolean)),
-        ]),
-      });
+      const cards=e.catalogStore.cards([...new Set(profiles.map(p=>p.avatar_card).filter(Boolean))]);
+      if(url.searchParams.get('view')==='directory'){
+        const portraits=new Map(cards.map(({id,name,rarity,image})=>[id,{id,name,rarity,image}]));
+        return json({...result,profiles:profiles.map(p=>({...p,avatarPreview:portraits.get(p.avatar_card)}))});
+      }
+      return json({...result,cards});
     }
     if (path === "player-quiz" && !post) {
       this.bursts.take("read:" + (session?.player || ip), 60, 5);
@@ -2065,7 +2065,20 @@ export class Game extends DurableObject {
         if(!Number.isSafeInteger(offset)||offset<0)fail('Invalid playlist offset.');
         return json({playlist:featuredPlaylist(e,e.resolvePlayer(profileId),offset)});
       }
-      const profile=e.profile(profileId,session?.player||null);
+      const viewer=session?.player||null;
+      if(url.searchParams.get('view')==='overview')return json(e.profile(profileId,viewer,{preview:true}));
+      if(url.searchParams.get('view')==='pins'){
+        const id=e.resolvePlayer(profileId);
+        const privateCollection=()=>viewer!==id && !!e.player(id).private_collection;
+        const hidden=privateCollection();
+        let rows=e.economy.anime.pinned(id,{hideOwnership:hidden});
+        if(rows.length && !hidden){
+          await this.animeBoard(id,rows);
+          if(privateCollection())rows=e.economy.anime.pinned(id,{hideOwnership:true});
+        }
+        return json({pinnedAnime:rows,titles:e.quiz.titles(id)});
+      }
+      const profile=e.profile(profileId,viewer);
       if(!profile.collectionHidden && profile.pinnedAnime.length){
         await this.animeBoard(profile.id,profile.pinnedAnime);
         if(profile.id!==session?.player && e.player(profile.id).private_collection)return json(e.profile(profile.id,session?.player||null));

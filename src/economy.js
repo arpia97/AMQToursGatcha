@@ -1210,31 +1210,19 @@ export class Economy {
     };
   }
   completion(player) {
-    const e = this.e,
-      rows = e.all(
-        "SELECT card FROM inventory WHERE player=? UNION SELECT card FROM market_listings WHERE seller=? AND status='open' UNION SELECT card FROM auctions WHERE seller=? AND paid=0 UNION SELECT card FROM trade_listings WHERE seller=? AND status='open' UNION SELECT COALESCE(c.card,o.card) AS card FROM trade_offers o LEFT JOIN trade_offer_cards c ON c.offer=o.id WHERE o.proposer=? AND o.status='open'",
-        player,
-        player,
-        player,
-        player,
-        player,
-      );
+    const e = this.e;
+    const rows = e.all(`WITH holdings(card) AS (
+      SELECT card FROM inventory WHERE player=?
+      UNION SELECT card FROM market_listings WHERE seller=? AND status='open'
+      UNION SELECT card FROM auctions WHERE seller=? AND paid=0
+      UNION SELECT card FROM trade_listings WHERE seller=? AND status='open'
+      UNION SELECT COALESCE(c.card,o.card) FROM trade_offers o LEFT JOIN trade_offer_cards c ON c.offer=o.id WHERE o.proposer=? AND o.status='open'
+    )
+    SELECT COALESCE(c.kind, CASE WHEN h.card GLOB 'mal-person-*' THEN 'seiyuu' ELSE 'character' END) AS item_kind, count(*) AS n
+    FROM holdings h LEFT JOIN catalog c ON c.id=h.card WHERE h.card IS NOT NULL GROUP BY item_kind`,
+      player, player, player, player, player);
     const counts = { character: 0, seiyuu: 0 };
-    const localKinds = new Map();
-    for (let i = 0; i < rows.length; i += 80) {
-      const ids = rows.slice(i, i + 80).map((r) => r.card);
-      for (const c of e.all(
-        `SELECT id,kind FROM catalog WHERE id IN (${ids.map(() => "?").join(",")})`,
-        ...ids,
-      ))
-        localKinds.set(c.id, c.kind);
-    }
-    for (const { card } of rows) {
-      const kind =
-        localKinds.get(card) ||
-        (card.startsWith("mal-person-") ? "seiyuu" : "character");
-      counts[kind]++;
-    }
+    for (const row of rows) counts[row.item_kind] = row.n;
     const summary = e.catalogStore.summary(),
       out = {};
     for (const kind of ["character", "seiyuu"])

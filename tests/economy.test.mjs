@@ -124,6 +124,27 @@ test("global sorted catalogue pages include bulk cards, preserve filters, and in
     /sort/,
   );
 });
+test("profile preview limits card rows while preserving totals, avatar level and collection privacy", () => {
+  const { e } = fixture();
+  e.tx(() => {
+    const cards = Array.from({length:25}, (_,i) => ({id:"preview-"+i, name:"Preview "+i, kind:"character", series:"Preview"}));
+    e.host("catalog",{cards});
+    cards.forEach(c=>e.addCard("seller",c.id));
+    e.run("UPDATE inventory SET position=CAST(substr(card,9) AS INTEGER) WHERE player='seller' AND card LIKE 'preview-%'");
+    e.run("UPDATE players SET avatar_card='preview-24' WHERE id='seller'");
+    e.economy.anime.pin("seller",{series:"preview",pinned:true});
+  });
+  const full=e.profile("seller"), preview=e.profile("seller",null,{preview:true});
+  assert.deepEqual(preview.inventory.map(i=>i.card),full.inventory.slice(0,20).map(i=>i.card));
+  assert.equal(preview.collectionCount,full.inventory.length);
+  assert.equal(preview.avatar_level,1);
+  assert.equal(preview.pinsPending,true);
+  assert.deepEqual(preview.pinnedAnime,[]);
+  e.run("UPDATE players SET private_collection=1 WHERE id='seller'");
+  assert.deepEqual(e.profile("seller","buyer",{preview:true}).inventory,[]);
+  assert.equal(e.profile("seller","seller",{preview:true}).inventory.length,20);
+});
+
 test("anime pins track unowned series, escrow progress, public profiles, limits, and reset scopes", () => {
   const f = fixture(),
     { e } = f;

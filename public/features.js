@@ -36,7 +36,7 @@ export function createFeatures(h, ui) {
   function profileExtras(p, own, arrangement = null) {
     const favorites = p.showcase || [],
       completion = p.completion || {};
-    return `${arrangement || `<section class="profile-featured"><div class="section-head"><div><span class="eyebrow">THE PRIZED COLLECTION</span>${own ? "" : "<h2>Collector’s Favourites</h2>"}</div>${own ? '<div class="showcase-actions"><span class="subtext">' + favorites.length + "/" + (p.showcase_slots ?? FREE_SPOTLIGHTS) + " Slots</span>" + ((p.showcase_slots ?? FREE_SPOTLIGHTS) < MAX_SPOTLIGHTS ? '<button class="text-button" data-action="showcase-buy-slots">Buy Slots · ✦ 100 Each</button>' : "") + (favorites.length > 1 ? '<button class="text-button" data-action="showcase-arrange">Arrange Showcase</button>' : "") + '<a class="text-button" href="' + routeHref("collection") + '">Choose showcase cards ↗</a></div>' : ""}</div>${favorites.length ? `<div class="showcase-grid">${favorites.map((c) => readCard(c.card, c.level, { portrait:c.portrait, protectedCard: !!c.protected, wishlisted: (p.wishlist || []).includes(c.card), forTrade: !!c.for_trade }, own)).join("")}</div>` : empty("No Spotlights Yet!", own ? "Choose favourites from your collection. Your first 30 slots are free." : "This collector has not selected showcase cards.")}</section>`}${pinnedPanel(p.pinnedAnime || [], own,p.id)}${p.collectionHidden ? '<section class="completion-panel"><div class="section-head"><h2>Collection Completion</h2><span class="pill">Private</span></div></section>' : `<section class="completion-panel"><div class="section-head"><h2>Collection Completion</h2><span class="subtext">Unique cards · includes cards currently listed for sale</span></div><div class="two-col">${[
+    return `${arrangement || `<section class="profile-featured"><div class="section-head"><div><span class="eyebrow">THE PRIZED COLLECTION</span>${own ? "" : "<h2>Collector’s Favourites</h2>"}</div>${own ? '<div class="showcase-actions"><span class="subtext">' + favorites.length + "/" + (p.showcase_slots ?? FREE_SPOTLIGHTS) + " Slots</span>" + ((p.showcase_slots ?? FREE_SPOTLIGHTS) < MAX_SPOTLIGHTS ? '<button class="text-button" data-action="showcase-buy-slots">Buy Slots · ✦ 100 Each</button>' : "") + (favorites.length > 1 ? '<button class="text-button" data-action="showcase-arrange">Arrange Showcase</button>' : "") + '<a class="text-button" href="' + routeHref("collection") + '">Choose showcase cards ↗</a></div>' : ""}</div>${favorites.length ? `<div class="showcase-grid">${favorites.map((c) => readCard(c.card, c.level, { portrait:c.portrait, protectedCard: !!c.protected, wishlisted: (p.wishlist || []).includes(c.card), forTrade: !!c.for_trade }, own)).join("")}</div>` : empty("No Spotlights Yet!", own ? "Choose favourites from your collection. Your first 30 slots are free." : "This collector has not selected showcase cards.")}</section>`}${p.pinsPending ? '<div data-profile-pins role="status">Loading pinned anime…</div>' : p.pinsFailed ? '<p class="subtext">Pinned anime could not load. Reopen the profile to retry.</p>' : pinnedPanel(p.pinnedAnime || [], own,p.id)}${p.collectionHidden ? '<section class="completion-panel"><div class="section-head"><h2>Collection Completion</h2><span class="pill">Private</span></div></section>' : `<section class="completion-panel"><div class="section-head"><h2>Collection Completion</h2><span class="subtext">Unique cards · includes cards currently listed for sale</span></div><div class="two-col">${[
       "character",
       "seiyuu",
     ]
@@ -150,6 +150,7 @@ export function createFeatures(h, ui) {
     return `<section class="pinned-anime"><div class="section-head"><div><span class="eyebrow">THE STORIES THAT STAY</span><h2>${own ? "Your Pinned Anime" : "Favourite Anime"}</h2></div><span class="pill">${pins.length} / 20</span></div><div class="anime-progress-grid">${pins.map((c) => animeCard(c, own, true,player)).join("")}</div></section>`;
   }
   function animeCollection() {
+    if (!ui.animeData) return '<p class="subtext" role="status">Loading anime collection…</p>';
     const data = ui.animeData || { series: [], pinned: [] },
       pins = data.pinned || [],
       keys = new Set(pins.map((c) => c.series_key));
@@ -159,6 +160,7 @@ export function createFeatures(h, ui) {
   return {
     filters,
     profileExtras,
+    pinnedPanel,
     shop,
     userAuctions,
     ranks,

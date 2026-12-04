@@ -103,7 +103,7 @@ import { applyAlchemyPatch } from "./alchemy-rules.js";
 import { listingModalHTML } from "./listing-form.js";
 import { createPackDialog } from "./pack-dialog.js";
 import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from "./pack-reveal.js?v=pack-trade";
-import { createFeatures } from "./features.js?v=market-notice-links";
+import { createFeatures } from "./features.js?v=profile-loading";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
 import { installNotificationSound } from "./notification-sound.js?v=mute";
 import { createInbox, settingTabs, inboxSettings } from "./inbox-ui.js";
@@ -258,6 +258,8 @@ let state,
   busy = false,
   toastTimer,
   profileData = null,
+  profileRoute = null,
+  profileViewer = null,
   profileResults = [],
   searchTimer;
 import { batchSaleQuote, enhancementTarget } from "./card-management.js";
@@ -1646,10 +1648,10 @@ function ranks() {
   return features.ranks();
 }
 function avatarHTML(p, large = false) {
-  const item = (p.inventory || state.inventory).find(
+  const item = !p.avatar_level && p.avatar_card && (p.inventory || state.inventory).find(
       (i) => i.card === p.avatar_card,
     ),
-    card = p.avatar_card ? cardBy(p.avatar_card) : null;
+    card = p.avatarPreview || (p.avatar_card ? cardBy(p.avatar_card) : null);
   return `<span class="profile-avatar ${card ? "tier-" + rarityClass(card.rarity) : ""} ${large ? "large" : ""} ${cardFrameClass(p.avatar_level || item?.level || 1)}">${cardAura(p.avatar_level || item?.level || 1)}<span class="avatar-crop" style="${avatarCropStyle(p.avatar_crop)}">${card ? image({...card,image:avatarArtwork(p.avatar_crop)||card.image}) : escape(p.name.slice(0, 2).toUpperCase())}</span>${item || p.avatar_level ? `<b>${levelLabel(p.avatar_level || item?.level)}</b>` : ""}</span>`;
 }
 const avatarEditor = createAvatarEditor({
@@ -1763,7 +1765,27 @@ function profile() {
     }`
   );
 }
-async function loadDynamic() {
+async function loadProfilePins(profile) {
+  const viewer = state.me?.id;
+  try {
+    const result = await api("player?view=pins&id=" + encodeURIComponent(profile.id));
+    if (profileData !== profile || viewer !== state.me?.id) return;
+    profile.pinnedAnime = result.pinnedAnime;
+    profile.titles = result.titles;
+    profile.pinsPending = false;
+    const section = $("#main [data-profile-pins]");
+    if (section) section.outerHTML = features.pinnedPanel(result.pinnedAnime, profile.id === viewer, profile.id);
+    const badges = $("#main .profile-heading .profile-title-stack");
+    if (badges) badges.outerHTML = titleBadges(profile, escape);
+  } catch {
+    if (profileData !== profile || viewer !== state.me?.id) return;
+    profile.pinsPending = false;
+    profile.pinsFailed = true;
+    const section = $("#main [data-profile-pins]");
+    if (section) section.textContent = "Pinned anime could not load. Reopen the profile to retry.";
+  }
+}
+async function loadDynamic({ refreshProfile = false, reuseAnimePage = false } = {}) {
   const version = ++loadVersion,
     current = page(),
     route = currentRoute();
@@ -1809,8 +1831,11 @@ async function loadDynamic() {
       }),
     );
   if (current === "fusion" && state.me) data = await alchemyUI.load(api);
-  if (current === "collection" && state.me)
-    data = await api("anime-collection?page=" + (ui.animePage || 1));
+  if (current === "collection" && state.me && (tab !== "song" || collectionEditor.activeFor(state.me.id))) {
+    const pageNumber = ui.animePage || 1;
+    if (!reuseAnimePage || ui.animeData?.page !== pageNumber)
+      data = await api("anime-collection?page=" + pageNumber);
+  }
   if (current === "titles" && state.me) data = await api("my-titles");
   if (current === "ranks")
     data = await api("rankings?metric=" + ui.metric + "&page=" + ui.rankPage + (ui.rankFriendsOnly && state.me ? "&friends=1" : ""));
@@ -1884,17 +1909,15 @@ async function loadDynamic() {
     );
   if (current === "players")
     data = await api(
-      "profiles?q=" + encodeURIComponent(search) + "&page=" + ui.playerPage,
+      "profiles?q=" + encodeURIComponent(search) + "&page=" + ui.playerPage + "&view=directory",
     );
-  if (current === "player" || (current === "profile" && state.me))
-    data = await api(
-      "player?id=" +
-        encodeURIComponent(
-          current === "profile"
-            ? state.me.id
-            : decodeURIComponent(route.slice(7)),
-        ),
-    );
+  if (current === "player" || (current === "profile" && state.me)) {
+    const id = current === "profile" ? state.me.id : decodeURIComponent(route.slice(7));
+    const reuse = !refreshProfile && ui.profileView !== "overview" &&
+      profileRoute === route && profileData && profileViewer === state.me?.id;
+    data = reuse ? profileData : await api("player?id=" + encodeURIComponent(id) + "&view=overview");
+    if (version !== loadVersion || currentRoute() !== route) return;
+  }
   if (
     (current === "player" || current === "profile") &&
     data &&
@@ -1937,7 +1960,7 @@ async function loadDynamic() {
     ui.profileCardsPage = profileCardsResult.page;
   }
   if (data) {
-    rememberCards(data.cards);
+    if (data !== profileData) rememberCards(data.cards);
     if(current==="notifications" && data.player===state.me?.id){
       inbox.accept(data);
       state.inboxUnread=data.unread;
@@ -1966,7 +1989,13 @@ async function loadDynamic() {
       profileResults = data.profiles;
       ui.playerData = data;
     }
-    if (current === "profile" || current === "player") profileData = data;
+    if (current === "profile" || current === "player") {
+      const changed = profileData !== data;
+      profileData = data;
+      profileRoute = route;
+      profileViewer = state.me?.id;
+      if (changed && data.pinsPending) void loadProfilePins(data);
+    }
   }
 }
 document.addEventListener("change",event=>{
@@ -2273,7 +2302,12 @@ async function refresh() {
     ui.mahjongHistoryPage = 1;
   }
   rememberCards(state.catalog);
-  await loadDynamic();
+  if (previousPlayer !== state.me?.id) {
+    ui.animeData = null;
+    ui.animeSearch = null;
+  }
+  if (page() === "collection" && state.me && tab !== "song" && !ui.animeData) render();
+  await loadDynamic({refreshProfile:true});
   render();
   showSpecialPack();
 }
@@ -2441,7 +2475,7 @@ document.addEventListener("click", async (ev) => {
     if (tab !== "character" && ui.collectionSort.startsWith("role"))
       ui.collectionSort = "name";
     catalogPageNumber = 1;
-    await loadDynamic();
+    await loadDynamic({reuseAnimePage:true});
     render();
     return;
   }
@@ -3210,12 +3244,15 @@ installNavigation(async () => {
   ui.playerPage = 1;
   profilePlayer.reset();
   profileData = null;
+  ui.animeData = null;
+  ui.animeSearch = null;
   ui.profileView = "overview";
   ui.profileCardsPage = 1;
   ui.profileCardsData = null;
   ui.profileCollection.wishlist = false;
   ui.profileCollection.tradeable = false;
   try {
+    if (page() === "collection" && state?.me && tab !== "song" && !sharedRefreshNeeded) render();
     if (sharedRefreshNeeded && page() !== "arcade") await refresh();
     else {
       await loadDynamic();
@@ -3362,7 +3399,7 @@ async function handleFeatureClick(a, t) {
         if (state.me?.id !== player) return true;
         const patch=p=>p.id===result.player?{...p,friendship:result.friendship}:p;
         profileResults=profileResults.map(patch);
-        if(profileData)profileData=patch(profileData);
+        if(profileData?.id===result.player)profileData.friendship=result.friendship;
         if(ui.playerData)ui.playerData.profiles=ui.playerData.profiles.map(patch);
         render();
         if($("#modal").open && $(".friends-panel"))await openFriends(friendListView,friendListPage);
@@ -3826,6 +3863,8 @@ async function handleFeatureClick(a, t) {
       } else ui.profileCardsPage = Number(t.dataset.page);
       ui.profileCardsData = null;
       ui.profileQuizData = null;
+      if (profileData && ["collection","favorites","listings","wishlist"].includes(ui.profileView) &&
+          (ui.profileView === "listings" || (ui.profileView === "wishlist" ? ui.profileWishlist : profileInventoryFilters()).kind !== "song")) render();
       await loadDynamic();
       render();
       return true;

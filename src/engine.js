@@ -1523,7 +1523,7 @@ export class Engine {
       hasMore: rows.length > 50,
     };
   }
-  profile(id, viewerId = null) {
+  profile(id, viewerId = null, { preview = false } = {}) {
     id = this.resolvePlayer(id);
     const p = this.player(id);
     const isSelf = viewerId === id;
@@ -1546,10 +1546,10 @@ export class Engine {
     const inventory = hideCollection
       ? []
       : this.all(
-          "SELECT i.*,v.image AS portrait,(SELECT count(*) FROM player_portraits pp WHERE pp.player=i.player AND pp.card=i.card) AS unlockedImages FROM inventory i LEFT JOIN portrait_choice v ON v.player=i.player AND v.card=i.card WHERE i.player=? ORDER BY position IS NULL,position",
+          "SELECT i.*,v.image AS portrait,(SELECT count(*) FROM player_portraits pp WHERE pp.player=i.player AND pp.card=i.card) AS unlockedImages FROM inventory i LEFT JOIN portrait_choice v ON v.player=i.player AND v.card=i.card WHERE i.player=? ORDER BY position IS NULL,position" + (preview ? " LIMIT 20" : ""),
           id,
         );
-    withEnhancedCopies(this,id,inventory);
+    if (!preview) withEnhancedCopies(this,id,inventory);
     const collectionCount = hideCollection
       ? 0
       : this.one(
@@ -1567,6 +1567,10 @@ export class Engine {
       balanceHidden: hideBalance,
       collectionHidden: hideCollection,
       collectionCount,
+      ...(preview ? {
+        avatar_level: !hideCollection && p.avatar_card ? this.one("SELECT level FROM inventory WHERE player=? AND card=?",id,p.avatar_card)?.level : undefined,
+        pinsPending: !!this.one("SELECT 1 FROM profile_anime WHERE player=? LIMIT 1",id),
+      } : {}),
       titles: this.quiz.titles(id),
       aliases: this.all(
         "SELECT alias FROM aliases WHERE player=? ORDER BY alias",
@@ -1586,7 +1590,7 @@ export class Engine {
       wishlist: this.economy.wishlist.read(id),
       featuredSong:featuredSong(this,id),
       featuredPlaylist:featuredPlaylist(this,id),
-      pinnedAnime: this.economy.anime.pinned(id, { hideOwnership: hideCollection }),
+      pinnedAnime: preview ? [] : this.economy.anime.pinned(id, { hideOwnership: hideCollection }),
       completion: hideCollection ? null : this.economy.completion(id),
       inventory,
       cards: this.catalogStore.cards([
