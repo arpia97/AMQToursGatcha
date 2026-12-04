@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Round History screenshot spacing
+
+Runtime `3898bf8` deployed as Worker `0c903d98-fbdd-4c81-bb0f-0b9b87d67c79`. The Round History header now has a trailing inset for Copy screenshot. Local Chrome checked widths from 320 to 3840 px. All 24 focused match tests and the build passed, and the live Play shell, script and stylesheet were verified.
+
 ## Responsive desktop sizing
 
 Runtime `f8aa829` shipped as Worker `4823994e-223a-4174-8f3c-70e30fce7b95`. Gacha and Play now scale with the browser viewport on large desktops. Chrome measured both layout shells with a 14 px base at 1920×1080, 17.5 px at 2560×1440, and 24.6 px at 3840×2160. Checks covered short ultrawide windows, tablets, phones, and a high-DPI 1080p viewport. Sample Marketplace, My Songs and Play Overview layouts passed horizontal overflow checks. All 787 tests, syntax check and build passed. Live Shop, Music and Play Overview references and all 30 published stylesheets were verified against the generated bundle.
