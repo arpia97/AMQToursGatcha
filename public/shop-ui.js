@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import { collectorsButton } from "./card-collectors.js";
 import { cardQuickActions } from "./card-quick-actions.js";
 import { wishlistButton } from "./profile-cards-ui.js";
@@ -102,7 +103,7 @@ export function createShopUI(h, ui) {
       .join(
         "",
       )}</select></label>${ui.tab() === "character" ? `<label>Role<select id="shop-role"><option value="">All roles</option><option value="main" ${f.role === "main" ? "selected" : ""}>Main</option><option value="supporting" ${f.role === "supporting" ? "selected" : ""}>Supporting</option></select></label>` : ""}<label class="check-label"><input type="checkbox" id="shop-upgradable" ${f.upgradable ? "checked" : ""}> Upgradable only</label><label class="check-label"><input type="checkbox" id="shop-hide-protected" ${f.hideProtected ? "checked" : ""}> Hide Protected Cards</label></div><div class="batch-sale-controls"><label>Batch sale<select id="shop-sale-mode"><option value="extras" ${f.mode !== "all" ? "selected" : ""}>Spare copies only · keep base cards</option><option value="all" ${f.mode === "all" ? "selected" : ""}>All matching copies · including base cards</option></select></label>${btn("Review batch sale →", "batch-sell", "", "secondary")}<span class="form-hint">Uses all matching pages. Protected cards are excluded.</span></div>`;
-    const pager = `<div class="toolbar shop-pager">${btn("← Previous", "shop-sell-prev", data.page === 1 ? "disabled" : "", "secondary")}<label>Page <input id="shop-sell-page" aria-label="Go to sell cards page" type="number" min="1" max="${pages}" value="${data.page}"></label><span class="subtext">of ${n(pages)} · ${n(data.total)} ${data.total === 1 ? "card" : "cards"}</span>${btn("Next →", "shop-sell-next", data.hasMore ? "" : "disabled", "secondary")}</div>`;
+    const pager = pagination(data.page,{pages,action:'shop-sell-page',summary:n(data.total)+(data.total===1?' card':' cards')});
     return `<div class="section-head"><h2>Sell Your Cards</h2><span class="subtext">Instant credits or your own asking price</span></div><p class="subtext">Sell to the shop for 50% of the rarity price, or list a card for another player to buy. Enhanced sale values account for every card invested. Listed cards are held until sold or withdrawn.</p>${controls}${pager}${
       data.items.length
         ? `<div class="card-grid shop-card-grid paged-twentyfour-grid">${data.items
@@ -134,7 +135,7 @@ export function createShopUI(h, ui) {
               ? "Try another card type, search or rarity."
               : "Buy a card or open a pack to get started.",
           )
-    }${pages > 1 ? pager.replace('id="shop-sell-page"', 'id="shop-sell-page-bottom"') : ""}`;
+    }${pages > 1 ? pager : ""}`;
   }
   function render() {
     const s = getState(),

@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import {cardSurface, cardRoleTag} from "./card-surface.js";
 import {songMarketTrack} from "./song-tiles.js";
 import {songPoster} from "./song-posters.js";
@@ -134,7 +135,7 @@ export function createTradesUI(h, ui) {
               ? "Try another name or clear your search."
               : `List a ${kind === "song" ? "song" : "card"} or make an offer to another collector.`,
           )) +
-      `<div class="toolbar space-top">${btn("← Previous", "trade-prev", data.page <= 1 ? "disabled" : "", "secondary")}<span class="subtext">Page ${data.page}</span>${btn("Next →", "trade-next", data.hasMore ? "" : "disabled", "secondary")}</div>`
+      pagination(data.page,{more:data.hasMore,action:'trade-page'})
     );
   }
   function openPicker(listing = null) {
@@ -418,8 +419,7 @@ export function createTradesUI(h, ui) {
         return `<button type="button" class="trade-picker-card trade-song-option" data-action="trade-song" data-id="${e(song.id)}" ${reason || bundle.length >= 10 ? "disabled" : ""}>${listedItem({song})}<span class="trade-song-state">${state}</span></button>`;
       });
       return pickerLayout(filters + '<div class="trade-picker-grid">'+ (rows.join('') || '<p>No matching songs.</p>') +
-        '</div><div class="toolbar">'+btn('← Previous','trade-picker-prev',data.page<=1?'disabled':'','secondary')+
-        '<span>Page '+data.page+'</span>'+btn('Next →','trade-picker-next',data.hasMore?'':'disabled','secondary')+'</div>');
+        '</div>'+pagination(data.page,{more:data.hasMore,action:'trade-picker-page'}));
     }
     const available = (i) =>
       i.copies -
@@ -484,14 +484,14 @@ export function createTradesUI(h, ui) {
             return `<div class="trade-picker-card is-protected" data-action="trade-unprotect-offer" data-id="${e(i.card)}" ${disabled ? 'aria-disabled="true"' : ""}>${card(i.card, i.level)}<div class="trade-picker-card-info"><span class="trade-picker-protected-badge">🔒 Protected</span><span>${n(avail)} ${avail === 1 ? "copy" : "copies"} available</span></div><div class="trade-picker-actions"><button type="button" class="button mint small" data-action="trade-unprotect-offer" data-id="${e(i.card)}" ${disabled ? "disabled" : ""}>🔓 Unprotect &amp; ${picker.listing ? "Offer" : "Trade"}</button><button type="button" class="button secondary small" data-action="trade-unprotect-only" data-id="${e(i.card)}">Unprotect Only</button></div></div>`;
           }
           return `<button type="button" class="trade-picker-card" data-action="trade-card" data-id="${e(i.card)}" ${disabled ? "disabled" : ""}>${card(i.card, i.level)}<span>${n(avail)} ${avail === 1 ? "copy" : "copies"} available</span></button>`;
-        }).join("") || "<p>No Available Cards Match.</p>"}</div><div class="toolbar">${btn("← Previous", "trade-picker-prev", data.page <= 1 ? "disabled" : "", "secondary")}<span class="subtext">Page ${data.page}</span>${btn("Next →", "trade-picker-next", data.hasMore ? "" : "disabled", "secondary")}</div>`
+        }).join("") || "<p>No Available Cards Match.</p>"}</div>${pagination(data.page,{pages:Math.max(1,Math.ceil(data.total/12)),more:data.hasMore,action:'trade-picker-page'})}`
     );
   }
   const back = () => {
     picker.selected = null;
   };
-  const turn = (delta) => {
-    picker.page = Math.max(1, picker.page + delta);
+  const setPage = (page) => {
+    picker.page = Math.max(1, page);
     picker.songData = null;
   };
   return {
@@ -508,7 +508,7 @@ export function createTradesUI(h, ui) {
     submitLabel,
     payload,
     back,
-    turn,
+    setPage,
     card,
     offer,
     remove: (index) => {

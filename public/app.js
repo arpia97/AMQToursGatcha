@@ -2513,21 +2513,16 @@ document.addEventListener("click", async (ev) => {
     packReveal.reveal();
     return;
   }
-  if (a === "players-prev" || a === "players-next") {
-    ui.playerPage += a.endsWith("next") ? 1 : -1;
+  if (a === "players-goto") {
+    ui.playerPage = Number(t.dataset.page);
     await loadDynamic();
     render();
     return;
   }
   if (
-    [
-      "catalog-prev",
-      "catalog-next",
-      "catalog-top-prev",
-      "catalog-top-next",
-    ].includes(a)
+    ["catalog-goto", "catalog-top-goto"].includes(a)
   ) {
-    catalogPageNumber += a.endsWith("next") ? 1 : -1;
+    catalogPageNumber = Number(t.dataset.page);
     await loadDynamic();
     render();
     return;
@@ -3472,7 +3467,7 @@ async function handleFeatureClick(a, t) {
         return true;
       }
       if (
-        ["trade-view", "trade-prev", "trade-next", "trade-refresh"].includes(a)
+        ["trade-view", "trade-page", "trade-refresh"].includes(a)
       ) {
         if (a === "trade-view") {
           if (!["browse", "listings", "offers"].includes(t.dataset.view))
@@ -3481,10 +3476,7 @@ async function handleFeatureClick(a, t) {
           saveShopChoice("trade",ui.tradeView);
           ui.tradePage = 1;
         } else if (a !== "trade-refresh")
-          ui.tradePage = Math.max(
-            1,
-            ui.tradePage + (a === "trade-next" ? 1 : -1),
-          );
+          ui.tradePage = Number(t.dataset.page);
         ui.tradeData = null;
         await loadDynamic();
         render();
@@ -3512,8 +3504,7 @@ async function handleFeatureClick(a, t) {
           "trade-song",
           "trade-remove",
           "trade-picker-back",
-          "trade-picker-prev",
-          "trade-picker-next",
+          "trade-picker-page",
         ].includes(a)
       ) {
         if (busy) return true;
@@ -3521,7 +3512,7 @@ async function handleFeatureClick(a, t) {
         else if (a === "trade-song") tradesUI.chooseSong(Number(t.dataset.id));
         else if (a === "trade-remove") tradesUI.remove(Number(t.dataset.index));
         else if (a === "trade-picker-back") tradesUI.back();
-        else tradesUI.turn(a === "trade-picker-next" ? 1 : -1);
+        else tradesUI.setPage(Number(t.dataset.page));
         await refreshTradePicker(["trade-card", "trade-song", "trade-remove"].includes(a));
         return true;
       }
@@ -3603,8 +3594,8 @@ async function handleFeatureClick(a, t) {
       auth();
       return true;
     }
-    if (a === "shop-sell-prev" || a === "shop-sell-next") {
-      ui.shopSell.page += a.endsWith("next") ? 1 : -1;
+    if (a === "shop-sell-page") {
+      ui.shopSell.page = Number(t.dataset.page);
       render();
       return true;
     }
@@ -3736,8 +3727,8 @@ async function handleFeatureClick(a, t) {
         }
       }
       if (a === "alchemy-dismiss") alchemyUI.dismiss();
-      if (a === "alchemy-prev" || a === "alchemy-next") {
-        a.endsWith("next") ? alchemyUI.next() : alchemyUI.prev();
+      if (a === "alchemy-page") {
+        alchemyUI.setPage(Number(t.dataset.page));
         if (alchemyUI.pickerMode() === "target")
           await alchemyUI.loadTargets(api);
         renderFusionPicker();
@@ -3747,14 +3738,9 @@ async function handleFeatureClick(a, t) {
       return true;
     }
     if (
-      [
-        "collection-prev",
-        "collection-next",
-        "collection-top-prev",
-        "collection-top-next",
-      ].includes(a)
+      ["collection-goto", "collection-top-goto"].includes(a)
     ) {
-      ui.collectionPage += a.endsWith("next") ? 1 : -1;
+      ui.collectionPage = Number(t.dataset.page);
       render();
       $("#main .filters")?.scrollIntoView({ block: "start" });
       return true;
@@ -4076,8 +4062,8 @@ async function handleFeatureClick(a, t) {
       ["ranks", "rankPage"],
       ["pickems", "pickemPage"],
     ])
-      if (a === prefix + "-next" || a === prefix + "-prev") {
-        ui[key] = (ui[key] || 1) + (a.endsWith("next") ? 1 : -1);
+      if (a === prefix + "-page") {
+        ui[key] = Number(t.dataset.page);
         await loadDynamic();
         render();
         return true;
@@ -4552,8 +4538,6 @@ document.addEventListener("change", async (ev) => {
     "shop-upgradable": "upgradable",
     "shop-hide-protected": "hideProtected",
     "shop-sale-mode": "mode",
-    "shop-sell-page": "page",
-    "shop-sell-page-bottom": "page",
   };
   const key = fields[ev.target.id];
   if (!key) return;
@@ -4588,31 +4572,6 @@ document.addEventListener("click", (ev) => {
   if (ev.target.closest('[data-action="close-result"]')) $("#modal").close();
 });
 
-document.addEventListener("change", async (ev) => {
-  if (
-    ![
-      "catalog-page-input",
-      "catalog-page-select",
-      "catalog-top-page-input",
-      "catalog-top-page-select",
-    ].includes(ev.target.id)
-  )
-    return;
-  const value = Number(ev.target.value);
-  if (!Number.isSafeInteger(value) || value < 1 || value > 10000) return;
-  catalogPageNumber = value;
-  if (catalogPageData?.total != null)
-    catalogPageNumber = Math.min(
-      value,
-      Math.max(1, Math.ceil(catalogPageData.total / 40)),
-    );
-  try {
-    await loadDynamic();
-    render();
-  } catch (err) {
-    toast(err.message, true);
-  }
-});
 
 document.addEventListener("change", async (ev) => {
   if (
@@ -4674,18 +4633,6 @@ document.addEventListener("change", async (ev) => {
     );
     render();
     return;
-  }
-  if (["players-page-input", "players-page-select"].includes(ev.target.id)) {
-    const p = Number(ev.target.value),
-      max = Math.max(1, Math.ceil((ui.playerData?.total || 1) / 50));
-    if (!Number.isSafeInteger(p) || p < 1) return;
-    ui.playerPage = Math.min(p, max);
-    try {
-      await loadDynamic();
-      render();
-    } catch (err) {
-      toast(err.message, true);
-    }
   }
 });
 
@@ -4774,22 +4721,6 @@ document.addEventListener("change", (ev) => {
   render();
 });
 
-document.addEventListener("change", (ev) => {
-  if (
-    ![
-      "collection-page-input",
-      "collection-page-select",
-      "collection-top-page-input",
-      "collection-top-page-select",
-    ].includes(ev.target.id)
-  )
-    return;
-  const value = Number(ev.target.value);
-  if (!Number.isSafeInteger(value) || value < 1) return;
-  ui.collectionPage = value;
-  render();
-  $("#main .filters")?.scrollIntoView({ block: "start" });
-});
 
 document.addEventListener("click", async (ev) => {
   const button =

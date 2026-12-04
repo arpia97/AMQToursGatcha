@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import {preserveSearch} from './live-search.js';
 import {collectionPeoplePanel} from './card-collectors.js';
 import {songListingForm} from './song-listing-form.js';
@@ -46,7 +47,7 @@ export function createSongbookUI({api,modal,itemModal=()=>modal,escape:e,execute
       ${data.progress?songProgress(data.progress):''}
       ${data.rows.some(song=>song.audio)?volumeControl:''}
       ${tiles?`<ul class="song-tiles">${tiles}</ul>`:'<p class="subtext">No songs to show.</p>'}
-      <div class="songbook-pagination">${button('songbook-page','Previous',`data-page="${current.page-1}" ${current.page===1?'disabled':''}`)}<span>Page ${current.page}</span>${button('songbook-page','Next',`data-page="${current.page+1}" ${!data.hasMore?'disabled':''}`)}</div></section>`,true,'songbook-dialog');
+      ${pagination(current.page,{pages:data.maxPage,more:data.hasMore,action:'songbook-page'})}</section>`,true,'songbook-dialog');
     restore();
   }
   function pullTile(song){
@@ -77,9 +78,7 @@ export function createSongbookUI({api,modal,itemModal=()=>modal,escape:e,execute
     const heading=pack?(quantity>1?`Your ${quantity} Song Packs`:'Your Song Pack'):result.pulls[0].duplicate?'Duplicate Song':'Song Collected';
     modal(`<header class="songbook-heading" data-pack-opening><h2>${heading}</h2>${notes(result.notes)}</header>
       <ul class="song-tiles song-tiles--reveal song-tiles--catalogue">${tiles}</ul>
-      ${pages>1?`<nav class="songbook-pagination" aria-label="Pack results">
-        ${button('songbook-results','← Previous',`data-page="${page-1}" ${page===1?'disabled':''}`)}<span>Page ${page} of ${pages}</span>
-        ${button('songbook-results','Next →',`data-page="${page+1}" ${page===pages?'disabled':''}`)}</nav>`:''}
+      ${pages>1?pagination(page,{pages,action:'songbook-results'}):''}
       <div class="songbook-footer">${volumeControl}${pack?button('songbook-review',quantity===1?'Open another pack':`Open ${quantity} more packs`,`data-count="${quantity}" ${balance()<quantity*SONG_PACK_PRICE?'disabled':''}`):''}${button('songbook-owned','My Songs')}</div>`,pack,'songbook-dialog');
   }
   async function click(action,t){

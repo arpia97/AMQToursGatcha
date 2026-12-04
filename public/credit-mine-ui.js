@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import {MAX_CARD_LEVEL} from './card-values.js';
 import {cardComparator,rarityOrder} from './card-display.js';
 import {cardMatcher} from './search.js';
@@ -95,7 +96,7 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
                 <small>${wear?.efficiency??100}% efficiency</small></article>`;
             }).join('');
             results.innerHTML=`<p class="form-hint">${rows.length} matching cards</p><div class="card-grid alchemy-material-grid">${tiles||'<p>No eligible cards found.</p>'}</div>`+
-              (pages>1?`<div class="toolbar space-top"><button class="button secondary" data-step="-1" ${page===1?'disabled':''}>Previous</button><span>Page ${page} of ${pages}</span><button class="button secondary" data-step="1" ${page===pages?'disabled':''}>Next</button></div>`:'');
+              (pages>1?pagination(page,{pages,field:'data-step',relative:true}):'');
           }
           show();
           filters.oninput=()=>{page=1;show();};

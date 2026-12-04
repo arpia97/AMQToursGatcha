@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import { gameHelp } from "./game-help.js";
 import {
   MAHJONG_START,
@@ -139,13 +140,7 @@ export function createMahjongUI({
                   )
                   .join("")
               : "<p>No completed hands yet. Finish or end a hand to add it here.</p>") +
-          '<div class="toolbar"><button class="button secondary" data-action="mahjong-history-prev" ' +
-          (!data || data.page <= 1 ? "disabled" : "") +
-          ">← Previous</button><span>Page " +
-          (data?.page || 1) +
-          '</span><button class="button secondary" data-action="mahjong-history-next" ' +
-          (!data?.hasMore ? "disabled" : "") +
-          ">Next →</button></div>"
+          pagination(data?.page||1,{more:data?.hasMore,action:'mahjong-history-page'})
         : "") +
       "</section>"
     );

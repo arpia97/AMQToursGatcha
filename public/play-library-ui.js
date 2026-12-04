@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 const sources = [
   ['quiz','Published Quizzes','Quiz','Checks for newly published and updated quizzes.'],
   ['sheets','Google Sheets','Sheets','Refreshes weekly on Sundays at 04:12 UTC.'],
@@ -53,7 +54,7 @@ export function libraryPanel() {
         <div data-missing-content hidden>
           <input class="search" type="search" aria-label="Search missing songs" placeholder="Search by song, artist or AMQ ID" data-missing-search>
           <div class="missing-table-wrap"><table><thead><tr><th>Song</th><th>Artist</th><th>AMQ ID</th><th>Gameplay eligible</th></tr></thead><tbody></tbody></table></div>
-          <nav aria-label="Missing songs pages"><button type="button" class="button secondary" data-missing-prev>Previous</button><span></span><button type="button" class="button secondary" data-missing-next>Next</button></nav>
+          <div data-missing-pages></div>
         </div>
       </details>
     </section>
@@ -75,7 +76,7 @@ export function mountPlayLibrary(root, host) {
   function active(){return !closed&&root.isConnected;}
   const list=root.querySelector('[data-missing-list]'), search=list.querySelector('input');
   const listStatus=list.querySelector('[role=status]'), content=list.querySelector('[data-missing-content]');
-  const retry=list.querySelector('[data-missing-retry]'), prev=list.querySelector('[data-missing-prev]'), next=list.querySelector('[data-missing-next]');
+  const retry=list.querySelector('[data-missing-retry]'), pageArea=list.querySelector('[data-missing-pages]');
   let listVersion=null, songs=null, listPending=null, page=1;
   const pageSize=50;
   function drawList() {
@@ -92,8 +93,7 @@ export function mountPlayLibrary(root, host) {
     content.hidden=!songs.length;
     listStatus.textContent=!songs.length?'All official AMQ recordings are covered.':
       query?matches.length.toLocaleString()+' matching recordings':'Missing recordings: '+songs.length.toLocaleString();
-    prev.disabled=page<=1;
-    next.disabled=page>=pages;
+    pageArea.innerHTML=pagination(page,{pages,field:'data-missing-page',label:'Missing songs pages'});
     list.querySelector('nav span').textContent='Page '+page+' of '+pages;
   }
   async function loadList() {
@@ -133,8 +133,7 @@ export function mountPlayLibrary(root, host) {
   }
   list.ontoggle=()=>void loadList();
   search.oninput=()=>{page=1;drawList();};
-  prev.onclick=()=>{page--;drawList();};
-  next.onclick=()=>{page++;drawList();};
+  pageArea.onclick=event=>{const button=event.target.closest('[data-missing-page]');if(button){page=Number(button.dataset.missingPage);drawList();}};
   retry.onclick=()=>void inventory().catch(()=>{retry.hidden=false;});
   async function inventory(refresh=false, attempt=0) {
     clearTimeout(timers.get("inventory"));

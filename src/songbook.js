@@ -176,7 +176,7 @@ export async function profileSongPage(e,viewer,params,library){
     const result=await library({action:'browse',filters,wishlist:wishes,page});
     const counts=collectionCounts(e,result.rows);
     const rows=await Promise.all(result.rows.map(async (song,i)=>({...publicSong(song),index:song.index,key:await selectionKey(song),...counts.get(i)})));
-    return {rows,page,version:result.version,hasMore:page*20<result.total};
+    return {rows,page,version:result.version,maxPage:Math.max(1,Math.ceil(result.total/20)),hasMore:page*20<result.total};
   }
   const mine=viewer===player;
   const fields=mine?`,s.id,s.acquired,EXISTS(SELECT 1 FROM song_listed WHERE owned=s.id) AS listed,
@@ -266,7 +266,7 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
     }));
     return {rows,
       progress:series?{linked:malIds.length>0,themes:[themes.filter(owned).length,themes.length],inserts:[inserts.filter(owned).length,inserts.length]}:null,
-      version:result.version,page,hasMore:page*20<result.total,notes:notes(e,player)};
+      version:result.version,page,maxPage:Math.max(1,Math.ceil(result.total/20)),hasMore:page*20<result.total,notes:notes(e,player)};
   }
   if(post&&path==='songbook-sell')return e.mutate(player+':songbook-sell',key,body,()=>sellSong(e,player,body));
   if(!post||!['songbook-pack','songbook-redeem','songbook-flag'].includes(path))fail('Unknown songbook action.',404);

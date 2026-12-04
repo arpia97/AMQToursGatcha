@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import {animeTile} from './anime-completion-ui.js';
 import { reverseCardSortOptions } from "./card-display.js";
 import { routeHref } from "./site-navigation.js";
@@ -20,8 +21,7 @@ export function createFeatures(h, ui) {
     profileURL,
     getState,
   } = h;
-  const pager = (prefix, page, more) =>
-    `<div class="toolbar space-top">${btn("← Previous", prefix + "-prev", page <= 1 ? "disabled" : "", "secondary")}<span class="subtext">Page ${page}</span>${btn("Next →", prefix + "-next", more ? "" : "disabled", "secondary")}</div>`;
+  const pager = (prefix,page,more) => pagination(page,{more,action:prefix+'-page'});
   const readCard = (id, level = 1, flags = {}, ownShowcase = false) => {
     const c = cardBy(id), s = getState();
     return cardSurface(flags.portrait?{...c,primaryImage:c.image,image:flags.portrait}:c, {
@@ -125,22 +125,8 @@ export function createFeatures(h, ui) {
   function catalogPager(data, page, prefix = "catalog", limit = 40) {
     const totalPages =
       data?.total == null ? null : Math.max(1, Math.ceil(data.total / limit));
-    const first = Math.max(1, page - 3),
-      last =
-        totalPages == null
-          ? page + (data?.hasMore ? 3 : 0)
-          : Math.min(totalPages, page + 3);
-    const pages = [
-      ...new Set([
-        1,
-        ...Array.from(
-          { length: Math.max(0, last - first + 1) },
-          (_, i) => first + i,
-        ),
-        ...(totalPages ? [totalPages] : []),
-      ]),
-    ].sort((a, b) => a - b);
-    return `<div class="toolbar catalog-pager">${btn("← Previous", prefix + "-prev", page <= 1 ? "disabled" : "", "secondary")}<label>Page<input id="${prefix}-page-input" type="number" min="1" max="${totalPages || 10000}" value="${page}" aria-label="Go to ${prefix === "players" ? "players" : prefix.startsWith("collection") ? "collection" : "catalogue"} page"></label><label>Select page<select id="${prefix}-page-select" aria-label="Select ${prefix === "players" ? "players" : prefix.startsWith("collection") ? "collection" : "catalogue"} page">${pages.map((p) => `<option value="${p}" ${p === page ? "selected" : ""}>${p}</option>`).join("")}</select></label><span class="subtext">${totalPages ? "of " + n(totalPages) + " · " + n(data.total) + (prefix === "players" ? " collectors" : " cards") : "Matching pages · enter a page to jump"}</span>${btn("Next →", prefix + "-next", data?.hasMore ? "" : "disabled", "secondary")}</div>`;
+    return pagination(page,{pages:totalPages,more:data?.hasMore,action:prefix+'-goto',
+      summary:data?.total==null?'':n(data.total)+(prefix==='players'?' collectors':' cards')});
   }
   function animeCard(c, own=true, pinned=false, player=getState().me?.id){
     return animeTile(c,{title:series({...c,series:c.series_romaji}),player,own,pinned,escape:e});

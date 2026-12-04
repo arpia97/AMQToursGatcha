@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import { seriesTitle } from "./card-display.js";
 import { wishlistButton } from "./profile-cards-ui.js";
 import {songProgress} from './songbook-ui.js';
@@ -31,16 +32,6 @@ export function animeChecklist(
           "</div></div>",
       )
       .join("") +
-    '</div><div class="toolbar space-top"><button type="button" class="button secondary" data-action="anime-checklist-page" data-page="' +
-    (data.page - 1) +
-    '" ' +
-    (data.page === 1 ? "disabled" : "") +
-    ">← Previous</button><span>Page " +
-    data.page +
-    '</span><button type="button" class="button secondary" data-action="anime-checklist-page" data-page="' +
-    (data.page + 1) +
-    '" ' +
-    (!data.hasMore ? "disabled" : "") +
-    '>Next →</button></div><div class="form-error" role="alert"></div></section>'
+    '</div>'+pagination(data.page,{more:data.hasMore,action:'anime-checklist-page'})+'<div class="form-error" role="alert"></div></section>'
   );
 }

@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import { rarityClass } from "./card-display.js";
 export const collectionLabel = counts => counts ? `Collection (${counts.owned}/${counts.wanted})` : "Collection";
 
@@ -19,10 +20,10 @@ export function collectionPeoplePanel(data,{escape:e,number:n,avatarHTML,profile
   const people=data.rows.map(p=>
     `<a href="${profileURL(p.id)}" data-close-dialog>${avatarHTML(p)}<span>${e(p.name)}</span></a>`).join('');
   const empty=data.view==='owned'?`No collectors own this ${kind} yet.`:`No one has wishlisted this ${kind} yet.`;
-  const page=(number,label,disabled)=>`<button type="button" class="button secondary" data-action="${action}" ${attrs} data-view="${data.view}" data-page="${number}" ${disabled?'disabled':''}>${label}</button>`;
+
   return `<section class="card-collectors"><h2>${heading}</h2>
     <nav class="tabs" aria-label="${kind==='song'?'Song':'Card'} Collectors">${tabs}</nav>
     <label class="check-label"><input id="collector-friends-only" type="checkbox" ${identity} data-filter-action="${action}" data-view="${data.view}" ${data.friendsOnly?'checked':''} ${signedIn?'':'disabled'}> Friends Only</label>
     <div class="collector-people">${people||`<p class="notice">${empty}</p>`}</div>
-    <div class="toolbar">${page(data.page-1,'← Previous',data.page<=1)}<span>Page ${data.page}</span>${page(data.page+1,'Next →',!data.hasMore)}</div></section>`;
+    ${pagination(data.page,{more:data.hasMore,action,attrs:attrs+' data-view="'+data.view+'"'})}</section>`;
 }

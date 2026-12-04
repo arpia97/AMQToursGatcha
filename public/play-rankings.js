@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import {DUEL_FORMAT, soloVersus} from './play-mode-rules.js';
 import {playPlayerAvatar} from './play-avatar.js';
 import {poolToggle} from './play-pool-toggle.js';
@@ -108,9 +109,7 @@ export function rankingResultsHTML(format,page,data,esc,sort,dir,profileHref,fri
     ];
   });
   const navigation = page || data.more
-    ? '<div class="play-ranking-pages"><button class="button secondary" data-rank-page="'+(page-1)+'" '+(!page?'disabled':'')+'>Previous</button>'+
-      '<button class="button secondary" data-rank-page="'+(page+1)+'" '+(!data.more?'disabled':'')+'>Next</button></div>'
-    : '';
+    ? pagination(page+1,{more:data.more,field:'data-rank-page',zeroBased:true}) : '';
   return pinnedStanding()+(rows.length?table(columns,rows,sort,dir,ownIndex):'<p class="ranking-empty">'+(friendsOnly?'No ranked results for you or your friends yet.':'No ranked results yet for '+formats[format]+'.')+'</p>')+
-    (rows.length||navigation?'<footer><small>Page '+(page+1)+'</small>'+navigation+'</footer>':'');
+    navigation;
 }

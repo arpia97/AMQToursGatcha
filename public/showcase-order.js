@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import {songPanel,itemKinds} from "./song-category.js";
 import { collectionView, reverseCardSortOptions } from "./card-display.js";
 import { RARITIES } from "./card-values.js";
@@ -124,24 +125,7 @@ export function createShowcaseEditor(helpers, { mode = "showcase" } = {}) {
       changed = order.some((id, i) => id !== original[i]),
       visible = visibleOrder(),
       offset = (page - 1) * CARD_ORDER_PAGE_SIZE;
-    const pager = () =>
-      '<div class="toolbar wishlist-arrange-pager"><button type="button" class="button secondary" data-action="' +
-      mode +
-      '-page" data-page="' +
-      (page - 1) +
-      '" ' +
-      (page <= 1 ? "disabled" : "") +
-      ' title="Drop a card here to move it to the previous page">← Previous</button><span>Page ' +
-      page +
-      " of " +
-      pages() +
-      '</span><button type="button" class="button secondary" data-action="' +
-      mode +
-      '-page" data-page="' +
-      (page + 1) +
-      '" ' +
-      (page >= pages() ? "disabled" : "") +
-      ' title="Drop a card here to move it to the next page">Next →</button></div>';
+    const pager = () => pagination(page,{pages:pages(),action:mode+'-page'});
     const sorts = reverseCardSortOptions([
       ["custom", "Custom Order"],
       ["rarity", "Rarity · Highest First"],
@@ -217,7 +201,7 @@ export function createShowcaseEditor(helpers, { mode = "showcase" } = {}) {
       (!changed ? "disabled" : "") +
       '>Save</button></div></div><p class="form-hint" id="' +
       mode +
-      '-drag-help">Drag cards into place. Drop on Previous or Next to move between pages. Use arrow keys on a handle, or set a position directly.</p>' +
+      '-drag-help">Drag cards into place. Drop on a page button to move between pages. Use arrow keys on a handle, or set a position directly.</p>' +
       filterControls +
       '<label class="wishlist-inline-sort">Sort By<select id="' +
       mode +

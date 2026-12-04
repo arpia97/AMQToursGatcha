@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import {mountSongMarketplace} from './song-marketplace.js?v=market-types';
 import {songPoster} from './song-posters.js';
 import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js';
@@ -68,7 +69,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
       results.innerHTML=data.hidden?'<p class="notice">This collection is private.</p>':
         `<ul class="${selling||section==='collection'?'song-market-grid':'song-category-list'}">`+items.map(row).join('')+'</ul>'+
         (items.length?'':'<p class="notice">No matching songs.</p>')+
-        (page>1||data.hasMore?`<div class="toolbar"><button class="button" data-page="-1" ${page===1?'disabled':''}>Previous</button><span>Page ${page}</span><button class="button" data-page="1" ${data.hasMore?'':'disabled'}>Next</button></div>`:'');
+        (page>1||data.hasMore?pagination(page,{pages:data.maxPage,more:data.hasMore,relative:true}):'');
     }catch(err){if(root.isConnected&&seq===version)results.textContent=err.message;}
   }
   root.addEventListener('refresh-song-page',()=>void draw());

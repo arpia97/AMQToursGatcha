@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 export function gameDisplayName(game) {
   return (
     {
@@ -153,12 +154,7 @@ export function gamblingHistoryModalHTML(
 
   const page = data?.page || 1;
   const hasMore = !!data?.hasMore;
-  const pagerHTML =
-    '<div class="toolbar">' +
-    `<button class="button secondary" data-action="gambling-history-prev" ${page <= 1 ? "disabled" : ""}>← Previous</button>` +
-    `<span class="subtext">Page ${page}</span>` +
-    `<button class="button secondary" data-action="gambling-history-next" ${!hasMore ? "disabled" : ""}>Next →</button>` +
-    "</div>";
+  const pagerHTML = pagination(page,{more:hasMore,action:'gambling-history-page'});
 
   return headerHTML + listHTML + pagerHTML;
 }

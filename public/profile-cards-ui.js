@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
 import { collectorsButton } from "./card-collectors.js";
 import { reverseCardSortOptions } from "./card-display.js";
@@ -227,16 +228,6 @@ export function profileCardPanel(
                 : "No cards in this collection yet."
               : "No active shop, auction or trade listings.") +
         "</p>") +
-    '<div class="toolbar space-top"><button class="button secondary" data-action="profile-cards-page" data-page="' +
-    (data.page - 1) +
-    '" ' +
-    (data.page <= 1 ? "disabled" : "") +
-    ">← Previous</button><span>Page " +
-    data.page +
-    '</span><button class="button secondary" data-action="profile-cards-page" data-page="' +
-    (data.page + 1) +
-    '" ' +
-    (!data.hasMore ? "disabled" : "") +
-    ">Next →</button></div></section>"
+    pagination(data.page,{more:data.hasMore,action:'profile-cards-page'})+'</section>'
   );
 }

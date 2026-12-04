@@ -26,14 +26,14 @@ test('marketplace renders older listing responses and preserves navigation until
   assert.match(results.innerHTML,/data-action="songbook-collection" data-listing="1"/);
   assert.doesNotMatch(results.innerHTML,/data-flag="protected"|data-action="music-pick"/);
   assert.doesNotMatch(results.innerHTML,/undefined|NaN|0 listings/);
-  assert.match(results.innerHTML,/data-market-step="1" >Next/);
+  assert.match(results.innerHTML,/aria-label="Next page"[^>]*data-market-step="1"/);
   step(1);await tick();
   assert.deepEqual([...results.innerHTML.matchAll(/title="(Opening|Ending|Insert)">([A-Z]+)<\/span>/g)].map(m=>m.slice(1)),[['Opening','OP'],['Ending','ED'],['Insert','IN']]);
-  assert.match(results.innerHTML,/value="2" required> of 2/);
-  assert.match(results.innerHTML,/disabled>Next/);
+  assert.match(results.innerHTML,/aria-current="page" aria-label="Page 2 of 2"/);
+  assert.match(results.innerHTML,/aria-label="Next page" disabled/);
   step(-1);await tick();
   assert.match(results.innerHTML,/21 listings/);
-  assert.match(results.innerHTML,/value="1" required> of 2/);
+  assert.match(results.innerHTML,/aria-current="page" aria-label="Page 1 of 2"/);
   step(1);await tick();
   assert.match(results.innerHTML,/0 listings/);
   assert.match(results.innerHTML,/No matching song listings/);

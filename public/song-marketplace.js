@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import {liveSearch} from './live-search.js';
 import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js';
 
@@ -31,12 +32,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
       <button type="button" class="button ${own?'secondary':'mint'}" data-market-listing="${Number(s.listing)}" ${!own&&s.owned?'disabled':''}>${own?'Withdraw':s.owned?'Owned':'Buy'}</button></div></li>`;
   }
   function pager(total){
-    return `<nav class="song-market-pages" aria-label="Song marketplace pages">
-      ${total===null?'':`<span>${total.toLocaleString()} ${total===1?'listing':'listings'}</span>`}
-      <button type="button" class="button secondary" data-market-step="-1" ${view.page===1?'disabled':''}>Previous</button>
-      <form data-market-jump><label>Page <input aria-label="Go to page" type="number" inputmode="numeric" min="1" ${maxPage===null?'':`max="${maxPage}"`} value="${view.page}" required>${maxPage===null?'':` of ${maxPage}`}</label>
-      <button type="submit" class="button secondary">Go</button></form>
-      <button type="button" class="button secondary" data-market-step="1" ${hasNext?'':'disabled'}>Next</button></nav>`;
+    return pagination(view.page,{pages:maxPage,more:hasNext,field:'data-market-step',relative:true,summary:total==null?'':total.toLocaleString()+(total===1?' listing':' listings')});
   }
   async function draw(){
     const request=++revision;
@@ -78,10 +74,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
   root.onsubmit=event=>{
     event.preventDefault();event.stopPropagation();
     const form=event.target;
-    if(form.matches('[data-market-jump]')){
-      const page=form.querySelector('input').valueAsNumber;
-      if(Number.isInteger(page)&&page>=1&&page<=(maxPage??100000)){view.page=page;void draw();}
-    }else if(form.matches('[data-song-filters]'))applyFilters(form);
+    if(form.matches('[data-song-filters]'))applyFilters(form);
   };
   liveSearch(toolbar,'[data-song-filters] input[name=q]',input=>applyFilters(input.form));
   root.onchange=event=>{

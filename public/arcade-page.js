@@ -185,18 +185,15 @@ export function createArcadePage({
     if (
       a === "gambling-history" ||
       a === "gambling-history-filter" ||
-      a === "gambling-history-prev" ||
-      a === "gambling-history-next"
+      a === "gambling-history-page"
     ) {
       let game = ui.gamblingHistory?.game || "all";
       let page = ui.gamblingHistory?.page || 1;
       if (a === "gambling-history" || a === "gambling-history-filter") {
         game = t.dataset.game || "all";
         page = 1;
-      } else if (a === "gambling-history-prev") {
-        page = Math.max(1, page - 1);
-      } else if (a === "gambling-history-next") {
-        page = page + 1;
+      } else {
+        page = Number(t.dataset.page);
       }
       await openGamblingHistory(game, page);
       return true;
@@ -208,17 +205,13 @@ export function createArcadePage({
       }
       if (
         a === "mahjong-history" ||
-        a === "mahjong-history-next" ||
-        a === "mahjong-history-prev"
+        a === "mahjong-history-page"
       ) {
         if (a === "mahjong-history") {
           ui.mahjongHistoryOpen = !ui.mahjongHistoryOpen;
           ui.mahjongHistoryPage = 1;
         } else
-          ui.mahjongHistoryPage = Math.max(
-            1,
-            ui.mahjongHistoryPage + (a.endsWith("next") ? 1 : -1),
-          );
+          ui.mahjongHistoryPage = Number(t.dataset.page);
         await loadDynamic();
         render();
         return true;

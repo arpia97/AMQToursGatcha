@@ -1,3 +1,4 @@
+import { pagination } from './pagination.js';
 import { routeHref } from "./site-navigation.js";
 import { quantityInput } from "./quantity-input.js";
 import { cardMatcher } from "./search.js";
@@ -615,25 +616,7 @@ export function createAlchemyUI(h) {
       (targetMode ? "alchemy-target-grid" : "alchemy-material-grid") +
       '">' +
       (choices || '<p class="notice">No matching cards.</p>') +
-      '</div><div class="toolbar space-top">' +
-      btn(
-        "← Previous",
-        "alchemy-prev",
-        page <= 1 ? "disabled" : "",
-        "secondary",
-      ) +
-      "<span>Page " +
-      page +
-      " of " +
-      max +
-      "</span>" +
-      btn(
-        "Next →",
-        "alchemy-next",
-        page >= max ? "disabled" : "",
-        "secondary",
-      ) +
-      "</div>";
+      '</div>'+pagination(page,{pages:max,action:'alchemy-page'});
     if (resultsOnly) return results;
     return (
       '<section class="fusion-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="fusion-picker-title" tabindex="-1"><div class="section-head"><h2 id="fusion-picker-title">' +
@@ -800,7 +783,8 @@ export function createAlchemyUI(h) {
       if (field === "grade") grade = value;
       page = 1;
     },
+    setPage: target => { page=target; },
     next: () => page++,
-    prev: () => (page = Math.max(1, page - 1)),
+    prev: () => (page = Math.max(1,page-1)),
   };
 }
