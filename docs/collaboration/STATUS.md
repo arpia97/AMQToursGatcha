@@ -1,5 +1,10 @@
 # Shared Status and Handoff
 
+## Faster profile and collection navigation
+
+Runtime `c371dd2` deployed to `amqtours-gatcha` as `fb9bd759-7a18-4dd1-bfd6-445cdff22c9e`. Profiles request 20 preview cards and load pinned anime separately. Collection tabs fetch their own authorized page directly. My Collection can render inventory before anime totals finish. The directory uses compact portraits.
+All 787 tests, syntax checks and the Worker build passed. Three fresh anonymous Chrome visits to the same public 250-card profile measured median Collection click-to-cards of 622 ms before and 168 ms after release. The directory's decoded response dropped from 52,596 to 20,377 bytes. The live pinned-anime response matched the full profile, all six pins rendered, and titles and featured playlist matched. Signed-in demo navigation and private collection handling were checked separately.
+
 ## Featured playlists, leaderboard dismissal and pack trade controls
 
 Runtime `fde3504` deployed to `amqtours-gatcha`, version `e3121a43-5129-471c-872e-0350e6ce45bc`. Profiles can feature one owned playlist or a single song. Playlist tracks are read in pages of 20. Pack receipts expose the existing For Trade flag. Quiz and Winter Jam leaderboard dialogs support outside-click dismissal. All 786 tests, syntax checks and the Worker build passed. Local Chrome verified playlist paging, playback continuity, outside clicks and trade toggle rendering. Production served both updated shells, the updated assets and the public featured playlist API response.
