@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Marketplace trade category navigation
+
+Runtime `659e852` shipped as Worker `b261dd03-0f8b-4ca7-8e2f-374cb5e815da`. Trades uses the standard item category row immediately below the marketplace sections. Chrome checked the four category states and independent filter drawer at 320, 390 and 1360 px. All 19 focused checks, the syntax check and build passed. The live shop shell and its changed assets matched the release.
+
 ## Expanded song filters
 
 Runtime `1c059c5` deployed as Worker version `f2794e1b-b0e9-4de3-8694-d3743f0eda0b`. Chrome measured all seven expanded song filter controls at the same top edge and 38 px high on desktop, checked wrapping down to 320 px and exercised selecting and clearing a filter. Both marketplace UI tests and the build passed. Live Music and Shop reference the new stylesheet and the served CSS matches the release.
