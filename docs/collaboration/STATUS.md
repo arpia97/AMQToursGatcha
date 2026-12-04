@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Responsive desktop sizing
+
+Runtime `f8aa829` shipped as Worker `4823994e-223a-4174-8f3c-70e30fce7b95`. Gacha and Play now scale with the browser viewport on large desktops. Chrome measured both layout shells with a 14 px base at 1920×1080, 17.5 px at 2560×1440, and 24.6 px at 3840×2160. Checks covered short ultrawide windows, tablets, phones, and a high-DPI 1080p viewport. Sample Marketplace, My Songs and Play Overview layouts passed horizontal overflow checks. All 787 tests, syntax check and build passed. Live Shop, Music and Play Overview references and all 30 published stylesheets were verified against the generated bundle.
+
 ## Marketplace trade category navigation
 
 Runtime `659e852` shipped as Worker `b261dd03-0f8b-4ca7-8e2f-374cb5e815da`. Trades uses the standard item category row immediately below the marketplace sections. Chrome checked the four category states and independent filter drawer at 320, 390 and 1360 px. All 19 focused checks, the syntax check and build passed. The live shop shell and its changed assets matched the release.

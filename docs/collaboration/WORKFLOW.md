@@ -40,6 +40,8 @@ Browser QA should cover the changed interaction at desktop and narrow mobile wid
 
 ## Integration and Deployment
 
+Wrangler builds the static site from `public/` into `.generated/site/`. The build converts fixed CSS dimensions to root-relative units for desktop scaling. Use the generated files for browser checks and live stylesheet comparisons.
+
 Deploy all completed AMQ Tours changes to production after validation and verify the affected live routes. Hold deployment when the owner specifically requests a hold or asks to review a preview before release.
 
 One collaborator owns integration and deployment for a task. Review the combined diff, resolve conflicts intentionally, and verify the final integrated commit. Recheck remote HEAD and local work immediately before pushing. A non-fast-forward push requires integration, not a force push.
