@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Stable My Collection category toolbar
+
+Runtime `8e8e5d8` deployed to `amqtours-gatcha` as `117f5577-54c1-4228-88cc-5739b5bbd0a2`. The Song category uses the shared heading, pins and toolbar. Browser checks with sample collection data compared the exact bounds of all four buttons at 320, 390, 768, 1000 and 1500 px with and without pins, and exercised song search and selling controls. Six focused tests, syntax checks and the Worker build passed. The live collection route and all changed assets were verified.
+
 ## Playlist actions and trade review spacing
 
 Runtime `5163abb` deployed to `amqtours-gatcha` as `942e154b-f06f-426d-96fe-37dcdd4cec7d`. Playlist actions align at the same height, with a compact icon menu and a separated delete action. Trade decisions have an equal-width footer below the credits. Chrome verified geometry at 320 px and 840 px and Escape dismissal using sample data. All 38 focused tests, syntax checks, build and diff checks passed. The live Music and Shop routes served the updated shell and all four modified script and stylesheet responses matched the tested files.
