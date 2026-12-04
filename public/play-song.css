@@ -542,6 +542,7 @@ dialog.play-lobby-dialog {width:min(370px,calc(100vw - 24px));}
 .broadcast-results h2 { margin:0; padding:12px; font-size:15px; border-bottom:1px solid var(--border); background:#21292f; }
 .broadcast-results .play-leaderboard>small { display:block; padding:10px; color:var(--muted); }
 .broadcast-results .lobby-member,.broadcast-history>p { padding-inline:12px; }
+.broadcast-history > .section-head { padding-inline-end:12px; }
 .broadcast-history .sa-match-results { border:0; border-radius:0; }
 .ngmc-round-history dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:5px 12px; margin:0; padding:0 16px 14px; font-size:12px; }
 .ngmc-round-history dt { color:var(--muted); }.ngmc-round-history dd { margin:0; overflow-wrap:anywhere; }
