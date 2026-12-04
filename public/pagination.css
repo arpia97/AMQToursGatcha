@@ -3,7 +3,11 @@ nav.amq-pages {
   gap:.45rem .85rem; grid-column:1 / -1; width:100%; min-width:0; box-sizing:border-box;
   margin:.7rem auto; padding:.3rem 0; color:#adb5c4; font-size:.85rem;
 }
-.amq-pages .amq-page-group, .amq-pages .amq-page-jump {
+.amq-pages .amq-page-group {
+  display:grid; grid-template-columns:2rem repeat(5,minmax(0,1fr)) 2rem;
+  align-items:center; gap:.2rem; width:17.7rem; max-width:100%;
+}
+.amq-pages .amq-page-jump {
   display:inline-flex; flex-flow:row wrap; align-items:center; justify-content:center; gap:.2rem; margin:0;
 }
 .amq-pages .amq-page-group > *, .amq-pages .amq-page-jump input {
@@ -12,7 +16,15 @@ nav.amq-pages {
   border:1px solid transparent; border-radius:.4rem; background:transparent;
   font:inherit; font-variant-numeric:tabular-nums; color:inherit; text-decoration:none; line-height:1;
 }
-.amq-pages .amq-page-group .amq-page-arrow {border-color:#424957;border-radius:50%;font-size:1.25rem;background:#1c2028}
+.amq-pages .amq-page-group > * {min-width:0;padding-inline:0}
+.amq-pages .amq-page-group .amq-page-arrow {
+  display:grid; place-items:center; width:2rem; height:2rem; padding:0;
+  border-color:#424957; border-radius:50%; background:#1c2028;
+}
+.amq-pages .amq-page-arrow svg {
+  display:block; width:1rem; height:1rem; margin:0; pointer-events:none;
+  fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
 .amq-pages .amq-page-group .amq-page-current {background:#b4dec7;color:#13271e;font-weight:700}
 .amq-pages .amq-page-group .amq-page-gap {min-width:.9rem;padding:0}
 .amq-pages button:disabled {opacity:.4;cursor:default}
