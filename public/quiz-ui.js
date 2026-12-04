@@ -1646,7 +1646,11 @@ export function createQuizUI({
     playAttempted = false;
     timeoutAttempted = false;
     const token = generation;
-    timer = time.every(tick, 200);
+    let checkBuffer;
+    timer = time.every(() => {
+      checkBuffer?.();
+      tick();
+    }, 200);
     if (run.endsAt && serverNow() >= run.endsAt) {
       tick();
       return;
@@ -1657,7 +1661,9 @@ export function createQuizUI({
     const remaining = mirrors.filter(url => url !== first);
     // A recording on a single host still gets one fresh decoder after a transient error.
     if (!sources && !remaining.length) remaining.push(first);
-    audioLoadDeadline = monotonicNow() + 15000;
+    const idleTimeout = 6000;
+    const loadLimit = monotonicNow() + 15000;
+    audioLoadDeadline = monotonicNow() + idleTimeout;
     if (prefetched) {
       audio = prefetched.element;
       sampleStart = prefetched.sampleStart;
@@ -1692,12 +1698,13 @@ export function createQuizUI({
       }
       if(run.playbackLeadMs && !playbackConfirmed){
         localLeadUntil ??= monotonicNow()+run.playbackLeadMs;
-        if(monotonicNow()<localLeadUntil){audioState="countdown";tick();return;}
+        if(monotonicNow()<localLeadUntil){audioState="countdown";audioLoadDeadline=localLeadUntil+idleTimeout;tick();return;}
       }
       arming = true;
       try {
         if(!playbackConfirmed){
           audioState="starting";
+          audioLoadDeadline=monotonicNow()+8000;
           try{await current.play();}
           catch(error){
             if(token!==generation)return;
@@ -1746,8 +1753,8 @@ export function createQuizUI({
       }
     };
     retryReady = ready;
-    listen(current, "loadedmetadata", () => {
-      if (token !== generation) return;
+    const positionSample = () => {
+      if (token !== generation || positioned || current.readyState < 1) return;
       sampleStart = Number.isFinite(current.duration)
         ? Math.max(0, (current.duration - QUIZ_SONG_MS / 1000) * run.sample)
         : 0;
@@ -1759,7 +1766,22 @@ export function createQuizUI({
           current.currentTime = sampleStart + elapsed;
         positioned=true;
       } catch { recoverAudio?.(); }
-    });
+    };
+    let bufferedEnd = -1, lastState = 0;
+    checkBuffer = () => {
+      if (token !== generation || audioState !== "loading" || arming) return;
+      positionSample();
+      if (token !== generation) return;
+      const ranges = current.buffered;
+      const end = ranges?.length ? ranges.end(ranges.length - 1) : 0;
+      if (current.readyState > lastState || end > bufferedEnd + 0.05) {
+        audioLoadDeadline = Math.min(loadLimit, monotonicNow() + idleTimeout);
+        lastState = Math.max(lastState, current.readyState);
+        bufferedEnd = Math.max(bufferedEnd, end);
+      }
+      void ready();
+    };
+    listen(current, "loadedmetadata", positionSample);
     listen(current, "canplay", ready);
     listen(current, "seeked", ready);
     listen(current, "canplaythrough", ready);
@@ -1771,8 +1793,8 @@ export function createQuizUI({
     listen(current, "error", () => {
       if (token === generation) recoverAudio?.();
     });
-    if (prefetched && !current.seeking && current.readyState >= 3) ready();
-    else tick();
+    checkBuffer();
+    tick();
   }
   async function openSongListModal(id) {
     if (!id || working) return true;

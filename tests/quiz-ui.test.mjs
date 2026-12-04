@@ -282,7 +282,7 @@ function fixture(
         duration: 120,
         currentTime: 0,
         seeking: false,
-        readyState: 4,
+        readyState: 0,
         plays: 0,
         paused: 0,
         addEventListener(event, fn) { (listeners[event] ||= new Set()).add(fn); },
@@ -299,6 +299,8 @@ function fixture(
           return blocked ? Promise.reject(Object.assign(Error("gesture"), {name:"NotAllowedError"})) : Promise.resolve();
         },
         emit: async (event) => {
+          if (event === "loadedmetadata") audio.readyState = Math.max(audio.readyState, 1);
+          if (event === "canplay" || event === "canplaythrough") audio.readyState = 4;
           for (const fn of [...(listeners[event] || [])]) await fn();
         },
       };
@@ -1472,7 +1474,7 @@ test("a silent quiz audio stall and a failed mirror recover on the same unanswer
   await f.ui.click(f.button("data-quiz-open","q"));
   await f.ui.click(f.button("data-quiz-action","quiz-start"));
   const first = f.audios.at(-1);
-  await f.advance(16000);
+  await f.advance(6000);
   const second = f.audios.at(-1);
   assert.equal(first.src, "");
   assert.match(second.src, /naedist/);
@@ -1485,6 +1487,28 @@ test("a silent quiz audio stall and a failed mirror recover on the same unanswer
   await f.advance(2000);
   assert.equal(f.calls.filter(c=>c.path === "quiz-ready").length,1);
   assert.equal(f.audios.length,3);
+});
+
+test("a slow source keeps loading while its sample buffer grows", async t => {
+  const f = fixture(t);
+  await f.ui.load();
+  await f.ui.click(f.button("data-quiz-open", "q"));
+  await f.ui.click(f.button("data-quiz-action", "quiz-start"));
+  const player = f.audios[0];
+  await player.emit("loadedmetadata");
+  let ahead = 0.2;
+  player.buffered = { length: 1, start: () => player.currentTime, end: () => player.currentTime + ahead };
+  await player.emit("canplay");
+  await f.advance(4000);
+  ahead = 1;
+  await f.advance(4000);
+  assert.equal(f.audios.length, 1);
+  assert.equal(player.plays, 0);
+  ahead = 3;
+  await f.advance(2200);
+  assert.equal(f.audios.length, 1);
+  assert.equal(player.plays, 1);
+  assert.equal(f.calls.filter(c => c.path === "quiz-ready").length, 1);
 });
 
 test("failed prebuffered/blob playback releases decoders, recovers once using the direct URL and keeps the original deadline; explicit retry replaces the failed player", async t => {
@@ -1516,6 +1540,31 @@ test("stale prebuffer readiness never arms the next deadline while Firefox is se
  await f.ui.click(f.button("data-quiz-action","quiz-next"));
  assert.equal(f.calls.filter(c=>c.path==="quiz-next").at(-1).b.ready,undefined);
  assert.equal(buffered.plays,0);buffered.seeking=false;buffered.readyState=4;await buffered.emit("seeked");await flush();assert.equal(buffered.plays,1);
+});
+
+test("the next song recovers when metadata and buffered data arrive without another media event", async t => {
+  const f = fixture(t, { transitions: true, prefetch: true });
+  await f.start();
+  await f.advance(2000);
+  await f.ui.submit({ elements: { answer: { value: "Bocchi the Rock!" } } });
+  const player = f.audios.at(-1);
+  player.readyState = 1;
+  await f.ui.click(f.button("data-quiz-action", "quiz-next"));
+  const readyCount = () => f.calls.filter(c => c.path === "quiz-ready").length;
+  await f.advance(400);
+  assert.equal(player.currentTime, 25, "seek to this question's chosen sample");
+  assert.equal(readyCount(), 1);
+  let end = 25.3;
+  player.readyState = 3;
+  player.buffered = { length: 1, start: () => 25, end: () => end };
+  await f.advance(1000);
+  assert.equal(player.plays, 0);
+  end = 32;
+  await f.advance(400);
+  assert.equal(f.audios.length, 2);
+  assert.equal(player.plays, 1);
+  assert.equal(readyCount(), 2);
+  assert.equal(f.calls.filter(c => c.path === "quiz-answer").length, 1);
 });
 
 test("delayed quiz responses and device clock changes do not make the countdown disagree with the server", async t => {
