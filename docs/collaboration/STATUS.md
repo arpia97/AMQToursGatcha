@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Five-page navigation window
+
+Runtime `4ed63fa` shipped to Gacha and Play on Worker `a7f2a6c1-c228-4ac7-8ed3-d7666de8977f`. Tours shipped portal `1e7abf0044270513` on Worker `6925a9e0-635c-4d5e-ae5d-06f8343a644c`. Numbered controls show five consecutive confirmed pages. Short lists occupy only the slots they need, and a smaller mint square marks the current page. Paginated queries reuse known totals or report the last page confirmed by a bounded lookahead. All 787 Gacha/Play tests and 128 Tours tests passed. Chromium checked page windows, jump navigation, highlight size and alignment at 320, 390, 1280 and 2560 px. Live Chrome verified five links on the Gacha catalogue, quiz rankings, Tours players and archive brackets, and three links for the three-page NGMC ranking.
+
 ## Stable pagination controls
 
 Runtime `9b6dc55` shipped to Gacha and Play on Worker `adc77fb9-ce3f-4f1a-8f15-c90c2d446068` and to Tours as portal release `ca89813a79fb8b96` on Worker `8ccc2bd8-7a76-4c50-8a93-a05918f16e86`. Five reserved page positions keep the controls still. Browser checks covered five pager variants, nine pages and four viewport widths, including arrow centering and jump navigation. Live page and asset checks passed.
