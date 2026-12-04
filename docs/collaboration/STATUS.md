@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## 1-Team Song/Artist answer layout
+
+Runtime `06ff116` deployed as Worker `165f52cc-12ea-4e52-958a-9361d3ab2e96`. The single-team panel fits its answers and vote counts in both gameplay phases and stacks the three fields in narrow panels. Chrome checked a three-player fixture at widths from 320 to 3840 px. All 24 focused tests and the build passed. Production serves the verified Play shell, script and stylesheet.
+
 ## Round History screenshot spacing
 
 Runtime `3898bf8` deployed as Worker `0c903d98-fbdd-4c81-bb0f-0b9b87d67c79`. The Round History header now has a trailing inset for Copy screenshot. Local Chrome checked widths from 320 to 3840 px. All 24 focused match tests and the build passed, and the live Play shell, script and stylesheet were verified.
