@@ -14,8 +14,11 @@
 html:has(.my-collection-controls) { scrollbar-gutter:stable; }
 .my-collection-controls .collection-toolbar-main > :is(.tabs,.search) { align-self:flex-start; }
 @container (min-width:761px) {
-  .my-collection-controls .collection-toolbar-main > .tabs { margin-top:.65rem; }
-  .my-collection-controls .collection-toolbar-main > .search { max-width:32rem; margin-top:1.35rem; }
+  .my-collection-controls .collection-toolbar-main > :is(.tabs,.search) {
+    height:3.3rem;
+    margin-top:.65rem;
+  }
+  .my-collection-controls .collection-toolbar-main > .search { max-width:32rem; }
 }
 .card-filter-fields { display:flex; align-items:flex-end; flex-wrap:wrap; gap:10px; max-width:100%; }
 [data-filter-scope] .card-filter-field {
