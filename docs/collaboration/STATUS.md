@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Featured playlists, leaderboard dismissal and pack trade controls
+
+Runtime `fde3504` deployed to `amqtours-gatcha`, version `e3121a43-5129-471c-872e-0350e6ce45bc`. Profiles can feature one owned playlist or a single song. Playlist tracks are read in pages of 20. Pack receipts expose the existing For Trade flag. Quiz and Winter Jam leaderboard dialogs support outside-click dismissal. All 786 tests, syntax checks and the Worker build passed. Local Chrome verified playlist paging, playback continuity, outside clicks and trade toggle rendering. Production served both updated shells, the updated assets and the public featured playlist API response.
+
 ## Quiz audio loading recovery
 
 Runtime `8990ab9` is live on `amqtours-gatcha`, version `1b66cca2-8920-4ae8-b7ad-d50a5c9a3316`. The browser rechecks the sample position and buffer on the quiz clock tick. A source making no progress gets six seconds before failover. All 785 tests, syntax checks and the build passed. Local Chrome played the selected sample with readiness events suppressed, and the live Play and Gacha pages and assets serve the new version.
