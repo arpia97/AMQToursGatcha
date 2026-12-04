@@ -1,11 +1,12 @@
 import {fail,integer,text} from './engine.js';
-import {ownedSongs} from './songbook.js';
+import {ownedSongs,publicRecording} from './songbook.js';
 
 const DAY=86400000;
 const MAX_TRACKS=250;
 
 export function installMusic(e){
   e.run('CREATE TABLE IF NOT EXISTS music_lists(id TEXT PRIMARY KEY,player TEXT NOT NULL,name TEXT NOT NULL,tracks TEXT NOT NULL,rev INTEGER NOT NULL)');
+  e.run('CREATE TABLE IF NOT EXISTS music_featured(player TEXT PRIMARY KEY,list TEXT NOT NULL)');
   e.run('CREATE INDEX IF NOT EXISTS music_owner ON music_lists(player,name)');
   e.run('CREATE TABLE IF NOT EXISTS music_rooms(id TEXT PRIMARY KEY,host TEXT NOT NULL,state TEXT NOT NULL,rev INTEGER NOT NULL,expires INTEGER NOT NULL)');
   e.run('CREATE TABLE IF NOT EXISTS music_chat(room TEXT NOT NULL,seq INTEGER NOT NULL,player TEXT NOT NULL,name TEXT NOT NULL,body TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(room,seq))');
@@ -23,6 +24,7 @@ function closeRoom(e,id){
 export function clearPlayerMusic(e,id){
   for(const r of e.all('SELECT id FROM music_rooms WHERE host=?',id))closeRoom(e,r.id);
   e.run('DELETE FROM music_guests WHERE player=?',id);
+  e.run('DELETE FROM music_featured WHERE player=?',id);
   e.run('DELETE FROM music_lists WHERE player=?',id);
 }
 const automaticLists=new Map([['favorite','Favorites'],['protected','Protected']]);
@@ -44,6 +46,24 @@ function playlist(e,player,id){
 function recordings(e,player,ids){
   const byId=new Map(ownedSongs(e,player,ids).map(r=>[r.id,r]));
   return ids.map(id=>{if(!byId.has(id))fail('Choose a song in your songbook.',404);return byId.get(id);});
+}
+// Resolve only songs the profile owner still owns. Public responses omit private song flags.
+export function featuredPlaylist(e,player,offset=0){
+  const feature=e.one('SELECT list FROM music_featured WHERE player=?',player);
+  if(!feature)return null;
+  const id=feature.list, automatic=automaticLists.has(id);
+  const list=automatic?{name:automaticLists.get(id)}:e.one('SELECT name,tracks FROM music_lists WHERE player=? AND id=?',player,id);
+  if(!list)return null;
+  const from=automatic
+    ? 'FROM songbook_owned s JOIN songbook_flags f ON f.owned=s.id AND f.player=s.player WHERE s.player=? AND f.'+id+'=1'
+    : 'FROM json_each(?) t JOIN songbook_owned s ON s.id=t.value AND s.player=?';
+  const order=automatic?'s.acquired DESC,s.id DESC':'t.key';
+  // Page the ordered IDs before reading recordings, especially for large automatic playlists.
+  const rows=e.all(`WITH page AS (
+    SELECT s.id,count(*) OVER() AS total,row_number() OVER(ORDER BY ${order}) AS position ${from} ORDER BY ${order} LIMIT 20 OFFSET ?
+  ) SELECT s.id,s.recording,page.total FROM page JOIN songbook_owned s ON s.id=page.id ORDER BY page.position`,
+    ...(automatic?[player]:[list.tracks,player]),offset);
+  return {id,name:list.name,offset,total:rows[0]?.total||0,tracks:rows.map(r=>({id:r.id,...publicRecording(r.recording)}))};
 }
 function lists(e,player){
   return e.all('SELECT id,name,rev,json_array_length(tracks) AS count FROM music_lists WHERE player=? ORDER BY name COLLATE NOCASE,id',player);
@@ -140,6 +160,14 @@ function trackEntry(track,player,name){
 export function musicAction(e,player,b){
   e.assertAccountUnlocked(player);
   const op=b.op;
+  if(op==='feature-list'){
+    if(b.list==null){e.run('DELETE FROM music_featured WHERE player=?',player);return {};}
+    const list=playlist(e,player,b.list);
+    if(!list.tracks.length)fail('Add a song before featuring this playlist.');
+    e.run('INSERT OR REPLACE INTO music_featured(player,list) VALUES(?,?)',player,list.id);
+    e.run('DELETE FROM songbook_featured WHERE player=?',player);
+    return {};
+  }
   if(op==='create-list'){
     const id=crypto.randomUUID(),name=text(b.name,80);
     const tracks=b.track==null?[]:recordings(e,player,[integer(b.track,1)]).map(s=>s.id);
@@ -150,7 +178,7 @@ export function musicAction(e,player,b){
     if(automaticLists.has(b.list))fail('This playlist follows your song flags.');
     const l=playlist(e,player,b.list);
     if(op!=='add'&&l.rev!==b.rev)fail('Your playlist changed. Reopen it and try again.',409);
-    if(op==='delete-list'){e.run('DELETE FROM music_lists WHERE id=?',l.id);return {};}
+    if(op==='delete-list'){e.run('DELETE FROM music_featured WHERE player=? AND list=?',player,l.id);e.run('DELETE FROM music_lists WHERE id=?',l.id);return {};}
     if(op==='rename')l.name=text(b.name,80);
     if(op==='add'){
       const [song]=recordings(e,player,[integer(b.track,1)]);

@@ -56,9 +56,13 @@ function ownership(e,player,aliases){
   return new Map(e.all('SELECT alias,owned FROM songbook_alias WHERE player=? AND alias IN (SELECT value FROM json_each(?))',player,JSON.stringify(aliases)).map(r=>[r.alias,r.owned]));
 }
 function publicSong({title,titleEnglish,titleRomaji,artist,anime,difficulty,popularity}){return {title,...(titleEnglish?{titleEnglish}:{}),...(titleRomaji?{titleRomaji}:{}),artist,anime,difficulty:difficulty??null,popularity:popularity??null};}
+export function publicRecording(recording){
+  const song=storedSong(recording);
+  return {...publicSong(song),audio:song.audio};
+}
 export function featuredSong(e,player){
   const row=e.one('SELECT recording FROM songbook_featured f JOIN songbook_owned s ON s.id=f.owned AND s.player=f.player WHERE f.player=?',player);
-  if(row){const song=storedSong(row.recording);return {...publicSong(song),audio:song.audio};}
+  if(row)return publicRecording(row.recording);
   return null;
 }
 const ownedSelect=`SELECT s.id,s.acquired,s.recording,EXISTS(SELECT 1 FROM songbook_featured sf WHERE sf.player=s.player AND sf.owned=s.id) AS showcased,EXISTS(SELECT 1 FROM song_listed l WHERE l.owned=s.id) AS listed,f.favorite,f.protected,EXISTS(
@@ -94,7 +98,10 @@ function setFlag(e,player,body,aliases){
   if(flag==='showcased'&&typeof enabled==='boolean'){
     const id=integer(body.id,1);
     if(!e.one('SELECT id FROM songbook_owned WHERE id=? AND player=?',id,player))fail('Choose a song you own.',404);
-    if(enabled)e.run('INSERT OR REPLACE INTO songbook_featured VALUES(?,?)',player,id);
+    if(enabled){
+      e.run('DELETE FROM music_featured WHERE player=?',player);
+      e.run('INSERT OR REPLACE INTO songbook_featured VALUES(?,?)',player,id);
+    }
     else e.run('DELETE FROM songbook_featured WHERE player=? AND owned=?',player,id);
     return {flag,enabled};
   }

@@ -51,6 +51,7 @@ export function songTypeProgress(cells,results=[]){
 export function openSongTypeBoard(type,quizzes,{fetchRanks,renderRanks,signedIn,onClose,chanting=false}){
   const variants=visibleVariants(quizzes,type,chanting);
   const dialog=document.createElement('dialog');
+  dialog.setAttribute('closedby','any');
   dialog.className='st-board-dialog st-'+type;
   dialog.setAttribute('aria-labelledby','st-board-title');
   dialog.innerHTML=`<header><h2 id="st-board-title">${typeNames[type]} leaderboard</h2>

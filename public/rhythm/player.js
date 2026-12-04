@@ -1,6 +1,6 @@
 import {normalizationEnabled,recordingGain} from '../song-normalization.js';
 import {createRun, grades, hitWindow} from './rules.js';
-import {showLeaderboard} from './leaderboard.js';
+import {showLeaderboard} from './leaderboard.js?v=board-dismiss';
 import {drawBoard,loadSkin} from './board.js';
 import {gameplayVolume,setMusicVolume} from '../music-volume.js';
 

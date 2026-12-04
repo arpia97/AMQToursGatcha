@@ -193,7 +193,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
         <small>${list.tracks.length} ${list.tracks.length===1?'song':'songs'}</small></div>
       <div class="music-playlist-tools">${list.automatic?'':btn('to-book','+ Add songs')}${btn('start','Jam Party',!first||home.room?'disabled':'')}
         <details class="music-options"><summary aria-label="Playlist options">•••</summary><div>
-          ${btn('shuffle','Shuffle',first?'':'disabled')}${list.automatic?'':btn('rename','Rename')+btn('delete','Delete playlist')}</div></details></div>
+          ${btn('shuffle','Shuffle',first?'':'disabled')}${btn('feature','Feature on profile',first?'':'disabled')}${list.automatic?'':btn('rename','Rename')+btn('delete','Delete playlist')}</div></details></div>
     </header>
     <div class="music-session">
       <aside class="music-session-player" aria-label="Playlist player">${playerSlot(list.id,idle)}</aside>
@@ -363,6 +363,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
       }
       return;
     }
+    else if(op==='feature'){await change({op:'feature-list',list:list.id});toast('Playlist featured on your profile.');return;}
     else if(op==='listen'||op==='shuffle'){player.start(list.tracks,op==='shuffle',list.id);return;}
     else if(op==='add'){
       await change({op:'add',list:id,track:Number(t.dataset.track)});close(t);toast('Song added to playlist.');

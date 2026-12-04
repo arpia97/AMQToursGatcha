@@ -275,7 +275,7 @@ const loadOverview=loadOnce(async()=>{
   const [module]=await Promise.all([import('../play-overview.js?v=compact-overview-status'),loadOverviewStyles()]);
   return module.mountPlayOverview;
 });
-const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=quiz-buffer-recovery"));
+const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=board-dismiss"));
 const loadMultiplayerStyles = loadOnce(() => loadStylesheet(new URL("../play-song.css?v=stable-round", import.meta.url)));
 const loadMultiplayer = loadOnce(async () => {
   const [{ createSongArtistUI }] = await Promise.all([
@@ -427,7 +427,7 @@ async function openMode(id, push = true, createLobby = false) {
         return openMode('overview',false);
       }
       const [{songs},{mountRhythm}]=await Promise.all([
-        api('host/rhythm'),import('../rhythm/player.js?v=ranked-ticket'),loadRhythmStyles()
+        api('host/rhythm'),import('../rhythm/player.js?v=board-dismiss'),loadRhythmStyles()
       ]);
       if(version===viewVersion)rhythmView=mountRhythm($('#main'),{songs,api,escape,onStart:signalGameplayAudio,playerId:state.me.id});
     } else if(id==='host'){

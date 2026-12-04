@@ -1,6 +1,6 @@
 import {setSongVolume} from './song-normalization.js';
 import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
-import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js?v=chanting';
+import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js?v=board-dismiss';
 import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=eligible-decades';
 import {imageControl, tableImageData, copySongImage} from './song-list-image.js';
 import {createEventQuiz} from './quiz-event-ui.js?v=song-list-image';
@@ -748,7 +748,7 @@ export function createQuizUI({
   function boardHTML(){
     if(!boardQuiz)return '';
     const q=quizzes.find(q=>q.id===boardQuiz)||typeQuizzes.find(q=>q.id===boardQuiz);
-    return '<dialog class="st-board-dialog" data-quiz-board-dialog aria-labelledby="quiz-board-heading"><header><h2 id="quiz-board-heading">'+e(q?.name||'Quiz')+' leaderboard</h2><button type="button" data-close data-quiz-board-close aria-label="Close leaderboard">×</button></header><div data-quiz-board-content>'+leaderboardHTML(leaderboardData,q?.category==='song-type'||boardQuiz.startsWith('song-type-')?(q?.songs||100):20)+'</div></dialog>';
+    return '<dialog closedby="any" class="st-board-dialog" data-quiz-board-dialog aria-labelledby="quiz-board-heading"><header><h2 id="quiz-board-heading">'+e(q?.name||'Quiz')+' leaderboard</h2><button type="button" data-close data-quiz-board-close aria-label="Close leaderboard">×</button></header><div data-quiz-board-content>'+leaderboardHTML(leaderboardData,q?.category==='song-type'||boardQuiz.startsWith('song-type-')?(q?.songs||100):20)+'</div></dialog>';
   }
   function mountBoard(){
     const dialog=document.querySelector('[data-quiz-board-dialog]');

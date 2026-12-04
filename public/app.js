@@ -5,11 +5,11 @@ import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,installStr
 import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v=patreon-page';
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
-import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js';
+import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=featured-playlist';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js';
 import {itemKinds,songPanel,mountSongPanel} from './song-category.js';
 import {mountCreditMine} from './credit-mine-ui.js?v=current-chance';
-import {createMusicUI} from './music-ui.js?v=market-controls';
+import {createMusicUI} from './music-ui.js?v=featured-playlist';
 import {installSongPreviews} from './song-tiles.js';
 import { applyMarketNotice } from "./market-notice-link.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
@@ -102,7 +102,7 @@ import { createAlchemyUI } from "./alchemy-ui.js";
 import { applyAlchemyPatch } from "./alchemy-rules.js";
 import { listingModalHTML } from "./listing-form.js";
 import { createPackDialog } from "./pack-dialog.js";
-import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from "./pack-reveal.js?v=acquired-cards";
+import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from "./pack-reveal.js?v=pack-trade";
 import { createFeatures } from "./features.js?v=market-notice-links";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
 import { installNotificationSound } from "./notification-sound.js?v=mute";
@@ -218,7 +218,7 @@ const packDialog = createPackDialog($("#modal"), modal, trigger => {
 const songbookUI=createSongbookUI({api,modal,itemModal:packDialog.forItem,escape,execute,balance:()=>state.me?.balance||0,
   rememberCards,avatarHTML,profileURL:id=>profileURL(id),number});
 const musicUI=createMusicUI({api,modal,dismiss:packDialog.dismiss,escape,toast,avatar:avatarHTML,rememberCards,routeHref});
-const profilePlayer=createFeaturedPlayer();
+const profilePlayer=createFeaturedPlayer(async(id,offset)=>(await api('player?view=featured-playlist&id='+encodeURIComponent(id)+'&offset='+offset)).playlist,message=>toast(message,true));
 installSongPreviews(toast);
 const svg = (body) =>
   `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -799,7 +799,7 @@ const workingTitlePopovers = installDetailPopovers(document);
 let quizUI, arcadePage;
 const quizPlaying = () => page() === "quiz" && quizUI?.active();
 const loadQuizUI = loadOnce(async () => {
-  const { createQuizUI } = await import("./quiz-ui.js?v=quiz-buffer-recovery");
+  const { createQuizUI } = await import("./quiz-ui.js?v=board-dismiss");
   return quizUI = createQuizUI({
     gachaLayout: true,
     api,
@@ -1734,7 +1734,7 @@ function profile() {
     );
   return (
     heading +
-    featuredSongPanel(p.featuredSong,own,escape) +
+    featuredSongPanel(p.featuredSong,own,escape,p.featuredPlaylist) +
     `${features.profileExtras(p, own, own && showcaseEditor.activeFor(p.id) ? showcaseEditor.render() : null)}<div class="stat-grid profile-stats">${p.balanceHidden ? '<div class="stat"><span>AVAILABLE CREDITS</span><strong>Private</strong><small>Hidden by collector</small></div>' : `<div class="stat"><span>AVAILABLE CREDITS</span><strong>✦ ${number(p.balance)}</strong><small>${number(p.earned)} earned over time</small></div>`}<div class="stat"><span>TOURS PLAYED</span><strong>${number(p.stats.participation)}</strong><small>tour participation</small></div><div class="stat"><span>TOURS COUNTED</span><strong>${number(p.stats.counting)}</strong><small>counting contributions</small></div><div class="stat"><span>TOURS REPORTED</span><strong>${number(p.stats.reporting)}</strong><small>reporting contributions</small></div><div class="stat"><span>PICK’EM WINNER ACCURACY</span><strong>${rate}</strong><small>${pk.correct} ${pk.correct === 1 ? "win" : "wins"} / ${pk.total - pk.correct} ${pk.total - pk.correct === 1 ? "loss" : "losses"}</small></div>${p.collectionHidden ? '<div class="stat"><span>COLLECTION</span><strong>Private</strong><small>Hidden by collector</small></div>' : `<div class="stat"><span>COLLECTION</span><strong>${number(p.collectionCount ?? p.inventory.length)}</strong><small>unique characters &amp; seiyuus</small></div>`}</div><div class="notice space-top"><strong>Find this player by</strong><br>AMQ aliases: ${p.aliases.map(escape).join(" · ") || "—"}<br>Username history: ${p.usernames.map(escape).join(" · ") || escape(p.name)}</div><div class="section-head"><h2>Recent Collection</h2><span class="subtext">${p.avatar_card ? "Card avatars always show their current enhancement." : "No card profile picture selected yet."}</span></div>${
       p.collectionHidden
         ? '<p class="notice">This collector’s collection is private.</p>'
@@ -2071,7 +2071,7 @@ function render() {
         ? profileTabs("profile") + profile()
         : profile(),
   }[route]();
-  profilePlayer.attach($("#main [data-featured-player]"),profileData?.id,profileData?.featuredSong?.audio);
+  profilePlayer.attach($("#main [data-featured-player]"),profileData?.id,profileData?.featuredSong,profileData?.featuredPlaylist);
   if (["packs","shop","auctions"].includes(route)) {
     if(state.me?.unverified && (route==="auctions" || route==="shop" && ui.shopSection!=="buy"))
       $("#main").insertAdjacentHTML("afterbegin", '<p class="notice">Unverified account · A host must approve your account before you can use player listings, auctions or trades.</p>');
@@ -3320,6 +3320,23 @@ async function handleFeatureClick(a, t) {
     return true;
   }
   try {
+    if(a==='choose-profile-music'){
+      const id=state.me?.id;
+      if(!id||profileData?.id!==id)return true;
+      const data=await api('music');
+      if(profileData?.id!==id||!t.isConnected)return true;
+      const choices=[...(data.lists||[]),...(data.automaticLists||[])];
+      modal('<h2>Feature music on your profile</h2><button class="button secondary" data-action="songbook-owned">Choose a single song</button><h3>Featured playlist</h3><div class="music-picker">'+choices.map(l=>
+        '<button class="button secondary" data-action="feature-profile-list" data-id="'+escape(l.id)+'" '+(!l.count?'disabled':'')+'>'+escape(l.name)+' · '+number(l.count)+(l.count===1?' song':' songs')+'</button>').join('')+'</div>'+(profileData.featuredPlaylist?'<button class="text-button" data-action="feature-profile-list">Remove featured playlist</button>':''));
+      return true;
+    }
+    if(a==='feature-profile-list'){
+      if(profileData?.id!==state.me?.id||t.disabled)return true;
+      t.disabled=true;
+      try{await api('music',{op:'feature-list',list:t.dataset.id||null},crypto.randomUUID());$("#modal").close();await refresh();}
+      finally{t.disabled=false;}
+      return true;
+    }
     if (a === "account-history") {
       if (!state.me) { auth(); return true; }
       modal('<h2>Game History</h2><div class="toolbar"><button class="button secondary" data-action="gambling-history" data-game="all">Pachinko Games</button><button class="button secondary" data-action="account-play-history">Play Matches &amp; Songs</button></div>');

@@ -48,7 +48,7 @@ import {loadGallery,galleryView,changePortrait,indexGallery,nextGallery} from '.
 import {songListingPage} from './song-market.js';
 import {fillSongMetrics,songbookRequest,profileSongPage} from './songbook.js';
 import {mineView,changeMine} from './credit-mine.js';
-import {musicRead,musicAction} from './music.js';
+import {musicRead,musicAction,featuredPlaylist} from './music.js';
 import {officialActorName} from './official-reference-store.js';
 import {syncQuizLibraryAnswers} from './quiz-library-sync.js';
 export {QuizLibrary} from './quiz-library-actor.js';
@@ -2059,7 +2059,13 @@ export class Game extends DurableObject {
     }
     if (path === "player" && !post) {
       this.bursts.take("read:" + (session?.player || ip), 60, 5);
-      const profile=e.profile(text(url.searchParams.get("id"),100),session?.player||null);
+      const profileId=text(url.searchParams.get("id"),100);
+      if(url.searchParams.get('view')==='featured-playlist'){
+        const offset=Number(url.searchParams.get('offset')||0);
+        if(!Number.isSafeInteger(offset)||offset<0)fail('Invalid playlist offset.');
+        return json({playlist:featuredPlaylist(e,e.resolvePlayer(profileId),offset)});
+      }
+      const profile=e.profile(profileId,session?.player||null);
       if(!profile.collectionHidden && profile.pinnedAnime.length){
         await this.animeBoard(profile.id,profile.pinnedAnime);
         if(profile.id!==session?.player && e.player(profile.id).private_collection)return json(e.profile(profile.id,session?.player||null));

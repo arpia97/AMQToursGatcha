@@ -2,6 +2,12 @@ const titleCase=s=>s.charAt(0).toUpperCase()+s.slice(1);
 
 export function showLeaderboard(root,{song,difficulty,api,escape,playerId}){
   const dialog=document.createElement('dialog');
+  dialog.setAttribute('closedby','any');
+  dialog.addEventListener('click',event=>{
+    if(event.target!==dialog)return;
+    const r=dialog.getBoundingClientRect();
+    if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)dialog.close();
+  });
   dialog.className='rhythm-leaderboard';
   dialog.setAttribute('aria-labelledby','rhythm-board-title');
   dialog.innerHTML='<header><div><small>Winter Jam leaderboard</small><h2 id="rhythm-board-title">'+escape(song.title)+'</h2></div><form method="dialog"><button class="button secondary">Close</button></form></header><div class="rhythm-difficulties"></div><div data-board aria-live="polite"></div>';

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {jamPollDelay} from '../public/jam-polling.js';
 import {Engine} from '../src/engine.js';
-import {musicRead,musicAction,clearPlayerMusic} from '../src/music.js';
+import {musicRead,musicAction,clearPlayerMusic,featuredPlaylist} from '../src/music.js';
 import {playRuntimeFixture} from './play-runtime-fixture.mjs';
 
 function fixture(){
@@ -17,6 +17,34 @@ function fixture(){
   const view=(p,params='')=>musicRead(e,p,new URLSearchParams(params));
   return {e,act,view,tick:n=>now+=n};
 }
+test('profile playlists follow ownership, order, paging and automatic flags',()=>{
+  const {e,act}=fixture();
+  const list=act('a','create-list',{name:'Evening',track:2}).id;
+  act('a','add',{list,track:1});
+  assert.throws(()=>act('b','feature-list',{list}),/not found/);
+  e.run("INSERT INTO songbook_featured VALUES('a',1)");
+  act('a','feature-list',{list});
+  assert.equal(e.profile('a','b').featuredSong,null);
+  let page=e.profile('a','b').featuredPlaylist;
+  assert.deepEqual(page.tracks.map(t=>t.id),[2,1]);
+  assert.equal(page.total,2);
+  assert.equal(page.tracks[0].protected,undefined);
+  act('a','rename',{list,rev:2,name:'Night'});
+  assert.equal(featuredPlaylist(e,'a').name,'Night');
+  e.run("UPDATE songbook_owned SET player='b' WHERE id=2");
+  assert.deepEqual(featuredPlaylist(e,'a').tracks.map(t=>t.id),[1]);
+  act('a','delete-list',{list,rev:3});
+  assert.equal(featuredPlaylist(e,'a'),null);
+  for(let id=4;id<=25;id++){
+    e.run("INSERT INTO songbook_owned SELECT ?,'a',recording,? FROM songbook_owned WHERE id=1",id,id);
+    e.run("INSERT INTO songbook_flags(player,owned,favorite) VALUES('a',?,1)",id);
+  }
+  act('a','feature-list',{list:'favorite'});
+  assert.equal(featuredPlaylist(e,'a').tracks.length,20);
+  assert.deepEqual(featuredPlaylist(e,'a',20).tracks.map(t=>t.id),[5,4]);
+  act('a','feature-list',{list:null});
+  assert.equal(featuredPlaylist(e,'a'),null);
+});
 test('playlist ownership, retry, rename and concurrent reordering',()=>{
   const {act,view}=fixture();
   const {id}=act('a','create-list',{name:'Mix',track:1},'retry');

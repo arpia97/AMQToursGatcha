@@ -255,7 +255,10 @@ song-poster[data-ready] img {opacity:1;}
 .featured-song input[type=range]{display:block;width:100%;min-width:0;height:1.2rem;min-height:0;margin:0;padding:0;accent-color:#add8c6;cursor:pointer}
 .featured-timeline>div{position:absolute;top:calc(100% + 4px);inset-inline:0;display:flex;justify-content:space-between;font: .72rem var(--mono,monospace);color:var(--muted);font-variant-numeric:tabular-nums}
 .featured-volume{width:clamp(7.25rem,9vw,8.5rem);gap:.25rem}
+.featured-step{display:grid;place-items:center;flex:none;padding:.25rem;border:0;background:transparent;color:inherit;cursor:pointer}
+.featured-track .eyebrow{overflow-wrap:anywhere}
 .featured-edit{justify-self:end;white-space:nowrap}
+@media(max-width:600px){.featured-song:has(.featured-step) .featured-volume{width:5rem}.featured-song:has(.featured-step) .featured-transport{gap:.35rem}}
 @media(max-width:1000px){
   .featured-song{grid-template-columns:3rem minmax(0,1fr) auto;gap:.65rem .8rem}
   .featured-transport{grid-column:1/-1;grid-row:2}

@@ -17,6 +17,7 @@ test("pack reveals keep highest-rarity effects, duplicate controls, paid-pack id
       copies: 1,
       level: 1,
       protected: c.id === "duplicate",
+      for_trade: c.id === "duplicate",
     })),
     showcase: ["duplicate"],
   };
@@ -37,6 +38,7 @@ test("pack reveals keep highest-rarity effects, duplicate controls, paid-pack id
   assert.equal((views.at(-1).match(/<article>/g) || []).length, 20);
   assert.equal((views.at(-1).match(/data-action="protect-toggle" data-id="duplicate" aria-pressed="true"/g) || []).length, 2);
   assert.equal((views.at(-1).match(/data-action="showcase-toggle" data-id="duplicate" aria-pressed="true"/g) || []).length, 2);
+  assert.equal((views.at(-1).match(/data-action="trade-toggle" data-id="duplicate" aria-pressed="true"/g)||[]).length,2);
   assert.match(
     views.at(-1),
     /data-kind="seiyuu" data-premium="true" data-count="5"/,

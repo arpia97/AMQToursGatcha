@@ -25,7 +25,7 @@ import { installAnimeCompletion,noteCharacter } from './anime-completion.js';
 import { featuredSong,installSongbook } from "./songbook.js";
 import {addCollectionMineStatus,addListingMineStatus,enhanceMineCard,installMine} from './credit-mine.js';
 import {checkSongBuyer,listedSongNotice} from './song-market.js';
-import {installMusic,clearPlayerMusic} from './music.js';
+import {installMusic,clearPlayerMusic,featuredPlaylist} from './music.js';
 import { Friends } from "./friends.js";
 import {
   PICKEM_PARTICIPATION_REWARD,
@@ -1585,6 +1585,7 @@ export class Engine {
       showcase,
       wishlist: this.economy.wishlist.read(id),
       featuredSong:featuredSong(this,id),
+      featuredPlaylist:featuredPlaylist(this,id),
       pinnedAnime: this.economy.anime.pinned(id, { hideOwnership: hideCollection }),
       completion: hideCollection ? null : this.economy.completion(id),
       inventory,
