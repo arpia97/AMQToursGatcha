@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Collection search alignment and song marketplace types
+
+Collection toolbar alignment shipped in `eef7a1a` (Worker `e4664777-9950-4586-a4f2-66149640b41a`). Desktop, tablet and mobile layouts were checked with sample data. Marketplace type badges shipped in `c257926` (Worker `68215f3f-43c3-4778-886b-92fc6bcfc610`). Both public and personal song listings display every distinct OP, ED and IN from the recording. The marketplace UI tests cover multiple placements and missing types. Syntax checks, the Worker build and live asset verification passed.
+
 ## Stable My Collection category toolbar
 
 Runtime `8e8e5d8` deployed to `amqtours-gatcha` as `117f5577-54c1-4228-88cc-5739b5bbd0a2`. The Song category uses the shared heading, pins and toolbar. Browser checks with sample collection data compared the exact bounds of all four buttons at 320, 390, 768, 1000 and 1500 px with and without pins, and exercised song search and selling controls. Six focused tests, syntax checks and the Worker build passed. The live collection route and all changed assets were verified.
