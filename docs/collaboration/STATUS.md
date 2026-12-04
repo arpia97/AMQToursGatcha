@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Songbook badges and marketplace tile alignment
+
+Runtime `c49a132` deployed to the production Worker as `edd9a5e3-c497-4b40-8a4d-d3a145de58c6`. My Songs uses the marketplace's individual color-coded badges beside each title. Chrome verified single and combined types at 320, 390 and 1360 px. The marketplace layout was checked at 320, 390, 840 and 1360 px with one- and two-line titles and multiple or missing badges. Badges align with the poster top and metadata fits within the poster height. The 36 focused tests, syntax checks and build passed. Live Music and Shop routes and all changed script and stylesheet assets were verified.
+
 ## Collection search alignment and song marketplace types
 
 Collection toolbar alignment shipped in `eef7a1a` (Worker `e4664777-9950-4586-a4f2-66149640b41a`). Desktop, tablet and mobile layouts were checked with sample data. Marketplace type badges shipped in `c257926` (Worker `68215f3f-43c3-4778-886b-92fc6bcfc610`). Both public and personal song listings display every distinct OP, ED and IN from the recording. The marketplace UI tests cover multiple placements and missing types. Syntax checks, the Worker build and live asset verification passed.
