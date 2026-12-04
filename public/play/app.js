@@ -279,7 +279,7 @@ const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=board-dismiss"));
 const loadMultiplayerStyles = loadOnce(() => loadStylesheet(new URL("../play-song.css?v=team-answer-sizing", import.meta.url)));
 const loadMultiplayer = loadOnce(async () => {
   const [{ createSongArtistUI }] = await Promise.all([
-    import("../play-song-ui.js?v=song-list-image"), loadMultiplayerStyles(),
+    import("../play-song-ui.js?v=answer-refocus"), loadMultiplayerStyles(),
   ]);
   return songArtist = createSongArtistUI({
     root: multiplayerRoot, apiBase, getPlayer: () => state.me, escape,

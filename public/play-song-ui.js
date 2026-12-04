@@ -1128,25 +1128,32 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
     const checkbox=root.querySelector('[data-fuzzy-anime]');
     if(field==='anime'&&checkbox)checkbox.checked=fuzzyAnimeSearch();
   });
-  root.addEventListener('keydown',event=>{const field=event.target.dataset.saField;if(!field)return;
+  root.addEventListener('keydown',event=>{
+    const target=event.target;
+    const field=target.dataset.saField;
+    if(event.key==='Tab'&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+      const current=field||target.dataset.saInputField||target.dataset.saSelect;
+      if(!current)return;
+      tabbedThisRound=true;
+      hideSuggestions();
+      const form=root.querySelector('#sa-answer-form');
+      if(!form||form.hidden)return;
+      const inputs=[...form.querySelectorAll('input[data-sa-field]:enabled')];
+      const index=inputs.findIndex(input=>input.dataset.saField===current);
+      if(index<0||inputs.length<2||event.shiftKey&&index===0)return;
+      const next=inputs[event.shiftKey?index-1:(index+1)%inputs.length];
+      event.preventDefault();
+      selectField(next.dataset.saField);
+      if(teamFields())render();
+      next.focus({preventScroll:true});
+      scheduleDraft();
+      return;
+    }
+    if(!field)return;
     if(searchItems.length&&searchKind===field&&['ArrowDown','ArrowUp'].includes(event.key)){event.preventDefault();selected=selected<0?(event.key==='ArrowDown'?0:searchItems.length-1):(selected+(event.key==='ArrowDown'?1:-1)+searchItems.length)%searchItems.length;
       const result=timeoutSuggestions.get(field);
       if(result){result.highlighted=selected;scheduleDraft();}
       showSuggestions();root.querySelector('#sa-option-'+selected)?.scrollIntoView({block:'nearest'});}
-    else if(event.key==='Tab'&&fields.length>1&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
-      tabbedThisRound=true;
-      hideSuggestions();
-      const choices=fields.filter(f=>root.querySelector('#sa-'+f+':enabled'));
-      if(choices.length<2)return;
-      const index=choices.indexOf(field);
-      const next=event.shiftKey ? choices[index-1] : choices[(index+1)%choices.length];
-      if(!next)return;
-      event.preventDefault();
-      selectField(next);
-      if(teamFields())render();
-      root.querySelector('#sa-'+next)?.focus();
-      scheduleDraft();
-    }
     else if(event.key==='Enter'){
       event.preventDefault();
       if(event.repeat||event.isComposing)return;
@@ -1171,8 +1178,11 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
   });
   root.addEventListener('click',async event=>{
     if(!active)return;
-    const row=event.target.closest('.sa-answer-row');
-    if(row && !event.target.closest('input,button,[role=option]'))row.querySelector('input:enabled')?.focus();
+    const answerArea=event.target.closest('.sa-answer-row,.sa-input-row,.sa-field-claims');
+    if(answerArea&&!event.target.closest('input,button,label,a,[role=option]')){
+      const row=answerArea.matches('.sa-field-claims')?answerArea.querySelector('.sa-input-row:not([hidden])'):answerArea;
+      row?.querySelector('input[data-sa-field]:enabled')?.focus({preventScroll:true});
+    }
     const button=event.target.closest('button');
     if(!button)return;
     if(button.hasAttribute('data-copy-song-image') && button.closest('.broadcast-history')) { await copyRoundHistory(button,match,animeTitle); return; }
@@ -1292,7 +1302,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
     }
     if(event.target.hasAttribute('data-auto-ready')){setAutoReady(event.target.checked);if(autoReady){if(!match)primeAudio();syncLobbyReady();if(match?.phase==='loading')acceptReady();}return;}if(event.target.id==='sa-server'){if(!['EU','NAE','NAW'].includes(event.target.value))return;server=event.target.value;try{localStorage.setItem('amqtours-quiz-server',server);}catch{}}});
   function enter(nextMode='song-artist',restore=null){
-      if(active&&waiting()){mode=nextMode;fields=animeOnly()?['anime']:['anime','song','artist'];render();return;}
+      if(active&&waiting()){mode=nextMode;fields=match?matchGuessFields(match):animeOnly()?['anime']:['anime','song','artist'];render();return;}
       const restoreFormat=restore?.format??null;
       gameMode=null;
       queuedFromOverview=!!restore?.fromOverview;
