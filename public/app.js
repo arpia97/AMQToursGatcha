@@ -1616,7 +1616,7 @@ function catalogue() {
       "Find your favourites among all imported characters and seiyuus.",
     ) +
     `    <div class="notice">Current pool: ${number(pool.character)} characters and ${number(pool.seiyuu)} voice actors. ${pool.source?.provider === "Tenrai" ? "MAL character roles and portraits, imported gradually." : ""}</div>${catalogProgressHTML(pool.importProgress, escape, number)}<details class="rarity-guide"><summary>MAL Popularity Rarity · AG → D</summary><p>Cumulative top cutoffs: AG 0.1% · Ubers 0.5% · SSS 1% · SS 2.5% · S 5% · A 10% · B 20% · C 40% · D 60%. Rarity can change as the catalogue grows or favorites refresh every 15 days.</p></details>
-     <section class="collection-toolbar catalog-toolbar" aria-label="Catalogue controls"><div class="filters collection-toolbar-main">${tabs()}<input class="search" id="search" aria-label="Search catalog" placeholder="Search names or series…" value="${escape(search)}">${features.filters()}</div>${features.catalogPager(catalogPageData, catalogPageNumber, "catalog-top")}</section>
+     <section class="collection-toolbar catalog-toolbar" aria-label="Catalogue controls"><div class="filters collection-toolbar-main">${tabs()}<input class="search" id="search" aria-label="Search catalog" placeholder="Search names or series…" value="${escape(search)}">${features.filters()}</div></section>
      <div class="card-grid collection-card-grid">${list.map((c) => cardHTML(c)).join("") || empty("No Matching Cards.", "Try another name or series.")}</div>
      <div class="collection-footer-pager">${features.catalogPager(catalogPageData, catalogPageNumber)}</div>`
   );
@@ -2519,9 +2519,7 @@ document.addEventListener("click", async (ev) => {
     render();
     return;
   }
-  if (
-    ["catalog-goto", "catalog-top-goto"].includes(a)
-  ) {
+  if (a === "catalog-goto") {
     catalogPageNumber = Number(t.dataset.page);
     await loadDynamic();
     render();
