@@ -1,10 +1,15 @@
 export const QUIZ_SERVERS = ["EU", "NAE", "NAW"];
 export function quizAudioUrl(value, server = "EU") {
-  const url = new URL(value);
+  const url = new URL(value,import.meta.url);
   if (!QUIZ_SERVERS.includes(server)) throw Error("Choose a quiz server.");
   if (/^(eu|nae|naw)dist\.animemusicquiz\.com$/i.test(url.hostname))
     url.hostname = server.toLowerCase() + "dist.animemusicquiz.com";
+  else if (isQuizTrack(url)) url.searchParams.set("region",server);
   return url.href;
+}
+function isQuizTrack(url) {
+  const prefix = new URL("api/quiz-media/",import.meta.url);
+  return url.origin === prefix.origin && url.pathname.startsWith(prefix.pathname);
 }
 export function quizAudioMirrors(source, server) {
   return [...new Set([server, ...QUIZ_SERVERS].map(region => quizAudioUrl(source, region)))];
@@ -18,7 +23,7 @@ async function downloadAudio(url, server, fetcher, signal, priority) {
       const timeout = AbortSignal.timeout(30000);
       const response = await fetcher(mirror, {
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        priority, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store",
+        priority, credentials: isQuizTrack(new URL(mirror)) ? "same-origin" : "omit", referrerPolicy: "no-referrer", cache: "no-store",
       });
       if (!response.ok) {
         await response.body?.cancel();
@@ -53,8 +58,26 @@ export function createQuizAudioCache({
       for (const f of files.values()) revokeUrl(f.url);
       files.clear();
     },
-    async prepare(sources, server, { signal, priority, onProgress = () => {} } = {}) {
+    async prepare(sources, server, { signal, priority, tags, onProgress = () => {} } = {}) {
       const urls = [...new Set(sources.map((s) => quizAudioUrl(s, server)))];
+      const keep = new Set(urls);
+      const tagsByUrl = new Map();
+      if (Array.isArray(tags) && tags.length===sources.length) {
+        const previous = new Map([...files].filter(([,f])=>f.tag).map(([key,f])=>[f.tag,key]));
+        sources.forEach((source,i)=>{
+          const url=quizAudioUrl(source,server), tag=tags[i];
+          if (!tag) return;
+          tagsByUrl.set(url,tag);
+          const old=previous.get(tag);
+          if (old && !keep.has(old) && files.has(old) && !files.has(url)) {
+            files.set(url,files.get(old));
+            files.delete(old);
+          }
+        });
+      }
+      for (const [key,file] of files) {
+        if (!keep.has(key) && isQuizTrack(new URL(key))) { revokeUrl(file.url); files.delete(key); }
+      }
       let cursor = 0,
         loaded = urls.filter((u) => files.has(u)).length,
         bytes = urls.reduce((sum, u) => sum + (files.get(u)?.bytes || 0), 0),
@@ -72,7 +95,7 @@ export function createQuizAudioCache({
             // These are validated MP3 sources. Generic/legacy MIME headers
             // must not become an unsupported blob source in Firefox.
             const mp3 = blob.type === "audio/mpeg" ? blob : new Blob([blob], { type: "audio/mpeg" });
-            files.set(url, { url: createUrl(mp3), bytes: blob.size });
+            files.set(url, { url: createUrl(mp3), bytes: blob.size, tag:tagsByUrl.get(url) });
             loaded++;
             bytes += blob.size;
             progress();

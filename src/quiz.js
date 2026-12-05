@@ -1,3 +1,4 @@
+import { chooseQuizDecoy, quizTrack, quizDecoyHit } from './quiz-integrity.js';
 import {recordingTitles} from '../public/music-titles.js';
 import { correctQuizClock, correctQuizReceipt } from "./quiz-countdown.js";
 import { quizRunView, advanceQuizRun } from "./quiz-run-state.js";
@@ -57,6 +58,10 @@ export class Quiz {
       "CREATE TABLE IF NOT EXISTS year_quiz_bests(player TEXT NOT NULL,year INTEGER NOT NULL,best INTEGER NOT NULL,PRIMARY KEY(player,year))",
       "CREATE INDEX IF NOT EXISTS year_quiz_scores ON year_quiz_bests(year,player,best)",
       "CREATE TABLE IF NOT EXISTS quiz_runs(player TEXT NOT NULL,quiz TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(player,quiz))",
+      "CREATE TABLE IF NOT EXISTS quiz_preloads(player TEXT NOT NULL,quiz TEXT NOT NULL,version INTEGER NOT NULL,previous TEXT NOT NULL,created INTEGER NOT NULL,draw TEXT NOT NULL,PRIMARY KEY(player,quiz))",
+      "CREATE INDEX IF NOT EXISTS quiz_preloads_age ON quiz_preloads(created)",
+      "CREATE TABLE IF NOT EXISTS quiz_integrity_alerts(run TEXT PRIMARY KEY,player TEXT NOT NULL,quiz TEXT NOT NULL,round INTEGER NOT NULL,at INTEGER NOT NULL,answer TEXT NOT NULL,decoy TEXT NOT NULL,played TEXT NOT NULL)",
+      "CREATE INDEX IF NOT EXISTS quiz_integrity_recent ON quiz_integrity_alerts(at DESC)",
       "CREATE TABLE IF NOT EXISTS quiz_favorites(player TEXT NOT NULL,quiz TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(player,quiz))",
       "CREATE INDEX IF NOT EXISTS quiz_favorites_quiz ON quiz_favorites(quiz)",
       "CREATE TABLE IF NOT EXISTS quiz_reward_history(player TEXT NOT NULL,quiz TEXT NOT NULL,best INTEGER NOT NULL,PRIMARY KEY(player,quiz))",
@@ -273,6 +278,7 @@ export class Quiz {
     for (const table of [
       "quiz_progress",
       "quiz_runs",
+      "quiz_preloads",
       "profile_title_preferences",
     ])
       this.e.run("DELETE FROM " + table + " WHERE quiz=?", id);
@@ -298,6 +304,7 @@ export class Quiz {
       "quiz_answers",
       "quiz_progress",
       "quiz_runs",
+      "quiz_preloads",
       "quiz_favorites",
       "quiz_reward_history",
       "profile_title_preferences",
@@ -592,7 +599,18 @@ export class Quiz {
     );
     return r ? correctQuizClock(this.e, player, id, JSON.parse(r.data)) : null;
   }
+  recordAlert(hit) {
+    if (hit) this.e.run("INSERT OR IGNORE INTO quiz_integrity_alerts VALUES(?,?,?,?,?,?,?,?)",
+      hit.run,hit.player,hit.quiz,hit.round,hit.at,hit.answer,hit.decoy,hit.played || "");
+  }
+  alerts(player) {
+    if (player !== "368") fail("Owner sign-in required.",403);
+    return this.e.all(`SELECT a.round,a.at,a.answer,a.decoy,a.played,COALESCE(p.display_name,p.name,a.player) player,COALESCE(q.name,a.quiz) quiz
+      FROM quiz_integrity_alerts a LEFT JOIN players p ON p.id=a.player LEFT JOIN quizzes q ON q.id=a.quiz
+      ORDER BY a.at DESC LIMIT 100`);
+  }
   persist(player, id, run) {
+    this.recordAlert(quizDecoyHit(player,id,run));
     this.e.run(
       "INSERT OR REPLACE INTO quiz_runs VALUES(?,?,?)",
       player,
@@ -640,17 +658,38 @@ export class Quiz {
     else this.e.run("DELETE FROM quiz_favorites WHERE player=? AND quiz=?", player, q.id);
     return { quiz: q.id, favorited: b.favorited };
   }
-  audioManifest(id, player) {
+  draw(q, previous) {
+    const e = this.e;
+    const pool = e.all("SELECT data FROM quiz_songs WHERE quiz=? ORDER BY id",q.id)
+      .map(row => JSON.parse(row.data)).filter(song => !unavailableQuizAudio(song.audio));
+    const songs = drawQuizSongs(pool, previous, e.rand);
+    return {id:crypto.randomUUID(), quiz:q.id, songs, integrity:q.published ? chooseQuizDecoy(songs,pool,e.rand) : null};
+  }
+  audioManifest(id, player, restart = null, cacheTags = null) {
     const q = this.definition(id, player);
-    const audio = this.e
-      .all("SELECT data FROM quiz_songs WHERE quiz=? ORDER BY id", id)
-      .map(row => JSON.parse(row.data).audio).filter(url => !unavailableQuizAudio(url));
-    // Download order is independent of the public Song List and play order.
-    for (let i = audio.length - 1; i > 0; i--) {
-      const j = this.e.rand(i + 1);
-      [audio[i], audio[j]] = [audio[j], audio[i]];
+    const current = this.run(player,id);
+    if (restart && (current?.id !== restart || current.finished)) fail("Reopen the quiz before restarting.",409);
+    let draw = current && !current.finished && !restart ? current : null;
+    if (!draw) {
+      const now=this.e.now(), previous=current?.id || "";
+      this.e.run("DELETE FROM quiz_preloads WHERE created<=?",now-3600000);
+      const saved=this.e.one("SELECT draw FROM quiz_preloads WHERE player=? AND quiz=? AND version=? AND previous=?",player,id,q.updated,previous);
+      if (saved) draw=JSON.parse(saved.draw);
+      else {
+        draw = this.draw(q,restart ? current : null);
+        this.e.run("INSERT OR REPLACE INTO quiz_preloads VALUES(?,?,?,?,?,?)",player,id,q.updated,previous,now,JSON.stringify(draw));
+      }
     }
-    return { version: q.updated, audio };
+    const slots = draw.songs.map((_,i) => i);
+    // Download order is independent of the public Song List and play order.
+    for (let i = slots.length - 1; i > 0; i--) {
+      const j = this.e.rand(i + 1);
+      [slots[i], slots[j]] = [slots[j], slots[i]];
+    }
+    const manifest = { version:q.updated, draw:draw.id, audio:slots.map(i => quizTrack(draw,i)) };
+    if (!cacheTags || !draw.integrity) return manifest;
+    return cacheTags(slots.map(i => [q.id,draw.songs[i].audio,i===draw.integrity.index ? draw.integrity.audio : draw.songs[i].audio]))
+      .then(tags => ({...manifest,tags}));
   }
   answerBank(id, player = null, page = 1) {
     const q = this.definition(id, player);
@@ -715,19 +754,20 @@ export class Quiz {
         !!run.preview === !q.published
       )
         return { ...this.runView(q, run), message: "Quiz Resumed" };
-      const pool = e
-        .all("SELECT data FROM quiz_songs WHERE quiz=? ORDER BY id", q.id)
-        .map((r) => JSON.parse(r.data));
-      const songs = drawQuizSongs(pool.filter(song => !unavailableQuizAudio(song.audio)), action === "quiz-restart" ? run : null, e.rand);
+      const pending = b.competitive && e.one("SELECT draw FROM quiz_preloads WHERE player=? AND quiz=? AND version=? AND previous=? AND created>?",player,q.id,q.updated,run?.id || "",e.now()-3600000);
+      const prepared = pending && JSON.parse(pending.draw);
+      if (b.preparedDraw && prepared?.id !== b.preparedDraw) fail("The prepared draw changed. Start again to load the new draw.",409);
+      const draw = prepared || this.draw(q,action === "quiz-restart" ? run : null);
+      e.run("DELETE FROM quiz_preloads WHERE player=? AND quiz=?",player,q.id);
       run = {
-        id: crypto.randomUUID(),
+        ...draw,
         startedAt: null,
         clockFromAudio: true,
         suddenDeath: b.suddenDeath === true,
         skipStartCountdown: action === "quiz-restart" && b.suddenDeath === true
           && run.suddenDeath === true && run.answers[run.index]?.correct === false,
         index: 0,
-        songs: songs.map(s => ({ ...s, sample: (10 + e.rand(61)) / 100 })),
+        songs: draw.songs.map(s => ({ ...s, sample: (10 + e.rand(61)) / 100 })),
         answers: [],
         finished: false,
         preview: !q.published,

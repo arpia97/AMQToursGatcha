@@ -14,6 +14,7 @@ import {playRankingPage} from './play-ranking-query.js';
 import {sheetActor,currentSheet} from "./play-sheet.js";
 import {masterImportAnswers,indexQuizRecordings,bestMasterRecord,sheetRecording} from './master-song-answers.js';
 import { paidSpecialRefundPlan, applyPaidSpecialRefund } from "./paid-special-refund.js";
+import { quizMediaSource, streamQuizTrack, quizCacheTags } from './quiz-integrity.js';
 import { quizSessionStub, quizSessionRequest, quizSessionTicket } from "./quiz-session.js";
 export { QuizSession } from "./quiz-session.js";
 import { stampQuizAnswer, QUIZ_ARRIVAL_HEADER } from "./quiz-ingress.js";
@@ -52,7 +53,7 @@ import {musicRead,musicAction,featuredPlaylist} from './music.js';
 import {officialActorName} from './official-reference-store.js';
 import {syncQuizLibraryAnswers} from './quiz-library-sync.js';
 export {QuizLibrary} from './quiz-library-actor.js';
-import { durableRead, storageUnavailableResponse } from "./durable-recovery.js";
+import { durableRead, retryDurableOperation, storageUnavailableResponse } from "./durable-recovery.js";
 import { DurableObject } from "cloudflare:workers";
 import { Engine, fail, text, integer } from "./engine.js";
 import { registrationAllowed } from "./registration.js";
@@ -268,6 +269,18 @@ export class Game extends DurableObject {
     catch(error){console.error('Anime completion awards pending',error.message);}
     this.budget.flush(true);
     await this.scheduleAlarm(next);
+  }
+  recordQuizAlert(hit) {
+    this.engine.quiz.recordAlert(hit);
+  }
+  quizTrackSource(hash, quiz, runId, path) {
+    const e=this.engine;
+    const session=e.one("SELECT s.player FROM sessions s JOIN players p ON p.id=s.player WHERE token=? AND expires>? AND p.account_locked=0",hash,e.now());
+    if (!session) return null;
+    const row=e.one(`SELECT data FROM quiz_runs WHERE player=? AND quiz=? AND json_extract(data,'$.id')=?
+      UNION ALL SELECT draw AS data FROM quiz_preloads WHERE player=? AND quiz=? AND created>? AND json_extract(draw,'$.id')=? LIMIT 1`,
+      session.player,quiz,runId,session.player,quiz,e.now()-3600000,runId);
+    return row ? quizMediaSource(JSON.parse(row.data),path) : null;
   }
   async openQuizSession(session, sessionHash, q, run) {
     const view = await quizSessionStub(this.env, run.id).initialize({
@@ -948,7 +961,8 @@ export class Game extends DurableObject {
         const master=await this.quizAnswersMaster();requireHost();return json(e.mutate('host:quiz-master-sync',key,fingerprint,()=>syncQuizLibraryAnswers(e,id,before,master.data,library,quizEditor())));
       }
       if (path === "host/quizzes" && !post)
-        return json({ quizzes: e.quiz.list(null, true) });
+        return json({ quizzes: e.quiz.list(null, true),
+          ...(e.hostIdentity(sessionHash)==="368" ? {integrityAlerts:e.quiz.alerts("368")} : {}) });
       if (path === "host/quiz-audio-check" && post) {
         this.quizLinkCache ||= new Map();
         const result = await checkQuizAudio(
@@ -2168,7 +2182,8 @@ export class Game extends DurableObject {
     if (path === "quiz-audio" && !post) {
       this.bursts.take("read:" + session.player, 60, 5);
       return json(
-        e.quiz.audioManifest(url.searchParams.get("quiz"), session.player),
+        await e.quiz.audioManifest(url.searchParams.get("quiz"), session.player, url.searchParams.get("restart"),
+          this.env.HOST_TOKEN?.length>=32 ? pairs=>quizCacheTags(this.env.HOST_TOKEN,pairs) : null),
       );
     }
     if (path === "wishlist-order" && !post) {
@@ -2290,6 +2305,18 @@ export default {
         request.method === "GET"
       )
         return json(registrationPolicy);
+      if (url.pathname.startsWith("/api/quiz-media/")) {
+        const miss = () => new Response(null,{status:404,headers:{"Cache-Control":"no-store"}});
+        if (!["GET","HEAD"].includes(request.method)) return new Response(null,{status:405});
+        const cookie = request.headers.get("Cookie")?.match(/(?:^|;\s*)amq_session=([a-f0-9]{48})(?:;|$)/)?.[1];
+        if (!cookie) return new Response(null,{status:401,headers:{"Cache-Control":"no-store"}});
+        const quiz=url.searchParams.get("quiz"), run=url.searchParams.get("run"), region=url.searchParams.get("region")||"EU";
+        if (!quiz || quiz.length>100 || !/^[a-f0-9-]{36}$/.test(run||"") || !/^\/api\/quiz-media\/[a-z0-9_-]+\.mp3$/i.test(url.pathname)) return miss();
+        const path=url.pathname.slice(1)+"?quiz="+encodeURIComponent(quiz)+"&run="+run;
+        const hash=await digest(cookie);
+        const source=await retryDurableOperation(()=>env.GAME.getByName("amqtours-economy-v1").quizTrackSource(hash,quiz,run,path));
+        return source ? streamQuizTrack(source,region,request) : miss();
+      }
       if (url.pathname === "/api/quiz-session")
         return await quizSessionRequest(request, env);
       const size = Number(request.headers.get("Content-Length") || 0);

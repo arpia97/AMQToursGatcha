@@ -1,5 +1,6 @@
 import { retryDurableOperation } from "./durable-recovery.js";
 import { DurableObject } from "cloudflare:workers";
+import { quizDecoyHit } from './quiz-integrity.js';
 import { advanceQuizRun, quizRunView } from "./quiz-run-state.js";
 
 // One small actor per run. No catalogue, market, importer, wallet or leaderboard
@@ -8,6 +9,7 @@ export class QuizSession extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.ctx = ctx;
+    this.env = env;
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY CHECK(id=1),data TEXT NOT NULL)");
     ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS moves(key TEXT PRIMARY KEY,input TEXT NOT NULL)");
   }
@@ -39,7 +41,12 @@ export class QuizSession extends DurableObject {
     this.authorize(state, sessionHash);
     return quizRunView(state.q, state.run, Date.now(), true);
   }
-  move(sessionHash, b, key, receivedAt) {
+  async sendAlert(state, b) {
+    if (b.action !== "quiz-answer" || b.index !== state.run.integrity?.index) return;
+    const hit = quizDecoyHit(state.player,state.q.id,state.run);
+    if (hit) await retryDurableOperation(() => this.env.GAME.getByName("amqtours-economy-v1").recordQuizAlert(hit));
+  }
+  async move(sessionHash, b, key, receivedAt) {
     const state = this.read();
     this.authorize(state, sessionHash);
     if (!["quiz-ready", "quiz-answer", "quiz-next"].includes(b.action) || (b.action === "quiz-next" && b.index === 19))
@@ -51,6 +58,7 @@ export class QuizSession extends DurableObject {
     if (prior) {
       if (prior.input !== input)
         throw Object.assign(new Error("This retry key was already used."), { status: 409 });
+      await this.sendAlert(state,b);
       return { ...quizRunView(state.q, state.run, Date.now()), message: "Saved Move Resumed" };
     }
     if ([...this.ctx.storage.sql.exec("SELECT COUNT(*) AS count FROM moves")][0].count >= 100)
@@ -61,6 +69,7 @@ export class QuizSession extends DurableObject {
       this.write(state);
       this.ctx.storage.sql.exec("INSERT INTO moves VALUES(?,?)", key, input);
     });
+    await this.sendAlert(state,b);
     return result;
   }
   snapshot(player, sessionHash) {

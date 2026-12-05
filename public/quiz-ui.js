@@ -14,7 +14,7 @@ import {
   quizAudioMirrors,
   createQuizAudioCache,
   createRollingQuizAudio,
-} from "./quiz-audio-cache.js?v=answer-lock";
+} from "./quiz-audio-cache.js?v=quiz-tracks";
 import { quizDuration } from "./quiz-time.js";
 import { YEAR_QUIZ_LENGTH, quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js";
 import { quizAnswerOptions } from "./quiz-autocomplete.js";
@@ -466,7 +466,7 @@ export function createQuizUI({
     '<button type="button" id="quiz-'+mode+'" class="quiz-mode-toggle" data-quiz-mode="'+mode+'" aria-pressed="'+pressed+
     '" data-detail-popup="'+e(hint)+'"'+(working || preparing ? ' disabled' : '')+'>'+icon+label+'</button>';
   const modeControls = () => '<div class="quiz-mode-toggles" role="group" aria-label="Quiz modes">'+
-    modeButton('competitive','Competitive',trophyIcon,competitive,'Competitive preloads the entire song pool before starting. Audio stays in this tab until it is closed or reloaded.')+
+    modeButton('competitive','Competitive',trophyIcon,competitive,'Competitive preloads the 20 songs in your draw before starting. Audio stays in this tab until it is closed or reloaded.')+
     modeButton('sudden-death','Sudden Death',skullIcon,suddenDeath,'Restart at Song 1 whenever you miss a song.')+'</div>';
   function downloadHTML() {
     return preparing
@@ -501,6 +501,7 @@ export function createQuizUI({
   async function start(action) {
     if (preparing || working) return;
     const q = activeQuiz();
+    let preparedDraw;
     if (competitive && !drawnQuiz()) {
       const controller = new AbortController();
       preparing = controller;
@@ -509,13 +510,15 @@ export function createQuizUI({
       onRender();
       try {
         const manifest = await call(
-          "quiz-audio?quiz=" + encodeURIComponent(selected),
+          "quiz-audio?quiz=" + encodeURIComponent(selected) + (action==="quiz-restart" && run ? "&restart="+encodeURIComponent(run.id) : ""),
         );
         if (manifest.version !== q.updated)
           throw Error(
             "The quiz pool changed. Reopen the quiz to load the latest songs.",
           );
+        preparedDraw = manifest.draw;
         await cache.prepare(manifest.audio, server, {
+          tags:manifest.tags,
           signal: controller.signal,
           onProgress: (p) => {
             download = p;
@@ -540,7 +543,7 @@ export function createQuizUI({
       }
       if (controller.signal.aborted) return;
     }
-    await mutate(action);
+    await mutate(action,undefined,false,preparedDraw);
   }
   const volumeControl = () =>
     '<label class="quiz-volume-control">Volume<input id="quiz-volume" type="range" min="0" max="100" step="1" value="' +
@@ -1229,7 +1232,7 @@ export function createQuizUI({
   }
   const nextPending = () => working && pendingAction === "quiz-next" && run?.transport === "session" && !run.answered && !run.finished;
   const answerPending = () => !!queuedAnswer || (working && !nextPending());
-  async function mutate(action, answer, skip = false) {
+  async function mutate(action, answer, skip = false, preparedDraw) {
     if(action==="quiz-answer" && !skip && !run?.startsAt && audioState==="syncing"){
       if(!queuedAnswer){
         queuedAnswer={answer,skip};
@@ -1258,6 +1261,7 @@ export function createQuizUI({
     }
     const body = {
       quiz: selected,
+      ...(preparedDraw ? { preparedDraw } : {}),
       ...(action === "quiz-start" ? {suddenDeath} : action === "quiz-restart" ? {suddenDeath: !!run?.suddenDeath} : {}),
       ...(["quiz-start", "quiz-restart"].includes(action) && competitive && !drawnQuiz() ? { competitive: true } : {}),
       ...(run ? { run: run.id, index: run.index } : {}),

@@ -1,3 +1,4 @@
+import {quizTrack} from './quiz-integrity.js';
 import {animeGradingKey} from './anime-grading.js';
 import { quizElapsed } from "../public/quiz-time.js";
 import { QUIZ_SONG_MS, QUIZ_LEAD_IN_MS, QUIZ_ANSWER_GRACE_MS } from "../public/quiz-rules.js";
@@ -75,7 +76,7 @@ export function quizRunView(q, run, now, includeProgress = false) {
       startedAt: run.startedAt ?? null,
       timingPending: run.clockFromAudio === true && run.startedAt == null,
       elapsedMs: quizElapsed(run.startedAt, run.completedAt ?? now),
-      audio: song.audio,
+      audio: quizTrack(run,run.index),
       sample: song.sample,
       preview: !!run.preview || !q.published,
       playbackLeadMs: run.index===0 && !run.skipStartCountdown ? QUIZ_LEAD_IN_MS : 0,
@@ -95,7 +96,7 @@ export function quizRunView(q, run, now, includeProgress = false) {
           }
         : {}),
       ...(upcoming
-        ? { nextAudio: upcoming.audio, nextSample: upcoming.sample }
+        ? { nextAudio: quizTrack(run,run.index+1), nextSample: upcoming.sample }
         : {}),
     },
   };

@@ -43,6 +43,22 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
           maintainMarket(...args) { this.probe.market++; return super.maintainMarket(...args); }
           scheduleAlarm(...args) { this.probe.schedule++; return super.scheduleAlarm(...args); }
           async handle(request) {
+            if(new URL(request.url).pathname==='/api/__decoy-fixture') {
+              const e=this.engine;
+              e.host("players",{players:[{id:"368",name:"Fixture owner"},{id:"7",name:"Fixture host"}]});
+              e.run("UPDATE players SET is_admin=1 WHERE id IN ('7','368')");
+              e.run("INSERT OR IGNORE INTO host_delegations VALUES('7','368')");
+              for(const [id,char] of [["368","a"],["7","b"]]) {
+                const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(char.repeat(48)));
+                const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
+                e.run("INSERT OR REPLACE INTO sessions VALUES(?,?,?)",hash,id,Date.now()+600000);
+              }
+              e.quiz.save({id:"integrity",name:"Integrity fixture",published:true,songs:Array.from({length:21},(_,i)=>({
+                audio:"https://naedist.animemusicquiz.com/local-"+i+".mp3",answers:["Fixture anime "+i],title:"Fixture music "+i
+              }))});
+              e.rand=()=>0;
+              return Response.json({ok:true});
+            }
             if(new URL(request.url).pathname==='/api/__fast-expire') {
               const {run}=await request.json();
               return Response.json({end:await this.env.QUIZ_SESSIONS.get(this.env.QUIZ_SESSIONS.idFromName('quiz:'+run)).expireForTest()});
@@ -132,6 +148,10 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
           outboundService: {
             type: "fetcher",
             handler: async (request) => {
+              if (new URL(request.url).pathname.startsWith("/local-"))
+                return new RuntimeResponse("fixture audio "+new URL(request.url).pathname,{
+                  status:206,headers:{"Content-Type":"audio/mpeg","Accept-Ranges":"bytes","Content-Range":"bytes 0-25/100"}
+                });
               if (new URL(request.url).pathname.includes("broken.mp3"))
                 return new RuntimeResponse(null, { status: 404 });
               if (new URL(request.url).pathname.endsWith(".mp3"))
@@ -973,6 +993,50 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
   assert.equal(late.correct,false);
   assert.equal((await post("quiz-answer",{quiz:"test",run:fast.id,index:0,answer:"Anime Test"},auth)).status,409,
     "legacy endpoints cannot bypass a competitive session");
+  {
+  // Deterministic, disposable 21-song pool: first round plays #1 and advertises #0.
+  assert.equal((await post("__decoy-fixture",{})).status,200);
+  const ownerCookie={Cookie:"amq_session="+"a".repeat(48)}, otherHost={Cookie:"amq_session="+"b".repeat(48)};
+  const board=async headers=>(await mf.dispatchFetch("http://game/api/host/quizzes",{headers})).json();
+  const manifest=await (await mf.dispatchFetch("http://game/api/quiz-audio?quiz=integrity",{headers:auth})).json();
+  assert.equal(new Set(manifest.audio).size,20);
+  assert.equal(manifest.tags.length,20);
+  const again=await (await mf.dispatchFetch("http://game/api/quiz-audio?quiz=integrity",{headers:auth})).json();
+  assert.equal(manifest.draw,again.draw);
+  assert.deepEqual([...manifest.audio].sort(),[...again.audio].sort());
+  const clip=manifest.audio.find(u=>u.includes("/local-0.mp3?"));
+  assert.ok(clip);assert.ok(!JSON.stringify(manifest).includes("/local-1.mp3"));
+  assert.equal((await mf.dispatchFetch("http://game/"+clip)).status,401);
+  assert.equal((await mf.dispatchFetch("http://game/"+clip,{headers:otherHost})).status,404);
+  const playClip=await mf.dispatchFetch("http://game/"+clip+"&region=NAW",{headers:{...auth,Range:"bytes=0-25"}});
+  assert.equal(playClip.status,206);assert.equal(await playClip.text(),"fixture audio /local-1.mp3");
+  assert.equal(playClip.headers.get("Location"),null);
+  assert.deepEqual((await board(ownerCookie)).integrityAlerts,[]);
+  const begin=await post("quiz-start",{quiz:"integrity",competitive:true,fastSession:true,preparedDraw:manifest.draw},auth);
+  assert.equal(begin.status,200,await begin.clone().text());
+  const masked=(await begin.json()).run;
+  assert.equal(masked.audio,clip);
+  const maskPath="quiz-session?run="+masked.id, maskAuth={...auth,"X-Quiz-Session":masked.sessionTicket};
+  await post(maskPath,{action:"quiz-ready",run:masked.id,index:0,playbackStarted:true},maskAuth);
+  const decoyMove={action:"quiz-answer",run:masked.id,index:0,answer:"Fixture anime 0"};
+  for(let repeat=0;repeat<2;repeat++){
+    const locked=await post(maskPath,decoyMove,{...maskAuth,"Idempotency-Key":"fixture-decoy-lock"});
+    assert.equal(locked.status,200,await locked.clone().text());
+    assert.equal((await locked.json()).run.correct,false);
+  }
+  const alerts=(await board(ownerCookie)).integrityAlerts;
+  assert.equal(alerts.length,1);assert.equal(alerts[0].round,1);assert.equal(alerts[0].answer,"Fixture anime 0");
+  assert.equal(alerts[0].played,"Fixture music 1");
+  assert.equal((await board(otherHost)).integrityAlerts,undefined);
+  assert.equal((await board(host)).integrityAlerts,undefined);
+  assert.equal((await post("quiz-stop",{quiz:"integrity",run:masked.id,index:0,fastSession:true},auth)).status,200);
+  assert.equal((await board(ownerCookie)).integrityAlerts.length,1);
+  const natural=(await (await post("quiz-start",{quiz:"integrity"},auth)).json()).run;
+  await post("quiz-ready",{quiz:"integrity",run:natural.id,index:0,playbackStarted:true},auth);
+  const correct=await post("quiz-answer",{quiz:"integrity",run:natural.id,index:0,answer:"Fixture anime 1"},auth);
+  assert.equal((await correct.json()).run.correct,true);
+  assert.equal((await board(ownerCookie)).integrityAlerts.length,1);
+  }
   // Revoking the login also revokes direct access to the actor.
   assert.equal((await post("logout",{},auth)).status,200);
   assert.equal((await mf.dispatchFetch("http://game/api/"+lateEndpoint,{headers:{...auth,"X-Quiz-Session":fast.sessionTicket}})).status,401);

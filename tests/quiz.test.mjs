@@ -1,6 +1,7 @@
 import { applyQuizCountdown, quizCountdownPlan } from "../src/quiz-countdown.js";
 import { stampQuizAnswer, QUIZ_ARRIVAL_HEADER } from "../src/quiz-ingress.js";
 import { cachedQuizCover } from "../src/quiz-cover-cache.js";
+import { chooseQuizDecoy, quizDecoyHit } from '../src/quiz-integrity.js';
 import { AliasSync } from "../src/aliases.js";
 import {profileQuizPanel} from '../public/profile-quiz-ui.js';
 import {profileCardTabs} from '../public/profile-cards-ui.js';
@@ -1258,7 +1259,8 @@ test("quiz song list returns public song metadata in pool order without audio UR
   });
   assert.equal("audio" in list.songs[0], false);
   const manifest=f.e.quiz.audioManifest("test","p");
-  assert.deepEqual(new Set(manifest.audio),new Set(f.songs.map(song=>song.audio)));
+  assert.equal(new Set(manifest.audio).size,20);
+  assert.ok(manifest.audio.every(audio=>f.songs.some(song=>song.audio===audio)));
   assert.notDeepEqual(manifest.audio,f.songs.map(song=>song.audio),
     "download order must not map positionally to the public answer list");
   f.e.host("players", { players: [{ id: "368", name: "Owner" }] });
@@ -1267,6 +1269,19 @@ test("quiz song list returns public song metadata in pool order without audio UR
   assert.throws(() => f.e.quiz.songs("test"), /not available/);
   assert.throws(() => f.e.quiz.songs("test", "p"), /not available/);
   assert.equal(f.e.quiz.songs("test", "368").songs.length, 25);
+});
+
+test("quiz review requires an unused anime and a wrong submitted answer on its assigned round", () => {
+  const songs=[{audio:"https://eudist.animemusicquiz.com/real.mp3",title:"Played",answers:["Real"],workingTitles:["Alias"]}];
+  const candidate={audio:"https://naedist.animemusicquiz.com/other.mp3",title:"Other song",answers:["Other"]};
+  assert.equal(chooseQuizDecoy(songs,[...songs,{...candidate,answers:["ALIAS"]}],()=>0),null);
+  const integrity=chooseQuizDecoy(songs,[...songs,candidate],()=>0);
+  const base={id:"test-run",integrity,songs,answers:[]};
+  const guess={submittedAnswer:"Other",receivedAt:123};
+  const hit=answers=>quizDecoyHit("p","quiz",{...base,answers});
+  for(const answers of [[],[{...guess,correct:true}],[{...guess,skipped:true}],[{...guess,timedOut:true}],
+    [{...guess,submittedAnswer:"Another anime"}],[{...guess,submittedAnswer:"Real"},guess]]) assert.equal(hit(answers),null);
+  assert.equal(hit([guess]).round,1);
 });
 
 test("displacing the #1 quiz leader notifies the previous #1 player on score or speed tiebreak, while self-improvements, non-leading runs and previews stay silent", (t) => {

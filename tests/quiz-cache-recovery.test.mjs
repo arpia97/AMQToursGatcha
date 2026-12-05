@@ -9,6 +9,23 @@ import {
   durableRead,
   storageUnavailableResponse,
 } from "../src/durable-recovery.js";
+test("competitive redraws reuse only matching media tags and release obsolete private clips",async()=>{
+  let downloads=0;
+  const revoked=[];
+  const cache=createQuizAudioCache({fetcher:async(url,options)=>{
+    assert.equal(options.credentials,"same-origin");
+    assert.equal(new URL(url).searchParams.get("region"),"NAE");
+    return new Response(new Blob(["clip"]));
+  },createUrl:()=>"blob:"+ ++downloads,revokeUrl:url=>revoked.push(url)});
+  const file=run=>"api/quiz-media/clip.mp3?quiz=test&run="+run;
+  await cache.prepare([file("first")],"NAE",{tags:["recording-a"]});
+  await cache.prepare([file("second")],"NAE",{tags:["recording-a"]});
+  assert.equal(cache.url(file("second"),"NAE"),"blob:1");
+  await cache.prepare([file("third")],"NAE",{tags:["recording-b"]});
+  assert.equal(cache.url(file("third"),"NAE"),"blob:2");
+  assert.deepEqual(revoked,["blob:1"]);
+});
+
 test("Quiz preload rewrites only AMQ mirrors, downloads distinct files with bounded concurrency, reuses blobs and releases memory", async () => {
   assert.equal(
     quizAudioUrl("https://eudist.animemusicquiz.com/a.mp3", "NAW"),
