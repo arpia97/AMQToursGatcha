@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Verified account aliases
+
+Runtime `4b76882` shipped as Worker `19938ccf-a5c2-4ff3-adde-8d0ed6c5af64`. Players & Access allows hosts to attach an unused alias to a verified, registered, unlocked account. Local Worker tests exercised delegated-host linking, player denial, conflicts, repeat submissions and signing in to the same account through its alias. All 789 tests passed, the host form tests passed with eligibility assertions, and the live console script matched the release. The signed-out endpoint returned 401.
+
 ## Profile song Wishlist and music sliders
 
 Runtime `6d8206c` deployed as Worker `025ab5c2-7f98-4e7f-98e8-2e85c17ac769`. The profile song Wishlist uses the marketplace artwork and metadata layout with a dedicated collection-count footer. Profile song filters share a toolbar. The Songbook player and song-pack volume control use unpadded range inputs, and the dock holds the seek indicator at zero while loading. All 36 focused tests passed. Browser fixtures checked seek and volume endpoints and Wishlist layout at 320, 390 and 1390 px. All four production assets matched the build.
