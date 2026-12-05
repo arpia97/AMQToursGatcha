@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Earned pack layout
+
+Runtime `722b95b` is live on Worker `2f105d6f-4b23-4c89-a639-acbe12f1de29`. Earned packs use compact wrapping controls and title case in both the shop and sign-in rewards. Chromium verified all three tiers at four sizes, including switching card type, control alignment and overflow. The economy tests, syntax checks and dry-run build passed. The live scripts and stylesheet matched the build.
+
 ## Owner membership and weekly sign-in
 
 Runtime `277ed85` is live on Worker `df69f013-9a4a-4c0f-9db0-6029ec37bd8c` at 100%. Gacha and Play check current membership when opening the calendar. The live owner profile returned active perks, Host role and a hidden Donator title. The published sign-in component rendered the bonus as Active with that profile. The full suite, syntax checks and dry-run build passed. The stale-tab sign-in and reward checks used a disposable fixture.
