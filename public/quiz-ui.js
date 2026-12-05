@@ -1,7 +1,7 @@
 import {setSongVolume} from './song-normalization.js';
 import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
 import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js?v=board-dismiss';
-import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=year-boards';
+import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=playable-years';
 import {imageControl, tableImageData, copySongImage} from './song-list-image.js';
 import {createEventQuiz} from './quiz-event-ui.js?v=song-list-image';
 import {amqAnimeOptions,autolockAnswer,answerSearchControls,answerAutolock,saveAnswerAutolock,fuzzyAnimeSearch,saveFuzzyAnimeSearch} from './amq-anime-search.js';
@@ -16,7 +16,7 @@ import {
   createRollingQuizAudio,
 } from "./quiz-audio-cache.js?v=answer-lock";
 import { quizDuration } from "./quiz-time.js";
-import { quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js";
+import { YEAR_QUIZ_LENGTH, quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js";
 import { quizAnswerOptions } from "./quiz-autocomplete.js";
 import { rarityClass } from "./card-display.js";
 import {
@@ -577,7 +577,7 @@ export function createQuizUI({
       '</a></td><td' + (achieved ? ' title="Time Set: '+e(achieved)+'"' : '') + '><strong' + ((gachaLayout || run?.finished) ? ' class="quiz-rarity-ink tier-' + rarityClass(quizRarity(Math.floor(p.best*20/count))) + '"' : '') + '>' +
       p.best +
       ' / '+count+'</strong></td>' +
-      (boardKind==='decade' ? '<td>'+p.yearsPlayed+' / 10</td>' : boardKind==='year' ? '' : '<td class="quiz-duration">'+e(quizDuration(p.durationMs))+'</td>') +
+      (boardKind==='decade' ? '<td>'+p.yearsPlayed+' / '+count/YEAR_QUIZ_LENGTH+'</td>' : boardKind==='year' ? '' : '<td class="quiz-duration">'+e(quizDuration(p.durationMs))+'</td>') +
       "</tr>"
     );
   }
@@ -747,7 +747,9 @@ export function createQuizUI({
     const year=/^(year|decade)-(\d{4})$/.exec(id);
     if(year){
       const decade=year[1]==='decade';
-      return {name:year[2]+(decade?'s':''),count:decade?300:30,kind:year[1]};
+      const available=yearQuizzes.filter(q=>q.year>=Number(year[2]) && q.year<Number(year[2])+10).length;
+      const count=decade?(leaderboardData?.maxScore ?? available*YEAR_QUIZ_LENGTH):YEAR_QUIZ_LENGTH;
+      return {name:year[2]+(decade?'s':''),count,kind:year[1]};
     }
     const q=quizzes.find(q=>q.id===id)||typeQuizzes.find(q=>q.id===id);
     return {name:q?.name||'Quiz',count:id.startsWith('song-type-')?(q?.songs||100):20};

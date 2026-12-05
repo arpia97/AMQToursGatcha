@@ -1980,12 +1980,15 @@ export class Game extends DurableObject {
     }
     if (path === "quiz-leaderboard" && !post) {
       this.bursts.take("read:" + (session?.player || ip), 60, 5);
+      const id=url.searchParams.get("quiz");
+      const directory=/^decade-\d{4}$/.test(id)?await this.quizDirectory('/year-quiz'):null;
       return json(
         e.quiz.leaderboard(
-          url.searchParams.get("quiz"),
+          id,
           session?.player,
           Number(url.searchParams.get("page") || 1),
           url.searchParams.get("friends") === "1",
+          directory?.years,
         ),
       );
     }

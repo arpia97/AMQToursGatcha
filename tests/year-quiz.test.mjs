@@ -88,17 +88,17 @@ test('Year Quiz grades alternatives and pays only score improvements and the fir
   assert.equal(e.player('p').balance,startingBalance+1000);
   assert.equal(e.one('SELECT count(*) AS n FROM quiz_progress').n,0);
   assert.equal(e.quiz.leaderboard(id).rows[0].best,30);
-  assert.equal(e.quiz.leaderboard('decade-2020').rows[0].best,30);
+  assert.equal(e.quiz.leaderboard('decade-2020',null,1,false,[2025]).rows[0].best,30);
   await assert.rejects(yearQuizMove(e,'p','quiz-start','year-2026',{},'x',async()=>({songs}),()=>{}),/completed year/);
 });
 
-test('2020s progress includes ten years, while only eligible years can open a quiz',()=>{
+test('decade progress and maximum scale with playable years, including newly eligible years',()=>{
   const quiz=(year,best)=>({year,id:'year-'+year,played:best!==undefined,best:best??0});
   const quizzes=[quiz(2025,24),quiz(2024,30),quiz(2023),quiz(2022,18),quiz(2021),quiz(2020),quiz(2019,23)];
   const directory=yearDirectory(quizzes,2020);
-  assert.match(directory,/<dt>Score<\/dt><dd>72 \/ 300<\/dd>/);
-  assert.match(directory,/<b>24%<\/b>/);
-  assert.match(directory,/<dd>3 \/ 10<\/dd>/);
+  assert.match(directory,/<dt>Score<\/dt><dd>72 \/ 180<\/dd>/);
+  assert.match(directory,/<b>40%<\/b>/);
+  assert.match(directory,/<dd>3 \/ 6<\/dd>/);
   assert.equal((directory.match(/class="year-card"/g)||[]).length,10);
   for(const year of [2026,2027,2028,2029]){
     assert.ok(directory.includes('disabled aria-label="'+year+', inactive"'));
@@ -108,7 +108,7 @@ test('2020s progress includes ten years, while only eligible years can open a qu
   assert.match(yearDirectory([quiz(1955),...quizzes],1950),/data-quiz-open="year-1955"/);
   const next=yearDirectory([quiz(2026),...quizzes],2020);
   assert.ok(next.includes('data-quiz-open="year-2026"'));
-  assert.match(next,/<b>24%<\/b>/);
+  assert.match(next,/<b>34%<\/b>/);
   assert.match(yearDirectory([quiz(2025)],2020),/<b>0%<\/b>/);
   assert.match(yearDirectory(quizzes,2010),/<b>77%<\/b>/);
 });
@@ -127,14 +127,20 @@ test('year and decade boards rank stored personal bests, share ties and include 
   assert.equal(year.rows.length,20);
   assert.ok(year.rows.every(row=>row.rank===1));
   assert.equal(year.me.rank,22);
-  const decade=e.quiz.leaderboard('decade-2020','p21');
+  e.run('INSERT INTO year_quiz_bests VALUES(?,?,?)','p21',2023,30);
+  const board=(id,player=null,page=1,friends=false)=>e.quiz.leaderboard(id,player,page,friends,[2024,2025,2019]);
+  const decade=board('decade-2020','p21');
   assert.deepEqual(decade.rows.slice(0,2).map(r=>[r.id,r.best,r.yearsPlayed,r.rank]),[['p01',32,2,1],['p00',20,1,2]]);
   assert.equal(decade.me.best,0);
-  assert.deepEqual(e.quiz.leaderboard('decade-2020',null,2).rows.map(r=>r.id),['p20','p21']);
-  assert.deepEqual(e.quiz.leaderboard('decade-2000').rows,[]);
+  assert.equal(decade.availableYears,2);
+  assert.equal(decade.maxScore,60);
+  assert.equal(board('decade-2000').maxScore,0);
+  assert.throws(()=>e.quiz.leaderboard('decade-2020'),/temporarily unavailable/);
+  assert.deepEqual(board('decade-2020',null,2).rows.map(r=>r.id),['p20','p21']);
+  assert.deepEqual(board('decade-2000').rows,[]);
   e.friends.set('p21',{player:'p01',added:true});
-  const friends=e.quiz.leaderboard('decade-2020','p21',1,true);
+  const friends=board('decade-2020','p21',1,true);
   assert.equal(friends.total,2);
   assert.equal(friends.me.rank,2);
-  assert.throws(()=>e.quiz.leaderboard('decade-2020',null,1,true),/Sign in/);
+  assert.throws(()=>board('decade-2020',null,1,true),/Sign in/);
 });

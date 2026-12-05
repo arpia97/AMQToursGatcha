@@ -1716,13 +1716,14 @@ test('Year directory opens annual and decade boards with the right score scale a
   const f=fixture(t,{yearTab:true,leaderboardRows:[{id:'p',name:'Player',rank:1,best:28,yearsPlayed:1}]});
   await f.ui.click(f.button('data-quiz-category','year'));
   const directory=f.ui.render();
-  for(const [id,title,score] of [['year-2025','2025','30'],['decade-2020','2020s','300']]){
+  for(const [id,title,score] of [['year-2025','2025','30'],['decade-2020','2020s','30']]){
     assert.ok(directory.includes('data-quiz-leaderboard="'+id+'"'));
     await f.ui.click(f.button('data-quiz-leaderboard',id));
     const dialog=f.ui.render().split('data-quiz-board-dialog').pop();
     assert.ok(dialog.includes(title+' leaderboard'));
     assert.ok(dialog.includes('28 / '+score+'</strong>'));
     assert.equal(dialog.includes('Years Played'),id.startsWith('decade'));
+    if(id.startsWith('decade'))assert.ok(dialog.includes('<td>1 / 1</td>'));
     assert.ok(!dialog.includes('Time Taken'));
     await f.ui.click(f.button('data-quiz-board-close'));
   }

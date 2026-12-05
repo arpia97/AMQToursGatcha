@@ -7,6 +7,7 @@ import { searchSql } from "./search.js";
 import { fail, integer, text } from "./engine.js";
 import {
   songTypeQuiz,
+  YEAR_QUIZ_LENGTH,
   QUIZ_LENGTH,
   QUIZ_CATEGORIES,
   quizAnswerKey,
@@ -150,7 +151,7 @@ export class Quiz {
       ) || null
     );
   }
-  yearLeaderboard(year, decade, player, page, friendsOnly) {
+  yearLeaderboard(year, decade, player, page, friendsOnly, eligibleYears) {
     const currentYear = new Date(this.e.now()).getUTCFullYear();
     if (year < (decade ? 1920 : 1924) || year > currentYear || (decade ? year % 10 !== 0 : year === currentYear))
       fail("Choose a valid Year Quiz leaderboard.", 422);
@@ -158,22 +159,25 @@ export class Quiz {
     const scope = this.e.friends.filter("p.player", player, friendsOnly, true);
     const start = (page - 1) * 20 + 1;
     const end = start + 19;
+    if (decade && !Array.isArray(eligibleYears)) fail("Year quiz availability is temporarily unavailable.", 503);
+    const years = decade ? [...new Set(eligibleYears.filter(y => y >= year && y < year+10 && y < currentYear))] : [year];
     const results = this.e.all(`WITH scores AS (
       SELECT p.player AS id, COALESCE(u.display_name,u.name) AS name, SUM(p.best) AS best, COUNT(*) AS yearsPlayed
       FROM year_quiz_bests p JOIN players u ON u.id=p.player
-      WHERE p.year BETWEEN ? AND ? ${scope.sql} GROUP BY p.player
+      WHERE p.year IN (SELECT value FROM json_each(?)) ${scope.sql} GROUP BY p.player
     ), ranked AS (
       SELECT *, RANK() OVER (ORDER BY best DESC) AS rank,
         ROW_NUMBER() OVER (ORDER BY best DESC,id) AS position, COUNT(*) OVER () AS total FROM scores
     ) SELECT * FROM ranked WHERE position BETWEEN ? AND ? OR id=? OR position=1 ORDER BY position`,
-      year, decade ? Math.min(year + 9, currentYear - 1) : year, ...scope.args, start, end, player ?? null);
+      JSON.stringify(years), ...scope.args, start, end, player ?? null);
     const total = results[0]?.total ?? 0;
-    return { rows: results.filter(row => row.position >= start && row.position <= end),
+    return { availableYears: years.length, maxScore: years.length * YEAR_QUIZ_LENGTH,
+      rows: results.filter(row => row.position >= start && row.position <= end),
       me: results.find(row => row.id === player) ?? null, page, hasMore: total > end, total };
   }
-  leaderboard(id, player = null, page = 1, friendsOnly = false) {
+  leaderboard(id, player = null, page = 1, friendsOnly = false, eligibleYears) {
     const yearBoard = /^(year|decade)-(\d{4})$/.exec(id);
-    if (yearBoard) return this.yearLeaderboard(Number(yearBoard[2]), yearBoard[1] === "decade", player, page, friendsOnly);
+    if (yearBoard) return this.yearLeaderboard(Number(yearBoard[2]), yearBoard[1] === "decade", player, page, friendsOnly, eligibleYears);
     if(!songTypeQuiz(id)){
       this.definition(id, player);
       this.ensureBestAt(id);
