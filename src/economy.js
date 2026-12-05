@@ -283,7 +283,7 @@ export class Economy {
     if(!e.catalogStore.summary()[kind]) fail("This catalogue has no cards yet.",409);
     const cards=tier==='special'?this.specialDraw(kind,context):Array.from({length:5},()=>tier==='premium'
       ?this.premiumDraw(kind,context):e.catalogStore.draw(kind,e.rand,100,new Set(),context));
-    const outcome=e.grantPackPulls(player,cards,"Weekly streak "+tier+" pack");
+    const outcome=e.grantDrawnPack(player,cards,"Weekly streak "+tier+" pack");
     e.run("UPDATE login_packs SET quantity=quantity-1 WHERE player=? AND tier=?",player,tier);
     return {
       message: "Your "+tier+" streak pack is here!",
@@ -338,7 +338,7 @@ export class Economy {
     const context = {};
     for (let i = 0; i < 5; i++)
       cards.push(e.catalogStore.draw(kind, e.rand, 100, new Set(), context));
-    const outcome = e.grantPackPulls(player, cards, "Daily pack");
+    const outcome = e.grantDrawnPack(player, cards, "Daily pack");
     e.run("UPDATE players SET daily_pack=? WHERE id=?", day, player);
     return {
       message: "Your daily pack is here!",

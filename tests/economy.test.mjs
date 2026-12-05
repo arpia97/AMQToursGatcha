@@ -1408,6 +1408,34 @@ test("weekly KST streak loops, resets and delivers earned packs once",()=>{
   assert.equal(e.economy.checkIn("buyer").consecutive,1);
 });
 
+test('earned packs reveal full portraits and series for every selected card, including duplicate pulls',t=>{
+  const f=fixture(), e=f.e;
+  t.after(()=>f.db.close());
+  f.tick(Date.parse('2026-12-06T00:00:00+09:00')-e.now());
+  e.run("UPDATE catalog SET image='https://cdn.myanimelist.net/images/characters/1/10.jpg' WHERE image=''");
+  const tiers=['D','D','D','D','D','S','SS','SSS','Ubers','AG'];
+  e.host('catalog',{cards:['character','seiyuu'].flatMap(kind=>tiers.map((rarity,i)=>({
+    id:'community-reveal-'+kind+'-'+i,kind,name:'Test '+kind+' '+i,fixedRarity:rarity,
+    image:'https://cdn.myanimelist.net/images/characters/1/'+i+'.jpg',series:'Test series '+i
+  })))});
+  e.rand=()=>0;
+  for(const kind of ['character','seiyuu']){
+    for(const tier of ['normal','premium','special']){
+      e.run('INSERT INTO login_packs VALUES(?,?,1) ON CONFLICT(player,tier) DO UPDATE SET quantity=1','buyer',tier);
+      const key=kind+'-'+tier;
+      const opened=f.act('buyer','daily-pack',{kind,tier},key);
+      assert.equal(opened.cards.length,tier==='special'?10:5);
+      for(const card of opened.cards){
+        const original=e.catalogStore.card(card.id);
+        assert.ok(original.image);
+        assert.equal(card.image,original.image);
+        assert.equal(card.series,original.series);
+      }
+      assert.deepEqual(f.act('buyer','daily-pack',{kind,tier},key),opened);
+    }
+  }
+});
+
 test("late Donators collect only unpaid extras for signed-in days in this streak week",()=>{
   const {e,tick}=fixture(), day=86400000;
   tick(Date.parse('2026-12-01T08:00:00+09:00')-e.now());

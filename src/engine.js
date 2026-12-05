@@ -258,6 +258,12 @@ export class Engine {
       role: p.is_admin ? "Host" : p.is_quiz_maker ? "Quiz Maker" : null,
     };
   }
+  grantDrawnPack(player, selected, sourceLabel = "Pack") {
+    // Selection pools may omit the artwork and series needed for the opening receipt.
+    const cards = this.catalogStore.cards(selected.map(card => card.id));
+    if (cards.length !== selected.length) fail("A selected card is unavailable. Please retry the pack.", 503);
+    return this.grantPackPulls(player, cards, sourceLabel);
+  }
   grantPackPulls(player, cards, sourceLabel = "Pack") {
     const threshold = this.player(player).autosell_below;
     let autoSoldCount = 0,
@@ -584,8 +590,8 @@ export class Engine {
               drawContext,
             ),
       );
-      const pulls = this.catalogStore.cards(selected.map((c) => c.id));
-      const outcome = this.grantPackPulls(player, pulls, "Pack");
+      const outcome = this.grantDrawnPack(player, selected);
+      const pulls = outcome.cards;
       const kept = pulls.length - outcome.autoSoldCount;
       const message =
         outcome.autoSoldCount === 0
