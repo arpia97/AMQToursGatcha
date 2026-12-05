@@ -23,7 +23,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
     <div class="music-player-track"><small></small><strong class="music-title-window"><span class="music-title-text"></span></strong><span class="music-artist"></span></div>
     <div class="music-player-progress">
       <span aria-hidden="true" data-elapsed>0:00</span>
-      <input type="range" data-control="seek" min="0" max="0" step="1" aria-label="Playback position">
+      <input type="range" data-control="seek" min="0" max="1" value="0" step="1" disabled aria-label="Playback position">
       <span aria-hidden="true" data-duration>—</span>
     </div>
     <div class="music-player-controls">
@@ -103,9 +103,10 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
     control('close').hidden=!!room;
     const duration=Number.isFinite(audio.duration)?audio.duration:room?.duration;
     const elapsed=room&&audio.readyState<1?target():audio.currentTime;
-    seek.disabled=!Number.isFinite(duration)||!!room&&room.host!==myId;
-    seek.max=Number.isFinite(duration)?Math.ceil(duration):0;
-    if(!scrubbing)seek.value=Math.min(elapsed,Number(seek.max));
+    const hasDuration=Number.isFinite(duration)&&duration>0;
+    seek.disabled=!hasDuration||!!room&&room.host!==myId;
+    seek.max=hasDuration?Math.ceil(duration):1;
+    if(!scrubbing)seek.value=hasDuration?Math.min(elapsed,Number(seek.max)):0;
     dock.querySelector('[data-elapsed]').textContent=timestamp(Number(seek.value));
     dock.querySelector('[data-duration]').textContent=Number.isFinite(duration)?timestamp(duration):'—';
   }

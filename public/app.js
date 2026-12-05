@@ -1714,7 +1714,11 @@ function profile() {
   const view=ui.profileView;
   if(['collection','favorites','wishlist'].includes(view)&&(view==='wishlist'?ui.profileWishlist:profileInventoryFilters()).kind==='song'&&!(view==='collection'&&collectionEditor.activeFor(p.id))){
     const kindTabs=itemKinds.map(([id,label])=>`<button class="tab ${id==='song'?'active':''}" data-action="profile-${view}-kind" data-kind="${id}" aria-pressed="${id==='song'}">${label}</button>`).join('');
-    return heading+`<section class="profile-card-panel"><div class="tabs">${kindTabs}</div>${songPanel(view,p.id,escape)}</section>`;
+    const toolbar=`<div class="filters collection-toolbar-main profile-song-toolbar" data-filter-scope="profile-songs">
+      <div class="tabs" role="group" aria-label="Collection type">${kindTabs}</div>
+      <input class="search" type="search" aria-label="Search songs" placeholder="Search song, artist or anime…">
+    </div>`;
+    return heading+`<section class="profile-card-panel">${songPanel(view,p.id,escape,toolbar)}</section>`;
   }
   if(ui.profileView==='quiz')return heading+profileQuizPanel(ui.profileQuizData,escape,ui.profileQuizSort);
   if (ui.profileView !== "overview")
