@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## 20-song quiz playback and owner review
+
+Runtime `0d87092` deployed at 100% to Worker `0819ad24-d364-4cec-9b48-052645e1650a`. A disposable quiz verified correct playback, private alert delivery and retry handling. All 795 tests, syntax checks and the production build passed. Live quiz and host assets matched the build, and the private media and host quiz endpoints returned 401 for signed-out requests.
+
 ## Daily pack reveal artwork and anime titles
 
 Runtime `d485431` deployed at 100% to Worker `6f679d53-e127-4bfe-934f-8b1d899aff6c`. Sign-in packs now resolve selected IDs to full catalogue cards before granting and returning the opening. Local regression coverage checks every reward tier and both card kinds, including duplicate pulls and receipt replay. All 793 tests passed. Chromium rendered the portrait and One Punch Man series for Hammerhead in a disposable earned pack using its live catalogue metadata. No production pack was redeemed.
