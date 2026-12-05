@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Participation multiplier precision
+
+Runtime `ddd8fd4` is live on Worker `d4ff923d-e6d9-40a9-94ff-c4fc6b237230` at 100% traffic. The host reward editor and server accept 0.10× through 10.00× in hundredths. Count and Report each round half credits up. All 790 tests passed, including a local 1.27× payout. Chromium verified both bounds, the preview and rejection of a third decimal place. Both live reward modules matched the build.
+
 ## Host linking by Tours ID
 
 Runtime `38b2e45` deployed as Worker `e639f4ed-5169-4da8-94bb-9b97d27634c6`. In Players & Access, a host can search available registry numbers by ID or alias and link one to a verified account. Unique links follow sheet alias additions, removals and moves. The Tours account bridge exposes the numeric identity while Gacha retains the account key. All 790 tests passed, including competing claims, portal identity, sign-in, reporting and sheet sync. Verified three live assets, the signed-out bridge and host access rejection.
