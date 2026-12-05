@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Playable-year decade scoring
+
+Runtime `a8071ad` is live on Worker `163fcf88-6c4a-40e6-b5e6-0644c5e2eb43`. Decade rankings and progress use the eligible Year Quiz catalogue, with 30 possible points per playable year. All 792 tests passed. Chromium checked both dialogs at three widths. Verified the live code and all seven decade boards, including 2 years / 60 points in the 1960s, 9 / 270 in the 1970s and 6 / 180 in the 2020s.
+
 ## Year Quiz leaderboards
 
 Runtime `10de36c` is live on Worker `925b1005-a348-459b-94d1-97e0b3a361ed`. Year and decade rankings read historical personal bests, share ranks for equal scores, and support friends-only views. All 792 tests passed. Chromium verified both dialogs at 320, 390 and 1440 px. Three live assets matched the build. Read-only production checks returned 33 ranked players for 2025 and 47 for the 2020s.
