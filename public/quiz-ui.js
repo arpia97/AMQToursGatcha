@@ -1,7 +1,7 @@
 import {setSongVolume} from './song-normalization.js';
 import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
 import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js?v=board-dismiss';
-import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=eligible-decades';
+import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=year-boards';
 import {imageControl, tableImageData, copySongImage} from './song-list-image.js';
 import {createEventQuiz} from './quiz-event-ui.js?v=song-list-image';
 import {amqAnimeOptions,autolockAnswer,answerSearchControls,answerAutolock,saveAnswerAutolock,fuzzyAnimeSearch,saveFuzzyAnimeSearch} from './amq-anime-search.js';
@@ -555,9 +555,9 @@ export function createQuizUI({
   function leaderboardRowHTML(
     p,
     rank,
-    { isMe = false, outsideTop = false, count=roundCount() } = {},
+    { isMe = false, outsideTop = false, count=roundCount(), boardKind } = {},
   ) {
-    const achieved =
+    const achieved = p.bestAt == null ? "" :
       new Date(p.bestAt).toLocaleString("en-GB", {
         timeZone: "Asia/Seoul",
       }) + " KST";
@@ -574,16 +574,14 @@ export function createQuizUI({
       routeHref("player/" + encodeURIComponent(p.id)) +
       '">' +
       e(p.name) +
-      '</a></td><td title="Time Set: ' +
-      e(achieved) +
-      '"><strong' + ((gachaLayout || run?.finished) ? ' class="quiz-rarity-ink tier-' + rarityClass(quizRarity(Math.floor(p.best*20/count))) + '"' : '') + '>' +
+      '</a></td><td' + (achieved ? ' title="Time Set: '+e(achieved)+'"' : '') + '><strong' + ((gachaLayout || run?.finished) ? ' class="quiz-rarity-ink tier-' + rarityClass(quizRarity(Math.floor(p.best*20/count))) + '"' : '') + '>' +
       p.best +
-      ' / '+count+'</strong></td><td class="quiz-duration">' +
-      e(quizDuration(p.durationMs)) +
-      "</td></tr>"
+      ' / '+count+'</strong></td>' +
+      (boardKind==='decade' ? '<td>'+p.yearsPlayed+' / 10</td>' : boardKind==='year' ? '' : '<td class="quiz-duration">'+e(quizDuration(p.durationMs))+'</td>') +
+      "</tr>"
     );
   }
-  function leaderboardHTML(data=leaderboardData,count=roundCount(),popup=false,sidebar=false) {
+  function leaderboardHTML(data=leaderboardData,count=roundCount(),popup=false,sidebar=false,boardKind=null) {
     const allRows = data?.rows || [],
       topRows = allRows.slice(0, 20),
       meId = getState()?.me?.id || data?.me?.id || null;
@@ -602,20 +600,20 @@ export function createQuizUI({
     const rows =
       topRows
         .map((p, i) =>
-          leaderboardRowHTML(p, i + 1, { count, isMe: !!meId && p.id === meId }),
+          leaderboardRowHTML(p, p.rank ?? i + 1, { count, boardKind, isMe: !!meId && p.id === meId }),
         )
         .join("") +
       (extraMe
         ? leaderboardRowHTML(extraMe, extraMe.rank, {
             isMe: true,
-            outsideTop: true,count,
+            outsideTop: true,count,boardKind,
           })
         : "");
     return (
       '<aside class="quiz-leaderboard' + (gachaLayout || run?.finished ? ' quiz-scroll-leaderboard' : '') + '" aria-label="Quiz Leaderboard"><div class="section-head">' + (sidebar || (!popup && !boardQuiz)?'<h2>Leaderboard</h2>':'') + '<span class="subtext">Top 20</span></div>' +
       (popup?'':'<label class="check-label quiz-friends-filter"><input type="checkbox" id="'+(sidebar?'quiz-sidebar-friends':'quiz-friends-only')+'" ' + (friendsOnly ? 'checked' : '') + ' ' + (!getState().me ? 'disabled' : '') + '> Friends Only</label>') +
       (rows
-        ? '<div class="table-wrap"' + ((gachaLayout || run?.finished) ? ' tabindex="0" role="region" aria-label="Scroll leaderboard scores"' : '') + '><table><thead><tr><th>#</th><th>Player</th><th>Best Score</th><th>Time Taken</th></tr></thead><tbody>' +
+        ? '<div class="table-wrap"' + ((gachaLayout || run?.finished) ? ' tabindex="0" role="region" aria-label="Scroll leaderboard scores"' : '') + '><table><thead><tr><th>#</th><th>Player</th><th>'+ (boardKind==='decade'?'Decade Score':'Best Score') +'</th>'+ (boardKind==='decade'?'<th>Years Played</th>':boardKind==='year'?'':'<th>Time Taken</th>') +'</tr></thead><tbody>' +
           rows +
           "</tbody></table></div>"
         : data?.loading ? '<p class="notice">Loading scores…</p>'
@@ -730,10 +728,10 @@ export function createQuizUI({
       e(q.name) + '</h2><div class="quiz-disc" aria-hidden="true"></div>' +
       (q.cover ? '<img class="quiz-artist-cover" alt="" src="' + e(q.cover) + '">' : '') + '</header>';
   }
-  const hasSideBoard=()=>(gachaLayout || !!run) && !run?.finished && !run?.preview && !isYear() && !!activeQuiz()?.published;
+  const hasSideBoard=()=>(gachaLayout || !!run) && !run?.finished && !run?.preview && !!activeQuiz()?.published;
   const sideKey=()=>JSON.stringify([selected,run?.id,getState().me?.id,friendsOnly]);
   function sideHTML(){
-    return leaderboardHTML(sideBoard?.key===sideKey()?sideBoard.data:{loading:true},roundCount(),false,true);
+    return leaderboardHTML(sideBoard?.key===sideKey()?sideBoard.data:{loading:true},roundCount(),false,true,isYear()?'year':null);
   }
   async function loadSideBoard(){
     if(!hasSideBoard() || sideBoard?.key===sideKey())return;
@@ -745,10 +743,19 @@ export function createQuizUI({
       if(panel)panel.innerHTML=sideHTML();
     }
   }
+  function boardDetails(id){
+    const year=/^(year|decade)-(\d{4})$/.exec(id);
+    if(year){
+      const decade=year[1]==='decade';
+      return {name:year[2]+(decade?'s':''),count:decade?300:30,kind:year[1]};
+    }
+    const q=quizzes.find(q=>q.id===id)||typeQuizzes.find(q=>q.id===id);
+    return {name:q?.name||'Quiz',count:id.startsWith('song-type-')?(q?.songs||100):20};
+  }
   function boardHTML(){
     if(!boardQuiz)return '';
-    const q=quizzes.find(q=>q.id===boardQuiz)||typeQuizzes.find(q=>q.id===boardQuiz);
-    return '<dialog closedby="any" class="st-board-dialog" data-quiz-board-dialog aria-labelledby="quiz-board-heading"><header><h2 id="quiz-board-heading">'+e(q?.name||'Quiz')+' leaderboard</h2><button type="button" data-close data-quiz-board-close aria-label="Close leaderboard">×</button></header><div data-quiz-board-content>'+leaderboardHTML(leaderboardData,q?.category==='song-type'||boardQuiz.startsWith('song-type-')?(q?.songs||100):20)+'</div></dialog>';
+    const board=boardDetails(boardQuiz);
+    return '<dialog closedby="any" class="st-board-dialog" data-quiz-board-dialog aria-labelledby="quiz-board-heading"><header><h2 id="quiz-board-heading">'+e(board.name)+' leaderboard</h2><button type="button" data-close data-quiz-board-close aria-label="Close leaderboard">×</button></header><div data-quiz-board-content>'+leaderboardHTML(leaderboardData,board.count,false,false,board.kind)+'</div></dialog>';
   }
   function mountBoard(){
     const dialog=document.querySelector('[data-quiz-board-dialog]');
@@ -784,7 +791,8 @@ export function createQuizUI({
     }
     if(request===leaderboardFilterVersion){
       const panel=document.querySelector('[data-quiz-board-content]');
-      if(panel)panel.innerHTML=leaderboardHTML(leaderboardData,id.startsWith('song-type-')?(typeQuizzes.find(q=>q.id===id)?.songs||100):20);
+      const board=boardDetails(id);
+      if(panel)panel.innerHTML=leaderboardHTML(leaderboardData,board.count,false,false,board.kind);
     }
   }
   function render() {
@@ -979,7 +987,7 @@ export function createQuizUI({
       (run && !run.finished
         ? '<button type="button" class="button secondary" data-quiz-action="quiz-restart" title="Restart this quiz from Song 1">Restart Quiz ↻</button><button type="button" class="button secondary" data-quiz-action="quiz-stop" title="' + (drawnQuiz() ? "Finish with your current score" : "End this attempt and return to all quizzes") + '">Stop Quiz</button>'
         : "") +
-      (!isYear() && q.published!==false ? '<button class="button secondary" data-quiz-leaderboard="'+e(q.id)+'">Leaderboard</button>' : '') +
+      (q.published!==false ? '<button class="button secondary" data-quiz-leaderboard="'+e(q.id)+'">Leaderboard</button>' : '') +
       '<button class="button secondary" data-quiz-back>All Quizzes ←</button></div></div>';
     if (preparing && run && !run.finished) top += downloadHTML();
     const withLeaderboard = (content) =>

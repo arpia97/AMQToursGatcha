@@ -54,6 +54,7 @@ export class Quiz {
       "CREATE INDEX IF NOT EXISTS quiz_answer_prefix ON quiz_answers(key)",
       "CREATE TABLE IF NOT EXISTS quiz_progress(player TEXT NOT NULL,quiz TEXT NOT NULL,best INTEGER NOT NULL DEFAULT 0,at INTEGER NOT NULL,PRIMARY KEY(player,quiz))",
       "CREATE TABLE IF NOT EXISTS year_quiz_bests(player TEXT NOT NULL,year INTEGER NOT NULL,best INTEGER NOT NULL,PRIMARY KEY(player,year))",
+      "CREATE INDEX IF NOT EXISTS year_quiz_scores ON year_quiz_bests(year,player,best)",
       "CREATE TABLE IF NOT EXISTS quiz_runs(player TEXT NOT NULL,quiz TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(player,quiz))",
       "CREATE TABLE IF NOT EXISTS quiz_favorites(player TEXT NOT NULL,quiz TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(player,quiz))",
       "CREATE INDEX IF NOT EXISTS quiz_favorites_quiz ON quiz_favorites(quiz)",
@@ -149,7 +150,30 @@ export class Quiz {
       ) || null
     );
   }
+  yearLeaderboard(year, decade, player, page, friendsOnly) {
+    const currentYear = new Date(this.e.now()).getUTCFullYear();
+    if (year < (decade ? 1920 : 1924) || year > currentYear || (decade ? year % 10 !== 0 : year === currentYear))
+      fail("Choose a valid Year Quiz leaderboard.", 422);
+    integer(page, 1, 10000);
+    const scope = this.e.friends.filter("p.player", player, friendsOnly, true);
+    const start = (page - 1) * 20 + 1;
+    const end = start + 19;
+    const results = this.e.all(`WITH scores AS (
+      SELECT p.player AS id, COALESCE(u.display_name,u.name) AS name, SUM(p.best) AS best, COUNT(*) AS yearsPlayed
+      FROM year_quiz_bests p JOIN players u ON u.id=p.player
+      WHERE p.year BETWEEN ? AND ? ${scope.sql} GROUP BY p.player
+    ), ranked AS (
+      SELECT *, RANK() OVER (ORDER BY best DESC) AS rank,
+        ROW_NUMBER() OVER (ORDER BY best DESC,id) AS position, COUNT(*) OVER () AS total FROM scores
+    ) SELECT * FROM ranked WHERE position BETWEEN ? AND ? OR id=? OR position=1 ORDER BY position`,
+      year, decade ? Math.min(year + 9, currentYear - 1) : year, ...scope.args, start, end, player ?? null);
+    const total = results[0]?.total ?? 0;
+    return { rows: results.filter(row => row.position >= start && row.position <= end),
+      me: results.find(row => row.id === player) ?? null, page, hasMore: total > end, total };
+  }
   leaderboard(id, player = null, page = 1, friendsOnly = false) {
+    const yearBoard = /^(year|decade)-(\d{4})$/.exec(id);
+    if (yearBoard) return this.yearLeaderboard(Number(yearBoard[2]), yearBoard[1] === "decade", player, page, friendsOnly);
     if(!songTypeQuiz(id)){
       this.definition(id, player);
       this.ensureBestAt(id);

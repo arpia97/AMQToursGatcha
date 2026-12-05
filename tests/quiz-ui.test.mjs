@@ -116,6 +116,7 @@ function fixture(
     }
     if (gates.has(path)) await gates.get(path);
     if (path.startsWith("quiz-session?")) path = b?.action || "quiz-run";
+    if (path === 'quiz-years') return {years:[2025],bests:{}};
     if (path === 'quiz-song-types') return {counts:{'song-type-in-chanting':100},bests:{}};
     if (path === 'play-catalog') return {anime:['Bocchi the Rock!']};
     if (path === "quizzes") return { quizzes: [quiz] };
@@ -1708,5 +1709,22 @@ test('published quiz lobby loads the sidebar before starting and keeps the mobil
   assert.match(html,/data-side-board[\s\S]*Ranked Player/);
   assert.match(html,/data-quiz-leaderboard="q"/);
   assert.equal(f.calls.filter(c=>c.path.startsWith('quiz-leaderboard?')).length,1);
+  assert.equal(f.audios.length,0);
+});
+
+test('Year directory opens annual and decade boards with the right score scale and columns',async t=>{
+  const f=fixture(t,{yearTab:true,leaderboardRows:[{id:'p',name:'Player',rank:1,best:28,yearsPlayed:1}]});
+  await f.ui.click(f.button('data-quiz-category','year'));
+  const directory=f.ui.render();
+  for(const [id,title,score] of [['year-2025','2025','30'],['decade-2020','2020s','300']]){
+    assert.ok(directory.includes('data-quiz-leaderboard="'+id+'"'));
+    await f.ui.click(f.button('data-quiz-leaderboard',id));
+    const dialog=f.ui.render().split('data-quiz-board-dialog').pop();
+    assert.ok(dialog.includes(title+' leaderboard'));
+    assert.ok(dialog.includes('28 / '+score+'</strong>'));
+    assert.equal(dialog.includes('Years Played'),id.startsWith('decade'));
+    assert.ok(!dialog.includes('Time Taken'));
+    await f.ui.click(f.button('data-quiz-board-close'));
+  }
   assert.equal(f.audios.length,0);
 });

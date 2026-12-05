@@ -87,6 +87,8 @@ test('Year Quiz grades alternatives and pays only score improvements and the fir
   assert.equal((await complete(12)).run.reward.best,30);
   assert.equal(e.player('p').balance,startingBalance+1000);
   assert.equal(e.one('SELECT count(*) AS n FROM quiz_progress').n,0);
+  assert.equal(e.quiz.leaderboard(id).rows[0].best,30);
+  assert.equal(e.quiz.leaderboard('decade-2020').rows[0].best,30);
   await assert.rejects(yearQuizMove(e,'p','quiz-start','year-2026',{},'x',async()=>({songs}),()=>{}),/completed year/);
 });
 
@@ -109,4 +111,30 @@ test('2020s progress includes ten years, while only eligible years can open a qu
   assert.match(next,/<b>24%<\/b>/);
   assert.match(yearDirectory([quiz(2025)],2020),/<b>0%<\/b>/);
   assert.match(yearDirectory(quizzes,2010),/<b>77%<\/b>/);
+});
+
+test('year and decade boards rank stored personal bests, share ties and include the viewer outside the top 20',()=>{
+  const db=new DatabaseSync(':memory:');
+  const e=new Engine((sql,...args)=>db.prepare(sql).all(...args),fn=>fn());
+  e.now=()=>Date.UTC(2026,11,5);
+  const players=Array.from({length:22},(_,i)=>({id:'p'+String(i).padStart(2,'0'),name:'Player '+i}));
+  e.host('players',{players});
+  for(const {id} of players)e.run('INSERT INTO year_quiz_bests VALUES(?,?,?)',id,2025,id==='p21'?0:20);
+  e.run('INSERT INTO year_quiz_bests VALUES(?,?,?)','p01',2024,12);
+  e.run('INSERT INTO year_quiz_bests VALUES(?,?,?)','p21',2019,30);
+  const year=e.quiz.leaderboard('year-2025','p21');
+  assert.equal(year.total,22);
+  assert.equal(year.rows.length,20);
+  assert.ok(year.rows.every(row=>row.rank===1));
+  assert.equal(year.me.rank,22);
+  const decade=e.quiz.leaderboard('decade-2020','p21');
+  assert.deepEqual(decade.rows.slice(0,2).map(r=>[r.id,r.best,r.yearsPlayed,r.rank]),[['p01',32,2,1],['p00',20,1,2]]);
+  assert.equal(decade.me.best,0);
+  assert.deepEqual(e.quiz.leaderboard('decade-2020',null,2).rows.map(r=>r.id),['p20','p21']);
+  assert.deepEqual(e.quiz.leaderboard('decade-2000').rows,[]);
+  e.friends.set('p21',{player:'p01',added:true});
+  const friends=e.quiz.leaderboard('decade-2020','p21',1,true);
+  assert.equal(friends.total,2);
+  assert.equal(friends.me.rank,2);
+  assert.throws(()=>e.quiz.leaderboard('decade-2020',null,1,true),/Sign in/);
 });

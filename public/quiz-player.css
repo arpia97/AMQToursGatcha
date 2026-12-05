@@ -194,6 +194,9 @@
 .year-summary dl>div {padding:3px 0}.year-summary dd{font-size:.88rem;font-weight:650}
 .year-list-head {padding:1px 20px 10px 0}.year-list-head h3{font-size:1rem}
 .year-card {display:grid;grid-template-columns:58px minmax(40px,1fr) 74px 10px;align-items:center;gap:15px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--border);color:inherit;padding:10px 3px;cursor:pointer}
+.year-grid{--year-board-width:6rem}.year-ranked-head{padding-right:calc(var(--year-board-width) + 22px)}
+.year-ranked-row{display:grid;grid-template-columns:minmax(0,1fr) var(--year-board-width);align-items:center;gap:8px;border-top:1px solid var(--border)}
+.year-ranked-row .year-card{border-top:0}.year-ranked-row .year-ranks{min-height:28px;padding:4px 8px;font-size:.75rem}
 .year-card:disabled{color:var(--muted);cursor:default}
 .year-card:enabled:is(:hover,:focus-visible){background:#222d29;color:var(--mint)}.year-card strong{font-size:1.08rem}
 .year-track{appearance:none;width:100%;background:#32383d;border:0;height:4px;border-radius:4px;overflow:hidden}.year-track::-webkit-progress-bar{background:#32383d}.year-track::-webkit-progress-value{background:#abd6bf}.year-track::-moz-progress-bar{background:#abd6bf}

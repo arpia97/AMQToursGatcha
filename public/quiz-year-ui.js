@@ -24,11 +24,11 @@ export function yearDirectory(quizzes,decade){
       <strong>${d}s</strong><span>${label(percent)}</span></button>`;
   }).join('');
   const rows=years.map(q=>{
-    if(q.inactive)return `<button type="button" class="year-card" disabled aria-label="${q.year}, inactive">
-      <strong>${q.year}</strong><span></span><span class="year-best">Inactive</span></button>`;
-    return `<button type="button" class="year-card" data-quiz-open="${q.id}" aria-label="${q.year}, ${q.played?'personal best '+q.best+' out of 30':'unplayed'}">
+    if(q.inactive)return `<div class="year-ranked-row"><button type="button" class="year-card" disabled aria-label="${q.year}, inactive">
+      <strong>${q.year}</strong><span></span><span class="year-best">Inactive</span></button></div>`;
+    return `<div class="year-ranked-row"><button type="button" class="year-card" data-quiz-open="${q.id}" aria-label="${q.year}, ${q.played?'personal best '+q.best+' out of 30':'unplayed'}">
       <strong>${q.year}</strong><progress class="year-track" aria-hidden="true" max="30" value="${q.best||0}"></progress>
-      <span class="year-best">${q.played?`<b>${q.best}</b> / 30`:'Unplayed'}</span><span class="year-arrow" aria-hidden="true">›</span></button>`;
+      <span class="year-best">${q.played?`<b>${q.best}</b> / 30`:'Unplayed'}</span><span class="year-arrow" aria-hidden="true">›</span></button><button type="button" class="button secondary year-ranks" data-quiz-leaderboard="${q.id}" aria-label="${q.year} leaderboard">Leaderboard</button></div>`;
   }).join('');
   return `<section class="year-directory"><header><h2>Year Quizzes</h2><p>10 openings · 10 endings · 10 inserts</p></header>
     <div class="year-decades" role="group" aria-label="Choose a decade">${buttons}</div>
@@ -38,8 +38,9 @@ export function yearDirectory(quizzes,decade){
         const info=q.inactive?'Inactive':q.played?`${q.best} / 30`:'Unplayed';
         return `<span title="${q.year} · ${info}" class="${q.inactive?'inactive':''}" aria-label="${q.year}, ${info}"><i><s style="height:${100*(q.best||0)/30}%"></s></i><small>${String(q.year).slice(-2)}</small></span>`;
       }).join('')}</div>
-      <dl>${active===2020?`<div><dt>Score</dt><dd>${bestPoints(played)} / 300</dd></div>`:''}<div><dt>Years played</dt><dd>${played.length} / ${years.length}</dd></div><div><dt>Perfect scores</dt><dd>${played.filter(q=>q.best===30).length}</dd></div></dl>
-    </section><section class="year-grid" aria-label="${active}s quizzes"><div class="year-list-head"><h3>Choose a year</h3><span>Personal best</span></div>${years.every(q=>q.inactive)?'<p class="form-hint">No year in this decade has enough playable songs for 10 openings, 10 endings and 10 inserts.</p>':''}${rows}</section></div></section>`;
+      <dl><div><dt>Score</dt><dd>${bestPoints(played)} / 300</dd></div><div><dt>Years played</dt><dd>${played.length} / ${years.length}</dd></div><div><dt>Perfect scores</dt><dd>${played.filter(q=>q.best===30).length}</dd></div></dl>
+      <button type="button" class="button secondary" data-quiz-leaderboard="decade-${active}">Decade leaderboard</button>
+    </section><section class="year-grid" aria-label="${active}s quizzes"><div class="year-list-head year-ranked-head"><h3>Choose a year</h3><span>Personal best</span></div>${years.every(q=>q.inactive)?'<p class="form-hint">No year in this decade has enough playable songs for 10 openings, 10 endings and 10 inserts.</p>':''}${rows}</section></div></section>`;
 }
 export function yearProgress(types,cells){
   return '<section class="quiz-song-progress year-progress" aria-label="Song progress">'+['OP','ED','IN'].map(type=>
