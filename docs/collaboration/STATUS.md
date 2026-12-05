@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Year Quiz leaderboards
+
+Runtime `10de36c` is live on Worker `925b1005-a348-459b-94d1-97e0b3a361ed`. Year and decade rankings read historical personal bests, share ranks for equal scores, and support friends-only views. All 792 tests passed. Chromium verified both dialogs at 320, 390 and 1440 px. Three live assets matched the build. Read-only production checks returned 33 ranked players for 2025 and 47 for the 2020s.
+
 ## Participation multiplier precision
 
 Runtime `ddd8fd4` is live on Worker `d4ff923d-e6d9-40a9-94ff-c4fc6b237230` at 100% traffic. The host reward editor and server accept 0.10× through 10.00× in hundredths. Count and Report each round half credits up. All 790 tests passed, including a local 1.27× payout. Chromium verified both bounds, the preview and rejection of a third decimal place. Both live reward modules matched the build.
