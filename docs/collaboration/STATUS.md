@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Owner membership and weekly sign-in
+
+Runtime `277ed85` is live on Worker `df69f013-9a4a-4c0f-9db0-6029ec37bd8c` at 100%. Gacha and Play check current membership when opening the calendar. The live owner profile returned active perks, Host role and a hidden Donator title. The published sign-in component rendered the bonus as Active with that profile. The full suite, syntax checks and dry-run build passed. The stale-tab sign-in and reward checks used a disposable fixture.
+
 ## 20-song quiz playback and owner review
 
 Runtime `0d87092` deployed at 100% to Worker `0819ad24-d364-4cec-9b48-052645e1650a`. A disposable quiz verified correct playback, private alert delivery and retry handling. All 795 tests, syntax checks and the production build passed. Live quiz and host assets matched the build, and the private media and host quiz endpoints returned 401 for signed-out requests.
