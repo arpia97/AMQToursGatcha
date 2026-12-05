@@ -25,7 +25,12 @@ async function fixture(status = "synced") {
     return nodes.get(id);
   };
   const state = {
-    players: [],
+    players: [
+      {id:"1",name:"Verified Player",registered:1},
+      {id:"2",name:"Pending Player",registered:1,unverified:1},
+      {id:"3",name:"Locked Player",registered:1,account_locked:1},
+      {id:"4",name:"Unclaimed Player",registered:0},
+    ],
     aliases: [],
     usernames: [],
     pickems: [],
@@ -115,6 +120,9 @@ async function fixture(status = "synced") {
 }
 test("host alias scan uses the source sheet endpoint without a file upload and refreshes counts", async () => {
   const f = await fixture();
+  const linkForm = f.node("#host-content").innerHTML.match(/<form id="link-alias"[\s\S]*?<\/form>/)?.[0];
+  assert.match(linkForm,/Verified Player/);
+  assert.doesNotMatch(linkForm,/Pending Player|Locked Player|Unclaimed Player/);
   assert.match(f.node("#host-content").innerHTML, /Scan Aliases/);
   assert.doesNotMatch(
     f.node("#host-content").innerHTML,

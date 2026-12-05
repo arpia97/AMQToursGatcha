@@ -475,8 +475,20 @@ test("live Worker routes protect credit previews/deductions, preserve earned cre
       assert.equal((await post(path,body,headers)).status,403,path);
     }
     assert.equal((await post("host/verify-account",{player:member.id},headers)).status,401);
+    const link = {player:member.id, alias:"Tournament Nick"};
+    const approvedHost = {Cookie:hostCookie};
+    assert.equal((await post("host/link-alias",link,approvedHost)).status,409);
     assert.equal((await post("host/verify-account",{player:member.id},{Cookie:hostCookie})).status,200);
     assert.equal((await account()).unverified,undefined);
+    assert.equal((await post("host/link-alias",link,headers)).status,401);
+    assert.equal((await post("host/link-alias",{...link,alias:"LOCAL USER"},approvedHost)).status,409);
+    assert.equal((await post("host/link-alias",link,approvedHost)).status,200);
+    assert.equal((await post("host/link-alias",{...link,alias:"tournament nick"},approvedHost)).status,200);
+    assert.deepEqual((await account()).aliases.filter(a => a==="tournament nick"),["tournament nick"]);
+    const aliasLogin=await post("login",{player:link.alias,password:credentials.password});
+    assert.equal(aliasLogin.status,200);
+    const aliasAccount=await mf.dispatchFetch("http://game/api/account",{headers:{Cookie:aliasLogin.headers.get("set-cookie").split(";")[0]}});
+    assert.equal((await aliasAccount.json()).account.id,member.id);
     const after=await post("trade-list",{song:999},headers);
     assert.notEqual(after.status,403);
     assert.ok(after.status>=400&&after.status<500);

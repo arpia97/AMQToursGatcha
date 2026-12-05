@@ -188,9 +188,15 @@ function render() {
   if (tab === "players") {
     if(state.canManageHosts) html += `<section class="host-panel"><h2>Account Lock</h2><p>Locked accounts cannot register, sign in, earn rewards or perform economic actions. Locking closes open listings and returns held cards and bids. Unlocking does not restore revoked access.</p><form id="account-lock" class="stack"><label>Player<select name="player" required><option value="">Choose a player</option>${players(p=>p.id!=="368")}</select></label><label>Action<select name="locked"><option value="true">Lock Account</option><option value="false">Unlock Account</option></select></label><button class="button secondary" type="submit">Apply Account Lock →</button></form></section>`;
     const a = state.aliasSync || {};
+    const linkAlias = `<section class="host-panel"><h2>Link an Alias</h2>
+      <p>Add another sign-in and tour reporting name to a verified account.</p>
+      <form id="link-alias" class="stack"><div class="form-grid">
+      <label>Verified account<select name="player" required><option value="">Choose a player</option>${players(p => p.registered && !p.unverified && !p.account_locked)}</select></label>
+      ${input("Alias", "alias", "text", 'maxlength="100" autocomplete="off"')}</div>
+      <button class="button secondary" type="submit">Link alias</button></form></section>`;
     html =
       `<section class="host-panel"><h2>AMQ Tours Alias Sheet</h2><p>Scan the AMQ Tours IDs worksheet to reconcile its aliases. A scan adds aliases and applies sheet removals and moves recorded since the first scan. Automatic scans run every six hours. Every new account needs an individual one-use code issued by a host.</p><p>Status: <strong>${esc(a.status || "pending")}</strong> · ${a.players || 0} player IDs · ${a.aliases || 0} sheet aliases · ${a.removed || 0} removed · ${a.moved || 0} moved${a.lastAt ? " · Last synchronized " + esc(new Date(a.lastAt).toLocaleString()) : ""}</p>${a.error ? '<p class="host-warning">' + esc(a.error) + "</p>" : ""}<form id="aliases-sync"><button class="button secondary" type="submit">Scan Aliases →</button></form><a class="text-button" href="https://docs.google.com/spreadsheets/d/1xsBfuz1v-gYgv5KEbEFlyQBoz_R5aJ84W6gscUF0-Hc/edit?gid=2012584445#gid=2012584445" target="_blank" rel="noopener">Open Tour Sheet ↗</a> <a class="text-button" href="https://docs.google.com/spreadsheets/d/1ihfqssregh74curDyvRE0GAFihQfovUAHpYDrtOIrOA/edit?gid=1903970832#gid=1903970832" target="_blank" rel="noopener">Open IDs Worksheet ↗</a><p class="form-hint space-top">Numeric usernames can overlap player IDs. Sign-in prioritizes an exact ID; use alias:NAME to explicitly sign in by alias. Existing accounts and collections are preserved during canonical-ID migration.</p></section>` +
-      html;
+      linkAlias + html;
   }
   if (tab === "pickems") {
     const legacy = state.pickems.filter((p) => p.mode !== "tour");
@@ -634,6 +640,7 @@ document.addEventListener("submit", async (ev) => {
       result = await api("grant", b, key);
     }
     if (formIdentifier(form) === "verify-account") result = await api("verify-account", {player:b.player},key);
+    if (formIdentifier(form) === "link-alias") result = await api("link-alias", {player:b.player,alias:b.alias},key);
     if (formIdentifier(form) === "registration-code") result = await api("invite", {player:b.player});
     if (formIdentifier(form) === "account-lock") result = await api("account-lock", {player:b.player,locked:b.locked === "true"},key);
     if (formIdentifier(form) === "access") {

@@ -901,6 +901,22 @@ export class Engine {
     return { message: `Imported ${players.length} players.` };
   }
   host(action, b) {
+    if (action === "link-alias") {
+      const id = text(b.player, 100), label = text(b.alias, 100), alias = label.toLowerCase();
+      const p = this.one("SELECT name, password IS NOT NULL AS registered, unverified, account_locked FROM players WHERE id=?", id);
+      if (!p?.registered || p.unverified || p.account_locked) fail("Choose a verified, unlocked account.", 409);
+      if (/^(alias|id):/i.test(label) || /[\x00-\x1f\x7f]/.test(label)) fail("Enter the alias without a sign-in prefix or control characters.");
+      const conflict = this.one(`SELECT 1 FROM aliases WHERE alias=? AND player<>?
+        UNION ALL SELECT 1 FROM usernames WHERE username=? AND player<>?
+        UNION ALL SELECT 1 FROM players WHERE id<>? AND (lower(id)=? OR lower(name)=? OR lower(display_name)=?)
+        LIMIT 1`, alias,id,alias,id,id,alias,alias,alias);
+      if (conflict) fail("That name or ID already belongs to another player.", 409);
+      if (this.one("SELECT 1 FROM aliases WHERE alias=? AND player=?", alias,id))
+        return {message:`“${label}” is already linked to ${p.name}.`};
+      this.run("INSERT INTO aliases(alias,player) VALUES(?,?)", alias,id);
+      this.run("INSERT INTO alias_provenance(alias,player,source) VALUES(?,?,'manual')", alias,id);
+      return {message:`Linked “${label}” to ${p.name} (${id}).`};
+    }
     if (action === "verify-account") {
       const id = text(b.player,100);
       if (!this.one("SELECT 1 FROM players WHERE id=? AND unverified=1",id)) fail("No pending review for this account.",409);
