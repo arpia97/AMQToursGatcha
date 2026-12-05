@@ -47,11 +47,13 @@ export function tourRewardQuote(players, plan) {
       "Tour reward rules changed. Refresh the host console and review the tour again.",
     );
   const multiplier = plan.multiplier===undefined?1:plan.multiplier;
-  if(typeof multiplier!=="number" || !Number.isFinite(multiplier) || multiplier<0.1 || multiplier>10 || Math.abs(multiplier*10-Math.round(multiplier*10))>1e-9)
-    throw invalid("Credit multiplier must be from 0.1× to 10× in steps of 0.1.");
-  const magnitude=Math.round(multiplier*10);
+  if (!Number.isFinite(multiplier) || multiplier < 0.1 || multiplier > 10 ||
+      multiplier !== Math.round(multiplier * 100) / 100)
+    throw invalid("Enter a credit multiplier from 0.10× to 10.00× with up to two decimal places.");
+  const hundredths = Math.round(multiplier * 100);
+  const staffRate = Math.round(STAFF_REWARD * hundredths / 100);
   const size = whole(plan.tourSize, 1, 500, "Tour size"),
-    rate = participationRate(size)*magnitude/10,
+    rate = participationRate(size) * hundredths / 100,
     maxRounds = whole(plan.maxRounds, 1, 2000, "Maximum rounds");
   const originals = new Set(players.map((p) => p.id));
   if (originals.size > size)
@@ -100,8 +102,8 @@ export function tourRewardQuote(players, plan) {
         );
     }
     const participation = rounds * rate,
-      counting = row.count ? STAFF_REWARD*magnitude/10 : 0,
-      reporting = row.report ? STAFF_REWARD*magnitude/10 : 0;
+      counting = row.count ? staffRate : 0,
+      reporting = row.report ? staffRate : 0;
     whole(participation,0,1000000,"Participation reward per player");
     return {
       player: row.player,
@@ -127,7 +129,7 @@ export function tourRewardQuote(players, plan) {
     maxRounds,
     rate,
     multiplier,
-    staffRate:STAFF_REWARD*magnitude/10,
+    staffRate,
     rows,
     participation,
     staff,

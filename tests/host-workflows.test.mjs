@@ -522,9 +522,18 @@ test("whole-tour rewards price rounds by size, split substitutes and pay flat st
       }),
     /only once/,
   );
-  for(const multiplier of [0,0.01,1.25,11,NaN,Infinity,"2",null])
+  for(const multiplier of [0,0.09,1.275,10.01,NaN,Infinity,"2",null])
     assert.throws(()=>tourRewardQuote(preview.players,{...body,multiplier}),/multiplier/);
   assert.equal(tourRewardQuote(preview.players,{...body,multiplier:1.5}).total,5850);
+  const precise={...body,event:"hundredth-tour",multiplier:1.27};
+  const quote=tourRewardQuote(preview.players,precise);
+  assert.equal(quote.rate,254);
+  assert.equal(quote.staffRate,953);
+  const previousBalance=f.e.player("p").balance;
+  const paid=f.host("participation-batch",precise);
+  assert.equal(paid.total,4954);
+  assert.equal(paid.total,quote.total);
+  assert.equal(f.e.player("p").balance-previousBalance,2*254+2*953);
   assert.throws(()=>f.host("participation-batch",{...body,event:"old-version",rewardVersion:2,multiplier:2}),/rules changed/);
   const before=f.e.player("p").balance,boosted={...body,event:"double-tour",multiplier:2};
   const award=()=>f.e.mutate("host:participation-batch","double-key",boosted,()=>f.e.host("participation-batch",boosted));

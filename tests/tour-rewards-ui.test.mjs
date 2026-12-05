@@ -169,9 +169,10 @@ test("createTourRewardEditor renders search bar and filters participants in revi
   assert.equal(p2Card._report.checked, true);
 
   // 6. Payload awards all participants correctly
-  root.querySelector("[name=multiplier]").value="2";
+  assert.match(root.innerHTML,/name="multiplier"[^>]*step="0\.01"/);
+  root.querySelector("[name=multiplier]").value="1.27";
   const payload = editor.payload();
-  assert.equal(payload.multiplier,2);
+  assert.equal(payload.multiplier,1.27);
   assert.match(root.innerHTML,/data-reward-team/);
   assert.equal(payload.participants.length, 3);
   const p1Payload = payload.participants.find((p) => p.player === "p1");
