@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Daily pack reveal artwork and anime titles
+
+Runtime `d485431` deployed at 100% to Worker `6f679d53-e127-4bfe-934f-8b1d899aff6c`. Sign-in packs now resolve selected IDs to full catalogue cards before granting and returning the opening. Local regression coverage checks every reward tier and both card kinds, including duplicate pulls and receipt replay. All 793 tests passed. Chromium rendered the portrait and One Punch Man series for Hammerhead in a disposable earned pack using its live catalogue metadata. No production pack was redeemed.
+
 ## Playable-year decade scoring
 
 Runtime `a8071ad` is live on Worker `163fcf88-6c4a-40e6-b5e6-0644c5e2eb43`. Decade rankings and progress use the eligible Year Quiz catalogue, with 30 possible points per playable year. All 792 tests passed. Chromium checked both dialogs at three widths. Verified the live code and all seven decade boards, including 2 years / 60 points in the 1960s, 9 / 270 in the 1970s and 6 / 180 in the 2020s.
