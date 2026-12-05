@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Host linking by Tours ID
+
+Runtime `38b2e45` deployed as Worker `e639f4ed-5169-4da8-94bb-9b97d27634c6`. In Players & Access, a host can search available registry numbers by ID or alias and link one to a verified account. Unique links follow sheet alias additions, removals and moves. The Tours account bridge exposes the numeric identity while Gacha retains the account key. All 790 tests passed, including competing claims, portal identity, sign-in, reporting and sheet sync. Verified three live assets, the signed-out bridge and host access rejection.
+
 ## Verified account aliases
 
 Runtime `4b76882` shipped as Worker `19938ccf-a5c2-4ff3-adde-8d0ed6c5af64`. Players & Access allows hosts to attach an unused alias to a verified, registered, unlocked account. Local Worker tests exercised delegated-host linking, player denial, conflicts, repeat submissions and signing in to the same account through its alias. All 789 tests passed, the host form tests passed with eligibility assertions, and the live console script matched the release. The signed-out endpoint returned 401.
