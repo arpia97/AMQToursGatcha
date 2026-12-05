@@ -15,7 +15,7 @@ export function eligibleBonusMask(now, streakDay) {
   const firstIndex = Math.max(0, streakDay - 1 - daysSinceMonday);
   return (1 << streakDay) - (1 << firstIndex);
 }
-const packName = key => key[0].toUpperCase()+key.slice(1)+' pack';
+export const packName = key => key[0].toUpperCase()+key.slice(1)+' Pack';
 const coinArt = `<svg aria-hidden="true" viewBox="0 0 64 56" class="streak-coins">
   <g fill="#ac7537" stroke="#efc078" stroke-width="1.8">
     <path d="M5 30v9c0 8 32 8 32 0v-9"/><ellipse cx="21" cy="30" rx="16" ry="6" fill="#e8b56a"/>

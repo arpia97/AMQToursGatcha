@@ -1,5 +1,5 @@
 import {normalizationControl,setNormalization} from '../song-normalization.js';
-import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=membership-check';
+import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=earned-packs';
 import {donatorBadge} from '../role-label.js';
 import {createDonatorCheckout, membershipSettings} from '../donator-checkout.js?v=patreon-page';
 import { mountQuizHotkeys } from "../quiz-hotkey-settings.js";

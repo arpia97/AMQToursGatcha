@@ -967,6 +967,36 @@
   flex: 1;
   min-width: 150px;
 }
+.earned-packs,
+.earned-pack,
+.earned-pack-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.earned-packs, .earned-pack {
+  flex-wrap: wrap;
+}
+.earned-pack {
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  gap: 6px 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.earned-pack strong, .earned-pack .button {
+  white-space: nowrap;
+}
+.earned-pack small {
+  color: var(--muted);
+}
+.earned-pack select, .earned-pack .button {
+  width: auto;
+  min-height: 34px;
+  padding: 5px 10px;
+}
 .daily-pack-claim {
   display: flex;
   flex-wrap: wrap;

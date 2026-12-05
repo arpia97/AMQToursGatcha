@@ -1373,7 +1373,7 @@ test("weekly panel distinguishes locked extras from earned Donator rewards", asy
     assert.match(panel,/character-special\.png/);
     assert.equal((panel.match(/aria-current="step"/g)||[]).length,1);
     assert.equal((panel.match(/aria-disabled="true"/g)||[]).length,donor?0:1);
-    assert.ok(panel.includes(donor?'1,400 credits · 2 × Premium pack · 1 Note':'700 credits · Premium pack'));
+    assert.ok(panel.includes(donor?'1,400 credits · 2 × Premium Pack · 1 Note':'700 credits · Premium Pack'));
   }
 });
 

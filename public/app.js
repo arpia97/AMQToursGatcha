@@ -1,7 +1,7 @@
 import {normalizationControl,setNormalization} from './song-normalization.js';
 import {liveSearch,preserveSearch} from './live-search.js';
 import { pickemDirectory } from "./pickem-directory.js";
-import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,installStreakCalendar} from './weekly-streak.js?v=membership-check';
+import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,packName,installStreakCalendar} from './weekly-streak.js?v=earned-packs';
 import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v=patreon-page';
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
@@ -1454,7 +1454,18 @@ async function saveCardAction(path, body, t) {
 }
 function dailyPack() {
   if(!demo && state.now>=weeklySignInStarts){
-    return (state.streakPacks||[]).map(({tier,quantity})=>`<form class="daily-strip daily-pack-claim" data-streak-pack="${escape(tier)}"><strong>${escape(tier)} pack × ${number(quantity)}</strong><select name="kind" aria-label="Streak pack type"><option value="character">Characters</option><option value="seiyuu">Seiyuus</option></select><button class="button mint">Open pack</button></form>`).join('');
+    const packs = state.streakPacks || [];
+    if (!packs.length) return "";
+    return `<div class="earned-packs">${packs.map(({tier, quantity}) => {
+      const name = escape(packName(tier));
+      return `<form class="earned-pack" aria-label="${name}" data-streak-pack="${escape(tier)}">
+        <strong>${name} <small>× ${number(quantity)}</small></strong>
+        <div class="earned-pack-actions">
+          <select name="kind" aria-label="${name} card type"><option value="character">Characters</option><option value="seiyuu">Seiyuus</option></select>
+          <button type="submit" class="button mint">Open pack</button>
+        </div>
+      </form>`;
+    }).join("")}</div>`;
   }
   const day = new Date(state.now + 9 * 3600000).toISOString().slice(0, 10);
   if (state.me?.daily_pack === day) return "";
