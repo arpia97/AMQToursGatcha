@@ -193,8 +193,10 @@ export class AliasSync {
           .filter((id) => id && id !== p.id),
       );
       for (const old of owners) {
+        if(this.e.one("SELECT 1 FROM tour_account_links WHERE tour_id=? AND player=?",p.id,old)) continue;
         if (
           /^\d+$/.test(old) ||
+          this.e.one("SELECT 1 FROM tour_account_links WHERE player=?",old) ||
           !p.aliases.some((a) => a.toLowerCase() === old.toLowerCase()) ||
           this.e.one("SELECT id FROM players WHERE id=?", p.id)
         )

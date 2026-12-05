@@ -1232,6 +1232,31 @@ test("alias refresh reconciles sheet deletions and moves while keeping account a
   assert.equal(e.resolvePlayer("Manual"), "101");
 });
 
+test("linking a registry number follows sheet updates and prevents a second claim", async t => {
+  const {e,db}=fixture();
+  t.after(()=>db.close());
+  const verified=name=>{
+    const {id}=e.createSelfAccount(name,"fixture-hash");
+    e.host("verify-account",{player:id});
+    return id;
+  };
+  const first=verified("Local Collector"), second=verified("Another Collector");
+  let csv="Player Name,Player ID\nMain,0501\nGuest Alias,0501\nOther,502";
+  const sync=new AliasSync(e,async()=>new Response(csv));
+  assert.equal((await sync.step(true)).status,"synced");
+  e.tx(()=>e.host("link-alias",{player:first,tourId:"0501"}));
+  assert.throws(()=>e.host("link-alias",{player:second,tourId:"0501"}),err=>err.status===409);
+  assert.throws(()=>e.host("link-alias",{player:first,tourId:"502"}),err=>err.status===409);
+  assert.deepEqual(e.participation.preview("Main (S), Guest Alias (S), 0501 (S)").players.map(p=>p.id),[first]);
+  csv="Player Name,Player ID\nMain,0501\nNew Nick,0501\nOther,502\nGuest Alias,502";
+  assert.equal((await sync.step(true)).status,"synced");
+  assert.deepEqual(e.account(first).aliases,["main","new nick"]);
+  assert.equal(e.resolvePlayer("New Nick"),first);
+  assert.equal(e.resolvePlayer("Guest Alias"),"502");
+  assert.deepEqual(e.searchProfiles("0501").map(p=>p.id),[first]);
+  assert.equal(e.availableTours("0501").length,0);
+});
+
 test("auction state and seller myListings include bidder and seller usernames instead of user IDs", () => {
   const f = fixture(),
     { e } = f;

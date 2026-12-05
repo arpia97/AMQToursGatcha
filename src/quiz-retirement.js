@@ -33,7 +33,8 @@ function enableSignedWallets(e) {
   if (!constraint.test(schema || "")) return false;
   // SQLite cannot DROP CHECK. Rebuild only this table in the surrounding
   // transaction, preserving every column, value, index and trigger.
-  if (e.all("SELECT name FROM sqlite_master WHERE type='view' OR upper(sql) LIKE '%REFERENCES PLAYERS%'").length)
+  // The account_aliases view reads only aliases and tour_account_links.
+  if (e.all("SELECT name FROM sqlite_master WHERE (type='view' AND (name<>'account_aliases' OR lower(sql) LIKE '%players%')) OR upper(sql) LIKE '%REFERENCES PLAYERS%'").length)
     fail("Player schema dependencies require review before signed wallets.", 409);
   const indexes = e.all("SELECT sql FROM sqlite_master WHERE tbl_name='players' AND type IN ('index','trigger') AND sql IS NOT NULL ORDER BY type,name");
   const accounts = JSON.stringify(e.all("SELECT * FROM players ORDER BY id"));

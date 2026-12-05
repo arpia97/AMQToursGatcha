@@ -12,7 +12,7 @@ Legacy nonnumeric account IDs migrate to a matching source alias's canonical ID 
 
 Add new players and aliases to the linked IDs worksheet, then use **Players & access → Scan Aliases**. The console reads the sheet directly; no CSV upload is needed.
 
-For a verified account, hosts can also use **Players & Access → Link an Alias**. Choose the account, enter an unused name and select **Link alias**. The name resolves to the same player for sign-in and tour reporting. Manual links persist across worksheet scans.
+In **Players & Access → Link a Tours ID**, choose a verified account and an available registry number. The picker lists its aliases together. Once linked, the number and all its aliases resolve to that account for sign-in and tour reporting. Future sheet changes update the associated aliases automatically. Only one verified account can claim a number, and accounts that already have a Tours ID are excluded.
 
 IDs are strings: leading zeros are preserved. A player is identified by the stable AMQ Tours ID, never by a mutable username. The scan preserves wallets, cards, account access and username history. It removes missing sheet-managed aliases and moves sheet-managed aliases whose canonical ID changed. A conflict with a manually managed alias, unclassified alias, or another player's username history rejects the entire scan. The first scan records the current sheet mappings as a baseline. Legacy mappings already absent from that scan remain in place because the old importer did not record their source. A move changes the alias mapping only. The original account and its canonical ID remain available.
 

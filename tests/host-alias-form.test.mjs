@@ -26,12 +26,14 @@ async function fixture(status = "synced") {
   };
   const state = {
     players: [
-      {id:"1",name:"Verified Player",registered:1},
+      {id:"self-one",name:"Verified Player",registered:1},
+      {id:"self-linked",name:"Already Linked",registered:1,tourId:"12"},
       {id:"2",name:"Pending Player",registered:1,unverified:1},
       {id:"3",name:"Locked Player",registered:1,account_locked:1},
       {id:"4",name:"Unclaimed Player",registered:0},
     ],
-    aliases: [],
+    availableTours:[{id:"10",name:"First Name"}],
+    aliases: [{player:"10",alias:"second name"}],
     usernames: [],
     pickems: [],
     pickemEvents: [],
@@ -122,7 +124,8 @@ test("host alias scan uses the source sheet endpoint without a file upload and r
   const f = await fixture();
   const linkForm = f.node("#host-content").innerHTML.match(/<form id="link-alias"[\s\S]*?<\/form>/)?.[0];
   assert.match(linkForm,/Verified Player/);
-  assert.doesNotMatch(linkForm,/Pending Player|Locked Player|Unclaimed Player/);
+  assert.doesNotMatch(linkForm,/Pending Player|Locked Player|Unclaimed Player|Already Linked/);
+  assert.match(linkForm,/10 · first name \/ second name/);
   assert.match(f.node("#host-content").innerHTML, /Scan Aliases/);
   assert.doesNotMatch(
     f.node("#host-content").innerHTML,

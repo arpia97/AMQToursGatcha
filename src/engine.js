@@ -242,7 +242,7 @@ export class Engine {
   }
   player(id) {
     const p = this.one(
-      "SELECT id,COALESCE(display_name,name) AS name,balance,earned,daily,daily_pack,login_days,login_bonus_mask,max(donator_until,COALESCE((SELECT valid_until FROM patreon_links WHERE player=players.id),0),COALESCE((SELECT max(s.expires) FROM paypal_donator_links l JOIN paypal_donator_sales s ON s.link=l.ref WHERE l.player=players.id AND s.revoked=0),0)) AS donator_until,avatar_card,avatar_crop,account_locked,unverified,autosell_below,COALESCE(private_balance,0) AS private_balance,COALESCE(private_collection,0) AS private_collection,quiz_hotkeys,notice_preferences,notify_friends_quiz,COALESCE((SELECT slots FROM showcase_capacity WHERE player=players.id),30) AS showcase_slots,is_quiz_maker,CASE WHEN id='368' OR id IN (SELECT player FROM host_delegations) THEN is_admin ELSE 0 END AS is_admin FROM players WHERE id=?",
+      "SELECT id,(SELECT tour_id FROM tour_account_links WHERE player=players.id) AS tourId,COALESCE(display_name,name) AS name,balance,earned,daily,daily_pack,login_days,login_bonus_mask,max(donator_until,COALESCE((SELECT valid_until FROM patreon_links WHERE player=players.id),0),COALESCE((SELECT max(s.expires) FROM paypal_donator_links l JOIN paypal_donator_sales s ON s.link=l.ref WHERE l.player=players.id AND s.revoked=0),0)) AS donator_until,avatar_card,avatar_crop,account_locked,unverified,autosell_below,COALESCE(private_balance,0) AS private_balance,COALESCE(private_collection,0) AS private_collection,quiz_hotkeys,notice_preferences,notify_friends_quiz,COALESCE((SELECT slots FROM showcase_capacity WHERE player=players.id),30) AS showcase_slots,is_quiz_maker,CASE WHEN id='368' OR id IN (SELECT player FROM host_delegations) THEN is_admin ELSE 0 END AS is_admin FROM players WHERE id=?",
       id,
     );
     if (!p) fail("Unknown AMQ player ID.", 404);
@@ -344,13 +344,14 @@ export class Engine {
     const player = this.player(id);
     return {
       id: player.id,
+      ...(player.tourId ? {tourId:player.tourId} : {}),
       name: player.name,
       host: !!player.is_admin,
       owner: player.id === "368",
       locked: !!player.account_locked,
       ...(player.unverified ? {unverified:true} : {}),
       aliases: this.all(
-        "SELECT alias FROM aliases WHERE player=? ORDER BY alias",
+        "SELECT alias FROM account_aliases WHERE player=? ORDER BY alias",
         id,
       ).map((row) => row.alias),
     };
@@ -762,7 +763,7 @@ export class Engine {
         if (!/^[\p{L}\p{N}_ .-]+$/u.test(name))
           fail("Use letters, numbers, spaces, underscores, dots, or hyphens.");
         for (const row of [
-          this.one("SELECT player FROM aliases WHERE alias=?", normalized),
+          this.one("SELECT player FROM account_aliases WHERE alias=?", normalized),
           this.one("SELECT player FROM usernames WHERE username=?", normalized),
         ])
           if (row && row.player !== player)
@@ -879,6 +880,7 @@ export class Engine {
           "SELECT a.player,p.source FROM aliases a LEFT JOIN alias_provenance p ON p.alias=a.alias AND p.player=a.player WHERE a.alias=?",
           alias,
         );
+        if (owner && owner.player !== id && this.one("SELECT 1 FROM tour_account_links WHERE tour_id=? AND player=?",id,owner.player)) continue;
         if (owner && owner.player !== id)
           fail(
             `Alias “${alias}” belongs to another player. Import rolled back.`,
@@ -900,11 +902,35 @@ export class Engine {
     }
     return { message: `Imported ${players.length} players.` };
   }
+  availableTours(id = null) {
+    const where = id === null ? "" : " AND p.id=?";
+    return this.all(`SELECT p.id,p.name FROM players p WHERE p.id<>'' AND p.id NOT GLOB '*[^0-9]*'
+      AND p.id<>'368' AND p.password IS NULL AND p.access_reset=0 AND p.account_locked=0
+      AND p.is_admin=0 AND p.is_quiz_maker=0 AND p.unverified=0
+      AND NOT EXISTS(SELECT 1 FROM tour_account_links l WHERE l.tour_id=p.id)
+      AND NOT EXISTS(SELECT 1 FROM host_delegations h WHERE h.player=p.id)
+      ${where} ORDER BY p.name`, ...(id === null ? [] : [id]));
+  }
+  linkTour(id,tourId) {
+    const account=this.one("SELECT name,password IS NOT NULL AS registered,unverified,account_locked FROM players WHERE id=?",id);
+    if (!account?.registered || account.unverified || account.account_locked) fail("Choose a verified, unlocked account.",409);
+    const existing=this.one("SELECT tour_id FROM tour_account_links WHERE player=?",id);
+    if(existing?.tour_id===tourId) return {message:`Tours ID ${tourId} is already linked to ${account.name}.`};
+    if(existing || /^\d+$/.test(id)) fail("This account already has a Tours ID.",409);
+    if(!this.availableTours(tourId).length) fail("This Tours ID is already claimed or unavailable. Refresh the player list.",409);
+    this.run("INSERT INTO tour_account_links(tour_id,player) VALUES(?,?)",tourId,id);
+    this.run("UPDATE players SET invite=NULL,invite_expires=NULL WHERE id=?",tourId);
+    return {message:`Linked Tours ID ${tourId} and its aliases to ${account.name}.`};
+  }
   host(action, b) {
     if (action === "link-alias") {
+      if (b.tourId !== undefined) return this.linkTour(text(b.player,100),text(b.tourId,100));
       const id = text(b.player, 100), label = text(b.alias, 100), alias = label.toLowerCase();
       const p = this.one("SELECT name, password IS NOT NULL AS registered, unverified, account_locked FROM players WHERE id=?", id);
       if (!p?.registered || p.unverified || p.account_locked) fail("Choose a verified, unlocked account.", 409);
+      const registryId=this.one("SELECT id FROM players WHERE id=?",alias)?.id ??
+        this.one("SELECT player FROM aliases WHERE alias=?",alias)?.player;
+      if (registryId && /^\d+$/.test(registryId) && registryId!==id) return this.linkTour(id,registryId);
       if (/^(alias|id):/i.test(label) || /[\x00-\x1f\x7f]/.test(label)) fail("Enter the alias without a sign-in prefix or control characters.");
       const conflict = this.one(`SELECT 1 FROM aliases WHERE alias=? AND player<>?
         UNION ALL SELECT 1 FROM usernames WHERE username=? AND player<>?
@@ -960,7 +986,7 @@ export class Engine {
         !["reporting", "counting", "participation", "other"].includes(b.reason)
       )
         fail("Choose a grant category.");
-      const id = text(b.player, 100),
+      const id = this.resolvePlayer(text(b.player, 100)),
         amount = integer(
           b.amount ??
             defaultReward(
@@ -1301,6 +1327,7 @@ export class Engine {
           "players",
           "aliases",
           "alias_provenance",
+          "tour_account_links",
           "usernames",
           "receipts",
           "throttle",
@@ -1589,7 +1616,7 @@ export class Engine {
       } : {}),
       titles: this.quiz.titles(id),
       aliases: this.all(
-        "SELECT alias FROM aliases WHERE player=? ORDER BY alias",
+        "SELECT alias FROM account_aliases WHERE player=? ORDER BY alias",
         id,
       ).map((a) => a.alias),
       usernames: this.all(
@@ -1620,9 +1647,10 @@ export class Engine {
   }
   resolvePlayer(value) {
     return (
+      this.one("SELECT player FROM tour_account_links WHERE tour_id=?",value)?.player ||
       this.one("SELECT id FROM players WHERE id=?", value)?.id ||
       this.one(
-        "SELECT player FROM aliases WHERE alias=?",
+        "SELECT player FROM account_aliases WHERE alias=?",
         String(value).trim().toLowerCase(),
       )?.player ||
       value
@@ -1643,6 +1671,9 @@ CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,name TEXT NOT NULL,balanc
 CREATE TABLE IF NOT EXISTS account_lock_log(id INTEGER PRIMARY KEY AUTOINCREMENT,player TEXT NOT NULL,locked INTEGER NOT NULL,at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS aliases(alias TEXT PRIMARY KEY,player TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS aliases_player_alias ON aliases(player,alias);
+CREATE TABLE IF NOT EXISTS tour_account_links(tour_id TEXT PRIMARY KEY,player TEXT NOT NULL UNIQUE);
+CREATE VIEW IF NOT EXISTS account_aliases AS SELECT a.alias,a.player FROM aliases a WHERE NOT EXISTS(SELECT 1 FROM tour_account_links l WHERE l.tour_id=a.player)
+UNION ALL SELECT a.alias,l.player FROM tour_account_links l JOIN aliases a ON a.player=l.tour_id;
 CREATE TABLE IF NOT EXISTS alias_provenance(alias TEXT PRIMARY KEY,player TEXT NOT NULL,source TEXT NOT NULL CHECK(source IN ('sheet','manual')));
 CREATE TABLE IF NOT EXISTS usernames(username TEXT PRIMARY KEY,player TEXT NOT NULL,label TEXT NOT NULL,at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS usernames_player ON usernames(player);

@@ -459,7 +459,7 @@ test("live Worker routes protect credit previews/deductions, preserve earned cre
     assert.equal((await post("register",{...credentials,player:"Local User"})).status,409);
     const login=await post("login",{player:"NEW COLLECTOR",password:credentials.password});
     assert.equal(login.status,200,await login.clone().text());
-    const imported=await post("host/players",{players:[{id:"1008",name:"New Collector"}]},host);
+    const imported=await post("host/players",{players:[{id:"1008",name:"New Collector",aliases:["Tour Sibling"]}]},host);
     assert.equal(imported.status,200,await imported.clone().text());
     assert.equal((await post("login",{player:"New Collector",password:credentials.password})).status,200);
     assert.equal((await post("login",{player:"alias:New Collector",password:credentials.password})).status,401);
@@ -489,6 +489,20 @@ test("live Worker routes protect credit previews/deductions, preserve earned cre
     assert.equal(aliasLogin.status,200);
     const aliasAccount=await mf.dispatchFetch("http://game/api/account",{headers:{Cookie:aliasLogin.headers.get("set-cookie").split(";")[0]}});
     assert.equal((await aliasAccount.json()).account.id,member.id);
+    const tourState=async()=>(await (await mf.dispatchFetch("http://game/api/host/state?section=players",{headers:approvedHost})).json());
+    assert.ok((await tourState()).availableTours.some(t=>t.id==="1008"));
+    assert.equal((await post("host/link-alias",{player:member.id,alias:"Tour Sibling"},approvedHost)).status,200);
+    assert.equal((await post("host/link-alias",{player:member.id,tourId:"1008"},approvedHost)).status,200);
+    assert.ok(!(await tourState()).availableTours.some(t=>t.id==="1008"));
+    assert.equal((await account()).tourId,"1008");
+    assert.ok((await account()).aliases.includes("tour sibling"));
+    for(const name of ["id:1008","alias:New Collector","Tour Sibling"]){
+      assert.equal((await post("login",{player:name,password:credentials.password})).status,200,name);
+    }
+    const tourBridge=async(path)=>(await (await mf.dispatchFetch("https://accounts.amqtours.app/api/"+path,{headers})).json());
+    assert.equal((await tourBridge("account")).account.id,"1008");
+    assert.equal((await tourBridge("game-state")).me.id,"1008");
+    assert.equal((await tourBridge("player?id=1008")).id,"1008");
     const after=await post("trade-list",{song:999},headers);
     assert.notEqual(after.status,403);
     assert.ok(after.status>=400&&after.status<500);

@@ -11,8 +11,8 @@ export class Participation {
       unknown = [], resolvedNames = new Map();
     for (const name of names) {
       const p = this.e.one(
-        "SELECT p.id,COALESCE(p.display_name,p.name) AS name FROM aliases a JOIN players p ON p.id=a.player WHERE a.alias=?",
-        name.toLowerCase(),
+        "SELECT id,COALESCE(display_name,name) AS name FROM players WHERE id=COALESCE((SELECT player FROM tour_account_links WHERE tour_id=?),(SELECT player FROM account_aliases WHERE alias=?))",
+        name,name.toLowerCase(),
       );
       if (!p) unknown.push(name);
       else { players.set(p.id, p); resolvedNames.set(name.toLowerCase(),p.id); }
@@ -68,8 +68,8 @@ export class Participation {
         if (!row[category]) continue;
         if (
           e.one(
-            "SELECT player FROM tour_events WHERE player=? AND category=? AND event=?",
-            row.player,
+            "SELECT player FROM tour_events WHERE player IN (?,(SELECT tour_id FROM tour_account_links WHERE player=?)) AND category=? AND event=?",
+            row.player,row.player,
             category,
             event,
           )

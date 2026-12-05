@@ -10,7 +10,7 @@ function creditIndex(state){
     if(!names.has(row.player))names.set(row.player,[]);
     names.get(row.player).push(row.alias||row.label||"");
   }
-  const rows=state.players.map(player=>({player,values:[player.id,player.name,...(player.aliases||[]),...(names.get(player.id)||[])].map(value=>String(value).toLowerCase())}));
+  const rows=state.players.map(player=>({player,values:[player.id,player.tourId||'',player.name,...(player.aliases||[]),...(names.get(player.id)||[])].map(value=>String(value).toLowerCase())}));
   indexes.set(state,{sources,lengths,rows});return rows;
 }
 export function matchingCreditPlayers(state, query = "") {

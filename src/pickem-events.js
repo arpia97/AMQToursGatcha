@@ -288,7 +288,7 @@ export class PickemEvents {
     }
     const canonicalAlias = (name) =>
       e.one(
-        "SELECT p.name FROM players p LEFT JOIN aliases a ON a.player=p.id WHERE a.alias=? OR lower(p.name)=? ORDER BY p.id LIMIT 1",
+        "SELECT p.name FROM players p LEFT JOIN account_aliases a ON a.player=p.id WHERE p.id NOT IN (SELECT tour_id FROM tour_account_links) AND (a.alias=? OR lower(p.name)=?) ORDER BY p.id LIMIT 1",
         name.toLowerCase(),
         name.toLowerCase(),
       )?.name || name;

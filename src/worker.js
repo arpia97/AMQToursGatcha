@@ -405,6 +405,8 @@ export class Game extends DurableObject {
       url = new URL(request.url),
       path = url.pathname.slice(5),
       post = request.method === "POST";
+    // The Tours portal keys its archive, wallet check and appearance by numeric Tours ID.
+    const portalIdentity = p => p?.tourId && url.hostname==="accounts.amqtours.app" ? {...p,id:p.tourId} : p;
     const patreonAction=path.startsWith('patreon-');
     const paypalAction = ['paypal-donator-start','paypal-donator-sync','paypal-donator-webhook'].includes(path);
     const authenticating = post && (path==="login"||path==="register");
@@ -1085,11 +1087,12 @@ export class Game extends DurableObject {
         }
         if (needs("rewards", "players", "credit-audit", "resets")) {
           const fields = needs("players") ? ",earned,is_admin,is_quiz_maker,account_locked,unverified,password IS NOT NULL AS registered" : "";
-          data.players = e.all("SELECT id,COALESCE(display_name,name) AS name,balance" + fields + " FROM players ORDER BY name");
+          data.players = e.all("SELECT id,COALESCE(display_name,name) AS name,balance,(SELECT tour_id FROM tour_account_links WHERE player=players.id) AS tourId" + fields + " FROM players WHERE id NOT IN (SELECT tour_id FROM tour_account_links) ORDER BY name");
         }
-        if (needs("players", "rewards")) data.aliases = e.all("SELECT player,alias FROM aliases ORDER BY alias");
+        if (needs("players", "rewards")) data.aliases = e.all("SELECT player,alias FROM account_aliases ORDER BY alias");
         if (needs("rewards")) data.usernames = e.all("SELECT player,label FROM usernames ORDER BY player,at");
         if (needs("players")) {
+          data.availableTours=e.availableTours();
           data.canManageHosts = hostTokenValid || e.hostIdentity(sessionHash) === "368";
           data.aliasSync = this.aliases.status();
         }
@@ -1255,6 +1258,7 @@ export class Game extends DurableObject {
         requireHost();
         const expiresAt = e.tx(() => {
           e.assertAccountUnlocked(id);
+          if(e.resolvePlayer(id)!==id) fail("This Tours ID is linked to a registered account.",409);
           const current = e.one("SELECT password,is_admin,invite,invite_expires FROM players WHERE id=?", id);
           if (current.password) fail("This player already registered. Use account reset instead.");
           if (current.is_admin || custom) requireOwner();
@@ -1280,6 +1284,7 @@ export class Game extends DurableObject {
         requireHost();
         if (e.player(id).is_admin) requireOwner();
         e.tx(() => {
+          if(e.resolvePlayer(id)!==id) fail("Select the linked account to recover access.",409);
           e.run(
             "UPDATE players SET password=NULL,invite=?,invite_expires=?,access_reset=1 WHERE id=?",
             hash,
@@ -1318,10 +1323,10 @@ export class Game extends DurableObject {
       this.rate("auth:" + ip, 20);
       const supplied = text(b.player, 110).toLowerCase(),
         alias = supplied.replace(/^(?:alias|id):/, "");
-      const direct = !supplied.startsWith("alias:") && e.one("SELECT * FROM players WHERE id=?", alias);
+      const direct = !supplied.startsWith("alias:") && e.one("SELECT * FROM players WHERE id=COALESCE((SELECT player FROM tour_account_links WHERE tour_id=?),?)", alias,alias);
       let p = direct || null;
       if (!p && !supplied.startsWith("id:")) {
-        const official = e.one("SELECT player FROM aliases WHERE alias=?", alias);
+        const official = e.one("SELECT player FROM account_aliases WHERE alias=?", alias);
         const personal = e.one("SELECT player FROM usernames WHERE username=? AND player LIKE 'self-%'", alias);
         const owner = supplied.startsWith("alias:") || path==="register" && b.code
           ? official || personal : personal || official;
@@ -1462,7 +1467,7 @@ export class Game extends DurableObject {
     // Shared identity only: the tour portal must not load games, claim rewards,
     // settle auctions or scan the catalogue just to verify an account.
     if (path === "account" && !post) {
-      return json({ account: e.account(session?.player) });
+      return json({ account: portalIdentity(e.account(session?.player)) });
     }
     if(path==="play-anime-list" && post){
       if(!session)fail("Sign in to manage your anime list.",401);
@@ -1729,7 +1734,9 @@ export class Game extends DurableObject {
           e.economy.horse.settleDue(session.player);
           e.economy.pachinko.settleDue(session.player);
         });
-        return json(e.gameState(session.player));
+        const state=e.gameState(session.player);
+        state.me=portalIdentity(state.me);
+        return json(state);
       }
       const result = e.mutate(
         session.player + ":" + path,
@@ -2081,10 +2088,10 @@ export class Game extends DurableObject {
       const profile=e.profile(profileId,viewer);
       if(!profile.collectionHidden && profile.pinnedAnime.length){
         await this.animeBoard(profile.id,profile.pinnedAnime);
-        if(profile.id!==session?.player && e.player(profile.id).private_collection)return json(e.profile(profile.id,session?.player||null));
+        if(profile.id!==session?.player && e.player(profile.id).private_collection)return json(portalIdentity(e.profile(profile.id,session?.player||null)));
         profile.titles=e.quiz.titles(profile.id);
       }
-      return json(profile);
+      return json(portalIdentity(profile));
     }
     if (path === "state" && !post) {
       if (session)

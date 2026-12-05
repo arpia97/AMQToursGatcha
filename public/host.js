@@ -143,6 +143,18 @@ const players = (filter = () => true) =>
 const input = (label, name, type = "text", attrs = "") =>
   `<label>${label}<input name="${name}" type="${type}" ${name === "note" ? "" : "required"} ${attrs}></label>`;
 const hostSection = $("#host-section");
+document.addEventListener("input",event=>{
+  if(!event.target.matches("[data-tour-id-search]")) return;
+  const select=event.target.form.elements.tourId, query=event.target.value.trim().toLowerCase();
+  let matches=0;
+  for (const option of select.options) {
+    if (!option.value) continue;
+    option.hidden=!option.textContent.toLowerCase().includes(query);
+    if(!option.hidden) matches++;
+    else if(option.selected) select.value="";
+  }
+  select.options[0].textContent=matches?"Choose a Tours ID":"No matching Tours IDs";
+});
 async function openConsole() {
   const {role} = await api("console-access");
   const quizOnly = role === "Quiz Maker";
@@ -179,7 +191,7 @@ function render() {
     html = `<section class="host-panel"><h2>New Account Codes</h2><p>Issue an individual one-use code for a player already in the Tours registry. It expires in seven days and is consumed when they set their password.</p><form id="registration-code" class="stack"><label>Player<select name="player" required><option value="">Choose an unregistered player</option>${players(p => !p.registered && !p.account_locked)}</select></label><button class="button secondary" type="submit">Issue One-Use Code →</button></form></section><section class="host-panel"><h2>Recover Account Access</h2><p>Reset an existing account’s access while preserving its credits and cards. Existing sessions are revoked. The replacement recovery code can be used once and expires in seven days.</p><form id="access" class="stack"><label>Player<select name="player" required><option value="">Choose a player</option>${players()}</select></label><button class="button secondary" type="submit">Reset Account Access →</button></form></section><div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Access</th><th>Aliases</th></tr></thead><tbody>${state.players
       .map(
         (p) =>
-          `<tr><td>${esc(p.id)}</td><td>${esc(p.name)}</td><td>${p.account_locked ? "Locked" : p.unverified ? "Unverified" : p.registered ? "Registered" : "Awaiting registration"}</td><td>${state.aliases
+          `<tr><td>${esc(p.tourId || p.id)}</td><td>${esc(p.name)}</td><td>${p.account_locked ? "Locked" : p.unverified ? "Unverified" : p.registered ? "Registered" : "Awaiting registration"}</td><td>${state.aliases
             .filter((a) => a.player === p.id)
             .map((a) => esc(a.alias))
             .join(", ")}</td></tr>`,
@@ -188,12 +200,17 @@ function render() {
   if (tab === "players") {
     if(state.canManageHosts) html += `<section class="host-panel"><h2>Account Lock</h2><p>Locked accounts cannot register, sign in, earn rewards or perform economic actions. Locking closes open listings and returns held cards and bids. Unlocking does not restore revoked access.</p><form id="account-lock" class="stack"><label>Player<select name="player" required><option value="">Choose a player</option>${players(p=>p.id!=="368")}</select></label><label>Action<select name="locked"><option value="true">Lock Account</option><option value="false">Unlock Account</option></select></label><button class="button secondary" type="submit">Apply Account Lock →</button></form></section>`;
     const a = state.aliasSync || {};
-    const linkAlias = `<section class="host-panel"><h2>Link an Alias</h2>
-      <p>Add another sign-in and tour reporting name to a verified account.</p>
+    const available=state.availableTours || [];
+    const namesById=new Map(available.map(tour=>[tour.id,new Set([tour.name.toLowerCase()])]));
+    for(const row of state.aliases) namesById.get(row.player)?.add(row.alias);
+    const linkAlias = `<section class="host-panel"><h2>Link a Tours ID</h2>
+      <p>Choose the player’s Tours ID to link all its aliases, including names added in future sheet updates.</p>
       <form id="link-alias" class="stack"><div class="form-grid">
-      <label>Verified account<select name="player" required><option value="">Choose a player</option>${players(p => p.registered && !p.unverified && !p.account_locked)}</select></label>
-      ${input("Alias", "alias", "text", 'maxlength="100" autocomplete="off"')}</div>
-      <button class="button secondary" type="submit">Link alias</button></form></section>`;
+      <label>Verified account<select name="player" required><option value="">Choose a player</option>${players(p => p.registered && !p.unverified && !p.account_locked && !p.tourId && !/^\d+$/.test(p.id))}</select></label>
+      <div><label>Find a Tours ID or alias<input type="search" data-tour-id-search autocomplete="off"></label>
+      <label>Available Tours ID and aliases<select name="tourId" required><option value="">${available.length?'Choose a Tours ID':'No available Tours IDs'}</option>
+      ${available.map(tour=>`<option value="${esc(tour.id)}">${esc(tour.id)} · ${esc([...namesById.get(tour.id)].join(' / '))}</option>`).join('')}</select></label></div></div>
+      <button class="button secondary" type="submit" ${available.length?'':'disabled'}>Link Tours ID</button></form></section>`;
     html =
       `<section class="host-panel"><h2>AMQ Tours Alias Sheet</h2><p>Scan the AMQ Tours IDs worksheet to reconcile its aliases. A scan adds aliases and applies sheet removals and moves recorded since the first scan. Automatic scans run every six hours. Every new account needs an individual one-use code issued by a host.</p><p>Status: <strong>${esc(a.status || "pending")}</strong> · ${a.players || 0} player IDs · ${a.aliases || 0} sheet aliases · ${a.removed || 0} removed · ${a.moved || 0} moved${a.lastAt ? " · Last synchronized " + esc(new Date(a.lastAt).toLocaleString()) : ""}</p>${a.error ? '<p class="host-warning">' + esc(a.error) + "</p>" : ""}<form id="aliases-sync"><button class="button secondary" type="submit">Scan Aliases →</button></form><a class="text-button" href="https://docs.google.com/spreadsheets/d/1xsBfuz1v-gYgv5KEbEFlyQBoz_R5aJ84W6gscUF0-Hc/edit?gid=2012584445#gid=2012584445" target="_blank" rel="noopener">Open Tour Sheet ↗</a> <a class="text-button" href="https://docs.google.com/spreadsheets/d/1ihfqssregh74curDyvRE0GAFihQfovUAHpYDrtOIrOA/edit?gid=1903970832#gid=1903970832" target="_blank" rel="noopener">Open IDs Worksheet ↗</a><p class="form-hint space-top">Numeric usernames can overlap player IDs. Sign-in prioritizes an exact ID; use alias:NAME to explicitly sign in by alias. Existing accounts and collections are preserved during canonical-ID migration.</p></section>` +
       linkAlias + html;
@@ -640,7 +657,7 @@ document.addEventListener("submit", async (ev) => {
       result = await api("grant", b, key);
     }
     if (formIdentifier(form) === "verify-account") result = await api("verify-account", {player:b.player},key);
-    if (formIdentifier(form) === "link-alias") result = await api("link-alias", {player:b.player,alias:b.alias},key);
+    if (formIdentifier(form) === "link-alias") result = await api("link-alias", {player:b.player,tourId:b.tourId},key);
     if (formIdentifier(form) === "registration-code") result = await api("invite", {player:b.player});
     if (formIdentifier(form) === "account-lock") result = await api("account-lock", {player:b.player,locked:b.locked === "true"},key);
     if (formIdentifier(form) === "access") {

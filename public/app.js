@@ -1709,7 +1709,7 @@ function profile() {
     pk = p.stats.pickems,
     rate = pk.total ? Math.round((pk.correct / pk.total) * 100) + "%" : "—";
   const heading =
-    `<div class="profile-heading">${avatarHTML(p, true)}<div><span class="eyebrow">THE AMQ COLLECTION CLUB</span><h1>${escape(p.name)}</h1>${titleBadges(p, escape)}<p>AMQ Tours ID · ${escape(p.id)}</p></div></div>` +
+    `<div class="profile-heading">${avatarHTML(p, true)}<div><span class="eyebrow">THE AMQ COLLECTION CLUB</span><h1>${escape(p.name)}</h1>${titleBadges(p, escape)}<p>AMQ Tours ID · ${escape(p.tourId || p.id)}</p></div></div>` +
     profileCardTabs(ui.profileView, friendButton(p,state.me?.id,escape));
   const view=ui.profileView;
   if(['collection','favorites','wishlist'].includes(view)&&(view==='wishlist'?ui.profileWishlist:profileInventoryFilters()).kind==='song'&&!(view==='collection'&&collectionEditor.activeFor(p.id))){
