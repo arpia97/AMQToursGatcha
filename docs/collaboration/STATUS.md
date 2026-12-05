@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Profile song Wishlist and music sliders
+
+Runtime `6d8206c` deployed as Worker `025ab5c2-7f98-4e7f-98e8-2e85c17ac769`. The profile song Wishlist uses the marketplace artwork and metadata layout with a dedicated collection-count footer. Profile song filters share a toolbar. The Songbook player and song-pack volume control use unpadded range inputs, and the dock holds the seek indicator at zero while loading. All 36 focused tests passed. Browser fixtures checked seek and volume endpoints and Wishlist layout at 320, 390 and 1390 px. All four production assets matched the build.
+
 ## Catalogue pagination
 
 Runtime `dcb1102` shipped as Worker `0fe1483c-476c-44de-862f-6bd1752e6cf0`. The Catalogue renders one pager below the card grid. Three collection tests passed. Verified one pager on the live Catalogue and used it to navigate from page 1 to page 2 and back.
