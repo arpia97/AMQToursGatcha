@@ -940,11 +940,12 @@ export class Quiz {
     );
   }
   titleSettings(player) {
+    const account = this.e.player(player);
     return {
       player,
       orderRevision: 1,
-      role: this.e.player(player).role,
-      donator: this.e.player(player).donator,
+      role: account.role,
+      donator: account.donatorTitle,
       titles: this.titleOptions(player),
     };
   }

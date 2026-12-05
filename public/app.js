@@ -50,7 +50,7 @@ import {
   profileCardTabs,
   profileCardPanel,
 } from "./profile-cards-ui.js";
-import { titleBadges, titleSettingsPanel } from "./title-ui.js";
+import { titleBadges, titleSettingsPanel } from "./title-ui.js?v=membership-title";
 import {profileQuizPanel} from './profile-quiz-ui.js?v=ranked-history';
 import {mountRankedHistory} from './ranked-profile-history.js?v=match-change';
 import {friendButton,friendsPanel} from './friends-ui.js';
@@ -2447,7 +2447,7 @@ function account() {
 function accountActivity() {
   const activities = recentActivityRows(state);
   modal(
-    `<section class="account-popup"><header class="account-summary"><h2>${escape(state.me.name)} ${roleBadge(state.me.role)}${donatorBadge(state.me.donator)}</h2><p>AMQ player ID · ${escape(state.me.id)}</p><div class="two-col"><div class="stat"><span>AVAILABLE</span><strong>${number(state.me.balance)}</strong></div><div class="stat"><span>LIFETIME EARNED</span><strong>${number(state.me.earned)}</strong></div></div></header><div class="section-head"><h3 id="account-activity-heading">Recent Activity</h3></div><div class="account-activity" role="region" aria-labelledby="account-activity-heading" tabindex="0">${
+    `<section class="account-popup"><header class="account-summary"><h2>${escape(state.me.name)} ${roleBadge(state.me.role)}${donatorBadge(state.me.donatorTitle ?? state.me.donator)}</h2><p>AMQ player ID · ${escape(state.me.id)}</p><div class="two-col"><div class="stat"><span>AVAILABLE</span><strong>${number(state.me.balance)}</strong></div><div class="stat"><span>LIFETIME EARNED</span><strong>${number(state.me.earned)}</strong></div></div></header><div class="section-head"><h3 id="account-activity-heading">Recent Activity</h3></div><div class="account-activity" role="region" aria-labelledby="account-activity-heading" tabindex="0">${
       activities.length
         ? `<div class="table-wrap"><table><tbody>${activities
             .map(

@@ -1539,6 +1539,25 @@ test("upgrading on a new day reconciles older regular and doubled login receipts
   assert.equal(check(),null);
 });
 
+test("the owner's ongoing Donator perks apply without a Donator title", () => {
+  const { e, tick } = fixture();
+  e.host("players", { players: [{ id: "368", name: "arpia97" }] });
+  e.run("UPDATE players SET is_admin=1 WHERE id='368'");
+  tick(5 * 365 * 86400000);
+  assert.equal(e.player("368").donator, true);
+  assert.equal(e.player("368").donator_until, 0);
+  const reward = e.economy.checkIn("368");
+  assert.equal(reward.credits, 600);
+  assert.equal(reward.notes, 1);
+  assert.equal(e.player("buyer").donator, false);
+  for (const id of ["368", "buyer"]) {
+    e.run("UPDATE players SET donator_until=? WHERE id=?", e.now() + 86400000, id);
+    assert.equal(e.profile(id, null, { preview: true }).donatorTitle, id === "buyer");
+    assert.equal(e.quiz.titleSettings(id).donator, id === "buyer");
+  }
+  assert.equal(e.publicRoles()["368"], "Host");
+});
+
 test("Donator months enforce the minimum, deduplicate receipts and double earned credits and packs",()=>{
   const f=fixture(), e=f.e; f.tick(Math.max(0,Date.parse("2026-11-30T00:00:00+09:00")-e.now()));
   const grant=(receipt,cents=100,player="buyer")=>e.tx(()=>e.economy.recordDonatorMonth({player,receipt,cents}));

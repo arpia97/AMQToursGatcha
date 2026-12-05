@@ -28,7 +28,7 @@ function titleBadge(t, e) {
 export function titleBadges(profile, escape) {
   return (
     '<div class="profile-title-stack">' +
-    roleBadge(profile.role) + donatorBadge(profile.donator) +
+    roleBadge(profile.role) + donatorBadge(profile.donatorTitle ?? profile.donator) +
     '<div class="profile-earned-titles">' +
     (profile.titles || []).map((t) => titleBadge(t, escape)).join("") +
     "</div></div>"

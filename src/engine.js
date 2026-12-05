@@ -246,9 +246,12 @@ export class Engine {
       id,
     );
     if (!p) fail("Unknown AMQ player ID.", 404);
+    const paidDonator = p.donator_until > this.now();
+    const perksOnly = p.id === "368"; // Ongoing courtesy membership for the owner's account.
     return {
       ...p,
-      donator:p.donator_until>this.now(),
+      donator: perksOnly || paidDonator,
+      donatorTitle: !perksOnly && paidDonator,
       autosell_below: p.autosell_below || null,
       private_balance: !!p.private_balance,
       private_collection: !!p.private_collection,

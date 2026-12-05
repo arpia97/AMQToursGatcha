@@ -111,7 +111,7 @@ const loadPlayHistory = loadOnce(async () => {
 function profile() {
   const me = state.me;
   const hostBadge = me.role === "Host" ? '<div class="profile-title-stack">' + roleBadge(me.role) + '</div>' : "";
-  modal('<section class="play-account-summary"><h2>' + escape(me.name) + '</h2>' + hostBadge + donatorBadge(me.donator) +
+  modal('<section class="play-account-summary"><h2>' + escape(me.name) + '</h2>' + hostBadge + donatorBadge(me.donatorTitle ?? me.donator) +
     '<p>AMQ Tours ID · ' + escape(me.id) + '</p><div class="stat-grid"><div class="stat"><span>Available</span><strong>' + number(me.balance) + '</strong></div><div class="stat"><span>Lifetime Earned</span><strong>' + number(me.earned) + '</strong></div></div></section><div class="play-account-actions"><a class="button" href="' + gachaHref('player/' + encodeURIComponent(me.id)) + '">Your Profile ↗</a>'+(me.is_admin?'<button class="button secondary" data-action="play-console">Play Host Console</button>':'')+'<a class="button secondary" href="/tour/profile">Tour Platform ↗</a></div>');
 }
 function listSourceFields(provider, list) {
