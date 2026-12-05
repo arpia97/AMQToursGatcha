@@ -1,7 +1,7 @@
 import {normalizationControl,setNormalization} from './song-normalization.js';
 import {liveSearch,preserveSearch} from './live-search.js';
 import { pickemDirectory } from "./pickem-directory.js";
-import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,installStreakCalendar} from './weekly-streak.js?v=calendar';
+import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,installStreakCalendar} from './weekly-streak.js?v=membership-check';
 import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v=patreon-page';
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
@@ -408,7 +408,7 @@ const cardBy = (id) =>
 const inbox = createInbox({escape,cardBy,routeHref});
 const observeNotice = installNotificationSound();
 let inboxWrites = Promise.resolve();
-const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>demo?null:state,modal);
+const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>demo?null:state,modal,api,error=>toast(error.message,true));
 const inboxDropdown = installInboxDropdown({
   anchor: $(".inbox-anchor"), href: routeHref("notifications"), player: () => state?.me?.id,
   load: () => api("inbox"), rememberCards, inbox,

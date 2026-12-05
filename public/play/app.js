@@ -1,5 +1,5 @@
 import {normalizationControl,setNormalization} from '../song-normalization.js';
-import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=calendar';
+import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=membership-check';
 import {donatorBadge} from '../role-label.js';
 import {createDonatorCheckout, membershipSettings} from '../donator-checkout.js?v=patreon-page';
 import { mountQuizHotkeys } from "../quiz-hotkey-settings.js";
@@ -89,7 +89,7 @@ function avatarHTML(me = state.me, card = state.avatar) {
     '<span class="avatar-crop" style="' + avatarCropStyle(me.avatar_crop) + '"><img src="' + escape(avatarArtwork(me.avatar_crop)||card.image) + '" alt=""></span><b>' + levelLabel(card.level) + '</b></span>';
 }
 const accountMenu = installPlayAccountMenu({ $, api, modal, escape, number, avatarHTML, gachaHref, state: () => state });
-const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>state,modal);
+const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>state,modal,api,fail);
 function header() {
   const canSeeRhythm=Boolean(state.me?.is_admin);
   if (Boolean(document.querySelector('#play-nav [data-play-mode="winter-jam"]'))!==canSeeRhythm) nav();

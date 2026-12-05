@@ -52,7 +52,7 @@ export function streakPanel(reward,donator){
     </section>`;
 }
 
-export function installStreakCalendar(inbox, getState, openPanel) {
+export function installStreakCalendar(inbox, getState, openPanel, api, onError) {
   const button=document.createElement('button');
   button.type='button';
   button.hidden=true;
@@ -64,9 +64,22 @@ export function installStreakCalendar(inbox, getState, openPanel) {
     const state=getState();
     return state?.now>=weeklySignInStarts && state.me?.login_days>0 ? state.me : null;
   }
-  button.onclick=()=>{
-    const me=current();
-    if (me) openPanel(streakPanel(streakReward(me.login_days,me.donator),me.donator));
+  button.onclick=async()=>{
+    const player=current()?.id;
+    if (!player || button.disabled) return;
+    button.disabled=true;
+    try {
+      const result=await api('login-check-in',{player});
+      const latest=getState();
+      if (latest?.me?.id!==player) return;
+      applyCheckIn(latest,result);
+      const me=latest.me;
+      openPanel(streakPanel(result.reward || streakReward(me.login_days,me.donator),me.donator));
+    } catch (error) {
+      if (getState()?.me?.id===player) onError(error);
+    } finally {
+      button.disabled=false;
+    }
   };
   return function sync() {
     const me=current();
@@ -88,9 +101,14 @@ export async function checkLoginStreak(state,api){
     if(!me.donator || (me.login_bonus_mask & eligible) === eligible)return;
   }
   const result=await api('login-check-in',{player:state.me.id});
+  if (state.me?.id!==me.id) return;
+  applyCheckIn(state,result);
+  state.streakAward=result.reward;
+}
+function applyCheckIn(state,result){
+  if(typeof result.donator==='boolean')state.me.donator=result.donator;
   for(const key of ['daily','login_days','login_bonus_mask','balance','earned'])state.me[key]=result[key];
   state.streakPacks=result.streakPacks;
-  state.streakAward=result.reward;
 }
 
 // A tab left open overnight must use the new server day, even without navigation.

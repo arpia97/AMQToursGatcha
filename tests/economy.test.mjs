@@ -1520,6 +1520,26 @@ test("both sites request same-day catch-up only while a Donator bonus is outstan
   await checkLoginStreak(state,api);assert.equal(requests,1);
 });
 
+test("opening the calendar refreshes a stale Donator status even after today's sign-in", async t => {
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'document');
+  const button={setAttribute(){},lastElementChild:{}};
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>button}});
+  t.after(()=>previous?Object.defineProperty(globalThis,'document',previous):delete globalThis.document);
+  const {installStreakCalendar}=await import('../public/weekly-streak.js');
+  const state={now:Date.parse('2026-12-06T12:00:00+09:00'),me:{id:'368',login_days:1,donator:false}};
+  let panel;
+  installStreakCalendar({before(){}},()=>state,html=>{panel=html;},async(path,body)=>{
+    assert.equal(path,'login-check-in');
+    assert.equal(body.player,'368');
+    return {donator:true,login_days:1,daily:'2026-12-06',login_bonus_mask:1,balance:600,earned:600,streakPacks:[],reward:null};
+  },error=>{throw error;})();
+  await button.onclick();
+  assert.equal(state.me.donator,true);
+  assert.match(panel,/>Active</);
+  assert.match(panel,/600 credits/);
+  assert.doesNotMatch(panel,/>Locked</);
+});
+
 test("upgrading on a new day reconciles older regular and doubled login receipts",()=>{
   const {e,tick}=fixture(),day=86400000;
   tick(Date.parse('2026-12-01T23:59:59+09:00')-e.now());
