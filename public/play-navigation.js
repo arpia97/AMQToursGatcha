@@ -10,6 +10,7 @@ export const PLAY_MODES = Object.freeze([
   { id: "custom-lobby", name: "Custom Lobby", short: "Lobbies", icon: "M3 4h18v6H3zM3 14h8v6H3zM15 17h6m-3-3v6" },
   { id: "winter-jam", name: "Winter Jam", short: "Winter Jam", hostOnly: true, icon: "M3 16h3V8H3zM8 12h3V4H8zM13 20h3v-8h-3zM18 14h3V6h-3z" },
   { id: "quiz", name: "Quiz", short: "Quiz", icon: "M9 18V5l12-2v13M9 7l12-2M9 18c0 2-2 3-4 3s-3-1-3-2 2-3 4-3 3 1 3 2ZM21 16c0 2-2 3-4 3s-3-1-3-2 2-3 4-3 3 1 3 2Z" },
+  { id: "song-catalogue", name: "Song Catalogue", short: "Catalogue", hostOnly: true, icon: "M3 5h12M3 10h9M3 15h6m11 0a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm-1 3 3 3" },
   { id: "rankings", name: "Rankings", short: "Rankings", icon: "M4 21V12h4v9m2 0V4h4v17m2 0V9h4v12" },
 ]);
 const hostPage = {id:'host', name:'Play Host Console'};

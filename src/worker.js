@@ -335,7 +335,7 @@ export class Game extends DurableObject {
     for(const quiz of quizzes){
       for(const entry of this.engine.all('SELECT data FROM quiz_songs WHERE quiz=? ORDER BY id',quiz.id)){
         const {audio,title,artist,type,answers,sourceIds,isDub,answerSource,workingTitles}=JSON.parse(entry.data);
-        rows.push({audio,title,artist,type,answers,sourceIds,isDub,...(includeExportTitles && answerSource === "amq-export" ? {exportTitles:workingTitles?.length ? workingTitles : answers} : {})});
+        rows.push({audio,title,artist,type,answers,sourceIds,isDub,...(answerSource ? {answerSource} : {}),...(includeExportTitles && answerSource === "amq-export" ? {exportTitles:workingTitles?.length ? workingTitles : answers} : {})});
       }
     }
     return {version,rows};
@@ -535,6 +535,13 @@ export class Game extends DurableObject {
         }
       };
       requireHost();
+      if (path === 'host/play-song-catalogue' && !post) {
+        if (!e.adminSession(sessionHash)) fail('A signed-in host account is required.',403);
+        const result = await quizLibraryRequest(this.env,'/host-song-catalogue',Object.fromEntries(url.searchParams));
+        if (!e.adminSession(sessionHash)) fail('Host access is required.',403);
+        if (!result) fail('Song library unavailable.',503);
+        return json(result);
+      }
       if (path === "host/quiz-event" && post) return json(await registerEvent(this.ctx.storage,b));
       const quizEditor = () => hostTokenValid ? "Host API" : e.one(
         "SELECT COALESCE(p.display_name,p.name) AS name FROM sessions s JOIN players p ON p.id=s.player WHERE s.token=?",
@@ -2284,7 +2291,7 @@ export default {
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if(url.pathname==='/quiz-library/master-answers.json')return new Response(null,{status:404});
+    if(['/quiz-library/master-answers.json','/quiz-library/host-song-credits.json'].includes(url.pathname))return new Response(null,{status:404});
     if (url.pathname.startsWith("/api/")) {
       if (url.pathname === "/api/quiz-event-audio" && request.method === "GET" && env.EVENT_CLIPS) {
         const sample = await storedEventAudio(env.EVENT_CLIPS,url,request);

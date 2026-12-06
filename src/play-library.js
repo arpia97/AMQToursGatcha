@@ -76,6 +76,14 @@ export class PlayLibrary {
     const occurrenceAnime=new Map(), linkedAnime=new Map(), animeLabels=new Map();
     for(const [ann,[myanimelist,anilist]] of Object.entries(master.animeLinks||{}))linkedAnime.set(Number(ann),{myanimelist,anilist});
     const extras=new Map(), officialById=new Map(), amqOccurrences=[];
+    const catalogueOnly=[], catalogueDubs=new Map();
+    function recordDub(row,source) {
+      if(!row.title)return;
+      const key=JSON.stringify([row.annId||row.sourceIds?.annIds?.[0],songTypeKey(row.type),fileKey(row.audio)||row.annSongId||[row.title,row.artist]]);
+      const entry=catalogueDubs.get(key);
+      if(entry){entry.sources.add(source);if(source==='Published Quiz')entry.quiz=row;return;}
+      catalogueDubs.set(key,{row,sources:new Set([source]),quiz:source==='Published Quiz'?row:null});
+    }
     const dubSheet = new Set();
     for (const id of dubAnnIds) dubSheet.add(master.keys['n:'+id]);
     for (const id of dubAmqIds) dubSheet.add(master.keys['a:'+id]);
@@ -113,12 +121,12 @@ export class PlayLibrary {
       for(const row of Object.values(rows)){
         const sheetId=bestMasterRecord(master,[row]),quizId=bestMasterRecord(quizzes,[row]);
         const record=inventory.addAmqPlus(row,sheetId,quizId);
-        if(isDubRecording(row))continue;
+        if(isDubRecording(row)){recordDub(row,'AMQ+');continue;}
         if(row.title)songs.add(row.title);
         if(row.artist)artists.add(row.artist);
         for(const name of row.artistNames||[])artists.add(name);
         amqOccurrences.push({record,difficulty:row.difficulty,amqSongId:row.amqSongId,annSongId:row.annSongId,annId:row.annId,type:row.type,
-          audio:row.audio,title:row.title,...recordingTitles(row),artist:row.artist,titles:row.titles,linkedIds:row.linkedIds});
+          audio:row.audio,title:row.title,...recordingTitles(row),artist:row.artist,artistNames:row.artistNames,titles:row.titles,linkedIds:row.linkedIds});
       }
       catalogBuild.done++;
     }
@@ -131,6 +139,7 @@ export class PlayLibrary {
       if(row.titleEnglish)group.titleEnglish||=row.titleEnglish;
       if(row.titleRomaji)group.titleRomaji||=row.titleRomaji;
       group.amqArtist||=row.artist;
+      if(row.artistNames?.length&&!group.artistNames)group.artistNames=row.artistNames;
       for(const title of row.titles||[])group.amqTitles.push(title);
       const url=playAudioSource(row.audio);
       if(url&&!dubAudio(url))group.audio.push(url);
@@ -152,7 +161,7 @@ export class PlayLibrary {
     }
     for(const id of new Set(quizzes.recordingIds)){
       const quiz=quizzes.rows[id];
-      if(isDubRecording(quiz))continue;
+      if(isDubRecording(quiz)){recordDub(quiz,'Published Quiz');continue;}
       const ann=quiz.sourceIds?.annSongIds?.[0],amq=quiz.sourceIds?.amqSongIds?.[0];
       const last=officialById.get('n:'+ann)||officialById.get('a:'+amq);
       addSource(inventory.quiz(id),{...last,...quiz,amqSongId:amq??last?.amqSongId,type:quiz.type||last?.type,
@@ -160,7 +169,7 @@ export class PlayLibrary {
     }
     for(const [id,record] of master.records.entries()){
       const row=sheetRecording(master,id)||{titles:record.slice(1)};
-      if(dubSheet.has(id)||isDubRecording(row))continue;
+      if(dubSheet.has(id)||isDubRecording(row)){recordDub(row,'Google Sheets');continue;}
       const url=playAudioSource(row.audio);
       if(url&&!unavailableQuizAudio(url))groupFor(inventory.sheet(id)).quizClips.push({audio:url,type:row.type,source:'sheet'});
       addSource(inventory.sheet(id),row,id,'sheetId',master);
@@ -193,12 +202,22 @@ export class PlayLibrary {
         const url=playAudioSource(link);
         if(url&&!unavailableQuizAudio(url)&&!dubAudio(url)&&!audio.has(audioFilename(url)))audio.set(audioFilename(url),url);
       }
-      if(!titles.length||!audio.size||!(title||group.amqTitle)||!(performer||group.amqArtist))continue;
+      const primary=audio.values().next().value;
+      const recordingSource=!primary?null:primary===playAudioSource(quiz?.audio)?'Published Quiz':
+        primary===playAudioSource(sheet?.audio)?'Google Sheets':group.quizClips.some(c=>c.source==='amq'&&c.audio===primary)?'AMQ+':
+        group.quizClips.some(c=>c.source==='sheet'&&c.audio===primary)?'Google Sheets':'Published Quiz';
+      const info={quiz,sheet,titles,...recordingTitles(group),amqId:group.amqId,amqTitle:group.amqTitle,amqArtist:group.amqArtist,
+        hasAmqPlus:!!group.hasAmqPlus,registered:!!registered,recordingSource,artistNames:group.artistNames,
+        multipleAnime:group.ngmc.some(row=>row.annId!==group.ngmc[0].annId)};
+      if(!titles.length||!audio.size||!(title||group.amqTitle)||!(performer||group.amqArtist)){
+        if(title||group.amqTitle||performer||group.amqArtist||titles.length)catalogueOnly.push({info,ids:group.ids,placements:group.ngmc,audio:primary});
+        continue;
+      }
       if(registered)registeredMatches++;
       const [source,...mirrors]=audio.values(),groupId=groups.length;
       typeQuizClips.push(group.quizClips);
       groups.push(group.ids);sources.push(source);alternates.push(mirrors);
-      preferred.push({quiz,sheet,titles,...recordingTitles(group),amqId:group.amqId,amqTitle:group.amqTitle,amqArtist:group.amqArtist});
+      preferred.push(info);
       // A single occurrence can use the preferred catalog's type. Shared tracks
       // keep the individual type for each anime and use (for example OP and ED).
       const first=group.ngmc[0];
@@ -217,7 +236,7 @@ export class PlayLibrary {
     const coverage={playableRecordings:groups.length,sheetAdded,quizAdded,seedArtistNames:creditedNames.length};
     const counts=inventory.counts();
     if(registrations)Object.assign(counts,{registeredAnswers:registrations.rows.size,registeredMatches});
-    return {version,inventory:counts,artist,extras,ngmcRows,occurrenceAnime,linkedAnime,animeLabels,alternates,sources,preferred,groups,typeQuizClips,
+    return {version,inventory:counts,artist,extras,ngmcRows,occurrenceAnime,linkedAnime,animeLabels,alternates,sources,preferred,groups,typeQuizClips,catalogueOnly,catalogueDubs,
       catalog:{version,coverage,anime:[...anime].sort(),artist:[...artists].sort(),song:[...songs].sort()}};
   }
   async songTypeQuiz(id){

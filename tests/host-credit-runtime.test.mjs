@@ -171,6 +171,12 @@ test("live Worker routes protect credit previews/deductions, preserve earned cre
   assert.deepEqual(await (await makerRead("console-access")).json(), {role:"Quiz Maker"});
   assert.equal((await read()).role, "Quiz Maker");
   assert.equal((await makerRead("rhythm")).status,403);
+  const catalogueUrl='http://game/api/host/play-song-catalogue';
+  assert.equal((await mf.dispatchFetch(catalogueUrl)).status,401);
+  assert.equal((await makerRead('play-song-catalogue')).status,403);
+  assert.equal((await mf.dispatchFetch(catalogueUrl,{headers:host})).status,403);
+  // This isolated worker has no library binding. Only the delegated host reaches it.
+  assert.equal((await mf.dispatchFetch(catalogueUrl,{headers:{Cookie:hostCookie}})).status,503);
   const boardPath='rhythm-leaderboard?song='+song.id+'&difficulty='+song.charts[0].difficulty;
   assert.equal((await makerRead(boardPath)).status,403);
   const boardRead=await mf.dispatchFetch('http://game/api/host/'+boardPath,{headers:{Cookie:hostCookie}});

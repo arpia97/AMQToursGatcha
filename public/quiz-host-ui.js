@@ -29,12 +29,9 @@ function quizPicker(quizzes, e, selected, query) {
     <button type="button" class="button secondary" data-new-quiz>New Quiz ＋</button>
   </div>`;
 }
-const titleSources = new Map([
-  ["amq-export", "AMQ JSON"], ["saved-amq-export", "AMQ JSON"],
-  ["amq-master-sheet", "Google Sheets"], ["amq-plus", "AMQ+"],
-]);
+import {quizTitleSource} from './quiz-title-source.js';
 function answerSourceBadge(song) {
-  const label = titleSources.get(song.answerSource) || "Unverified";
+  const label = quizTitleSource(song.answerSource);
   const caution = label === "AMQ+" || label === "Unverified";
   return `<small class="quiz-answer-source${caution ? " caution" : ""}" aria-label="Alternative title source: ${label}">${label}</small>`;
 }

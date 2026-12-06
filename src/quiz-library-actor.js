@@ -1,7 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
-import { QuizLibraryCore } from "./quiz-library.js";
+import { QuizLibraryCore,libraryJSON } from "./quiz-library.js";
 import { PlayLibrary } from './play-library.js';
 import { SongbookCatalog } from './songbook-catalog.js';
+import { HostSongCatalogue } from './host-song-catalogue.js';
 import {PlayAnswerRegistry} from './play-answer-registry.js';
 import {PlayLinkAudit,auditInventory} from './play-link-audit.js';
 import {libraryCoverage,missingSongList} from './official-song-coverage.js';
@@ -106,6 +107,14 @@ export class QuizLibrary extends DurableObject {
       if (raw.length > (path==='/songbook' ? 8000000 : path==='/play-register-amq' ? 5000000 : 1000000))
         return new Response("Request Too Large", { status: 413 });
       const body = JSON.parse(raw);
+      if(path==='/host-song-catalogue'){
+        const data=await this.play.load();
+        if(!data.hostCatalogue){
+          const [studio,credits]=await Promise.all([this.play.studioInfo(),this.core.assets.fetch(new Request('https://quiz-assets.invalid/quiz-library/host-song-credits.json')).then(r=>libraryJSON(r,3000000))]);
+          data.hostCatalogue??=new HostSongCatalogue(data,studio,credits);
+        }
+        return Response.json(data.hostCatalogue.search(body));
+      }
       if(path==='/play-link-audit'){
         const audit=this.linkAudit();
         if(body.action==='start'){

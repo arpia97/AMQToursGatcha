@@ -11,7 +11,7 @@ import { cardSizeControl, installCardSize } from "../card-preferences.js";
 import {playPools} from '../play-pool.js';
 import {DUEL_FORMAT, ONE_TEAM_FORMAT, lobbyGameMode, queueMode as modeForQueue} from '../play-mode-rules.js';
 import {ARENA_FORMAT} from '../play-arena-config.js';
-import { PLAY_MODES, playPage, playRoute, playHref, playQuizHref } from "../play-navigation.js";
+import { PLAY_MODES, playPage, playRoute, playHref, playQuizHref } from "../play-navigation.js?v=song-catalogue";
 import { loadOnce, loadStylesheet } from "../route-resources.js";
 import { loadQuizTitleDisplay, quizAnimeTitle } from "../quiz-title-display.js";
 import { readApiResponse } from "../api-response.js";
@@ -94,6 +94,7 @@ function header() {
   const canSeeRhythm=Boolean(state.me?.is_admin);
   if (Boolean(document.querySelector('#play-nav [data-play-mode="winter-jam"]'))!==canSeeRhythm) nav();
   if(rhythmView && !canSeeRhythm) void openMode('overview');
+  if(mode==='song-catalogue'&&closeConsole&&!canSeeRhythm) void openMode('overview');
   syncStreakCalendar();
   accountMenu.sync();
   for(const link of document.querySelectorAll('[data-host-page]'))link.hidden=!state.me?.is_admin;
@@ -250,7 +251,7 @@ function showQueue(status){
   clearInterval(queueTimer);
   if(!format){
     if(wasQueued&&!multiplayerRoot.isConnected)queueMicrotask(()=>{
-      if(!songArtist?.waiting()&&!multiplayerRoot.isConnected&&(mode==='quiz'||mode==='rankings'||mode==='host'||mode==='custom-lobby'||mode==='winter-jam'))songArtist?.leave();
+      if(!songArtist?.waiting()&&!multiplayerRoot.isConnected&&['quiz','rankings','host','custom-lobby','winter-jam','song-catalogue'].includes(mode))songArtist?.leave();
     });
     return;
   }
@@ -356,7 +357,7 @@ function createQuizController(createQuizUI) {
 }
 function nav() {
   document.title = playPage(mode).name + " · AMQ Tours Play";
-  document.body.classList.toggle("play-viewport", !["quiz","rankings","host"].includes(mode));
+  document.body.classList.toggle("play-viewport", !["quiz","rankings","host","song-catalogue"].includes(mode));
   $('.play-live').hidden=mode==='overview'||mode==='host';
   const link = (item, compact = false) => '<a href="' + playHref(item.id) + '" data-play-mode="' + item.id + '"' +
     (mode === item.id ? ' aria-current="page"' : '') + ' aria-label="' + item.name + '">' + icon(item.icon) +
@@ -418,8 +419,18 @@ async function openMode(id, push = true, createLobby = false) {
   if(id!=='rankings'||!$('#ranking-results'))
     $("#main").innerHTML = '<p class="loading">' + (id === "host" ? "Loading Host Console…" : id === "quiz" ? "Loading Quizzes…" : id==="rankings"?"Loading Rankings…":id==='overview'?'Loading Overview…':id==='winter-jam'?'Loading…':id==='custom-lobby'?'Loading lobbies…':"Loading Matchmaking…") + '</p>';
   try {
-    if(['overview','rankings','quiz','host','custom-lobby','winter-jam'].includes(id))resumeBackgroundQueue(version).catch(fail);
-    if(id==='winter-jam'){
+    if(['overview','rankings','quiz','host','custom-lobby','winter-jam','song-catalogue'].includes(id))resumeBackgroundQueue(version).catch(fail);
+    if(id==='song-catalogue'){
+      $('#main').innerHTML='<p class="loading">Loading Song Catalogue…</p>';
+      await accountReady;
+      if(version!==viewVersion)return;
+      if(!state.me?.is_admin){
+        history.replaceState(null,'',playHref('overview'));
+        return openMode('overview',false);
+      }
+      const [{mountSongCatalogue}]=await Promise.all([import('../play-song-catalogue.js'),loadStylesheet(new URL('../play-song-catalogue.css',import.meta.url))]);
+      if(version===viewVersion&&state.me?.is_admin)closeConsole=mountSongCatalogue($('#main'),api,escape);
+    } else if(id==='winter-jam'){
       await accountReady;
       if(version!==viewVersion)return;
       if(!state.me?.is_admin){
