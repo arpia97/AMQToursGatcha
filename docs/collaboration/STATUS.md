@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Manual quiz results and faster answer confirmation
+
+Runtime `5ec77d9` deployed in Worker `979ce58d-beed-47dc-a0f9-351b0349757a`. This supersedes the auto-advance release below. A lock opens a pending result with the submitted guess immediately. The server grades that round, and Next Song remains a separate player action. Locally playing audio can submit while the readiness reply is in flight. If the messages arrive out of order, the client retries the original guess with its original receipt key. A delayed lock reply can also be recovered from the server's saved result.
+
+All 803 tests, syntax checks and the dry build passed. Chrome with delayed local readiness and answer replies verified the pending panel, authoritative reveal and manual Next. Both live entry points served the tested quiz script and CSS.
+
 ## Quiz answer handoff
 
 Runtime `9915f6e` deployed to Worker `f62ab386-3cb9-46bf-b0f7-441ed6cd541e`. Auto-advance defaults on and remembers the player's preference. Regular quiz answers can grade and advance in one durable move. Year and Song Type can start the next buffered sample during the previous lock and preserve the active input on confirmation. Protected draws retain their shuffled pool and reveal the next recording after the lock. Sudden Death, final settlement and link-match review use server-graded answers. The final displayed timer freezes at submission and official times use server receipt.
