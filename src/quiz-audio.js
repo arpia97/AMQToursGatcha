@@ -1,6 +1,6 @@
 import { validQuizAudio } from "../public/quiz-rules.js";
 const MAX_BATCH = 8;
-const safeAudio = (value) => {
+export const safeAudio = (value) => {
   const audio = validQuizAudio(value);
   if (!audio) return null;
   const host = new URL(audio).hostname.toLowerCase();

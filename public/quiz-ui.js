@@ -14,7 +14,7 @@ import {
   quizAudioMirrors,
   createQuizAudioCache,
   createRollingQuizAudio,
-} from "./quiz-audio-cache.js?v=competitive-pool";
+} from "./quiz-audio-cache.js?v=quiz-pool-ids";
 import { quizDuration } from "./quiz-time.js";
 import { YEAR_QUIZ_LENGTH, quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js";
 import { quizAnswerOptions } from "./quiz-autocomplete.js";
@@ -329,7 +329,7 @@ export function createQuizUI({
     let src;
     try {
       src =
-        cachedAudio(run.nextPoolAudio || run.nextAudio) ||
+        (run.nextPoolAudio && cachedAudio(run.nextPoolAudio)) || cachedAudio(run.nextAudio) ||
         quizAudioUrl(run.nextAudio, server);
     } catch {
       return;
@@ -510,7 +510,7 @@ export function createQuizUI({
       onRender();
       try {
         const manifest = await call(
-          "quiz-audio?quiz=" + encodeURIComponent(selected) + "&pool=1" + (action==="quiz-restart" && run ? "&restart="+encodeURIComponent(run.id) : ""),
+          "quiz-audio?quiz=" + encodeURIComponent(selected) + "&pool=2" + (action==="quiz-restart" && run ? "&restart="+encodeURIComponent(run.id) : ""),
         );
         if (manifest.version !== q.updated)
           throw Error(
@@ -518,6 +518,7 @@ export function createQuizUI({
           );
         preparedDraw = manifest.draw;
         await cache.prepare(manifest.pool || manifest.audio, server, {
+          quiz:selected,
           tags:manifest.tags,
           signal: controller.signal,
           onProgress: (p) => {
@@ -1671,7 +1672,7 @@ export function createQuizUI({
     }
     if(run.audioWindow)rolling.update(run.id,server,run.audioWindow);
     const mirrors = sources || quizAudioMirrors(run.audio, server);
-    const first = prefetched?.element.src || (!direct && cachedAudio(run.poolAudio || run.audio)) || mirrors[0];
+    const first = prefetched?.element.src || (!direct && ((run.poolAudio && cachedAudio(run.poolAudio)) || cachedAudio(run.audio))) || mirrors[0];
     const remaining = mirrors.filter(url => url !== first);
     // A recording on a single host still gets one fresh decoder after a transient error.
     if (!sources && !remaining.length) remaining.push(first);

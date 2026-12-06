@@ -696,10 +696,10 @@ export class Quiz {
       const saved=this.e.one("SELECT draw FROM quiz_preloads WHERE player=? AND quiz=? AND version=? AND previous=?",player,id,q.updated,previous);
       if (saved) draw=JSON.parse(saved.draw);
       else draw = this.draw(q,restart ? current : null);
-      const addPool = pool && !draw.poolPrepared;
+      const addPool = pool && draw.poolPrepared !== 2;
       if (addPool) {
-        for (const song of draw.songs) song.poolAudio = pool.bySource.get(song.audio) || song.audio;
-        draw.poolPrepared = true;
+        for (const song of draw.songs) song.poolAudio = pool.bySource.get(song.audio);
+        draw.poolPrepared = 2;
       }
       if (!saved || addPool) {
         this.e.run("INSERT OR REPLACE INTO quiz_preloads VALUES(?,?,?,?,?,?)",player,id,q.updated,previous,now,JSON.stringify(draw));
@@ -712,7 +712,7 @@ export class Quiz {
       [slots[i], slots[j]] = [slots[j], slots[i]];
     }
     const manifest = { version:q.updated, draw:draw.id, audio:slots.map(i => quizTrack(draw,i)) };
-    if (pool && draw.poolPrepared) return {...manifest,pool:pool.urls};
+    if (pool && draw.poolPrepared === 2) return {...manifest,pool:pool.ids};
     if (!cacheTags || !draw.integrity) return manifest;
     return cacheTags(slots.map(i => [q.id,draw.songs[i].audio,i===draw.integrity.index ? draw.integrity.audio : draw.songs[i].audio]))
       .then(tags => ({...manifest,tags}));

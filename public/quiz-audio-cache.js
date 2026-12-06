@@ -15,15 +15,20 @@ export function quizAudioMirrors(source, server) {
   return [...new Set([server, ...QUIZ_SERVERS].map(region => quizAudioUrl(source, region)))];
 }
 
-async function downloadAudio(url, server, fetcher, signal, priority) {
+const poolId = /^[a-f0-9]{32}$/;
+async function downloadAudio(url, server, fetcher, signal, priority, quiz) {
   let failure;
-  for (const mirror of quizAudioMirrors(url, server)) {
+  const privatePool = poolId.test(url);
+  const mirrors = privatePool ? [...new Set([server,...QUIZ_SERVERS])] : quizAudioMirrors(url, server);
+  for (const mirror of mirrors) {
     signal?.throwIfAborted();
     try {
       const timeout = AbortSignal.timeout(30000);
-      const response = await fetcher(mirror, {
+      const address = privatePool ? new URL("api/quiz-pool?quiz="+encodeURIComponent(quiz),import.meta.url).href : mirror;
+      const response = await fetcher(address, {
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        priority, credentials: isQuizTrack(new URL(mirror)) ? "same-origin" : "omit", referrerPolicy: "no-referrer", cache: "no-store",
+        priority, credentials: privatePool || isQuizTrack(new URL(address)) ? "same-origin" : "omit", referrerPolicy: "no-referrer", cache: "no-store",
+        ...(privatePool ? {headers:{"X-Quiz-Recording":url,"X-Quiz-Region":mirror}} : {}),
       });
       if (!response.ok) {
         await response.body?.cancel();
@@ -51,6 +56,7 @@ export function createQuizAudioCache({
 } = {}) {
   const files = new Map();
   function cacheKey(source, server) {
+    if (poolId.test(source)) return source;
     const url = new URL(quizAudioUrl(source, server));
     // Pool handles identify the same recording on every regional mirror.
     if (isQuizTrack(url) && url.searchParams.get("pool")==="1") url.searchParams.delete("region");
@@ -64,7 +70,7 @@ export function createQuizAudioCache({
       for (const f of files.values()) revokeUrl(f.url);
       files.clear();
     },
-    async prepare(sources, server, { signal, priority, tags, onProgress = () => {} } = {}) {
+    async prepare(sources, server, { signal, priority, tags, quiz, onProgress = () => {} } = {}) {
       const urls = [...new Set(sources.map((s) => cacheKey(s, server)))];
       const keep = new Set(urls);
       const tagsByUrl = new Map();
@@ -82,7 +88,7 @@ export function createQuizAudioCache({
         });
       }
       for (const [key,file] of files) {
-        if (!keep.has(key) && isQuizTrack(new URL(key))) { revokeUrl(file.url); files.delete(key); }
+        if (!keep.has(key) && (poolId.test(key) || isQuizTrack(new URL(key)))) { revokeUrl(file.url); files.delete(key); }
       }
       let cursor = 0,
         loaded = urls.filter((u) => files.has(u)).length,
@@ -96,7 +102,7 @@ export function createQuizAudioCache({
           const url = urls[cursor++];
           if (files.has(url)) continue;
           try {
-            const blob = await downloadAudio(url, server, fetcher, signal, priority);
+            const blob = await downloadAudio(url, server, fetcher, signal, priority, quiz);
             signal?.throwIfAborted();
             // These are validated MP3 sources. Generic/legacy MIME headers
             // must not become an unsupported blob source in Firefox.

@@ -1,4 +1,5 @@
 import { animeGradingKey } from './anime-grading.js';
+import { safeAudio } from './quiz-audio.js';
 import { quizRecordingKey } from '../public/quiz-rules.js';
 
 const amqTrack = /^https:\/\/(?:eu|nae|naw)dist\.animemusicquiz\.com\/([a-z0-9_-]+\.mp3)$/i;
@@ -39,18 +40,36 @@ export async function quizCacheTags(secret, pairs) {
   }));
 }
 
-// Pool addresses are scoped to the account and contain no AMQ filename or song-list index.
+// These account-scoped cache IDs are never media URLs.
 export async function buildQuizAudioPool(secret, player, quiz, version, sources) {
-  const amq = sources.filter(source => filename(source));
-  const tags = await quizCacheTags(secret, amq.map(source => ['pool',player,quiz,source]));
+  const tags = await quizCacheTags(secret, sources.map(source => ['pool',player,quiz,source]));
   const byTag = new Map(), bySource = new Map();
-  amq.forEach((source,i) => {
+  sources.forEach((source,i) => {
     byTag.set(tags[i],source);
-    bySource.set(source,'api/quiz-media/'+tags[i]+'.mp3?quiz='+encodeURIComponent(quiz)+'&pool=1');
+    bySource.set(source,tags[i]);
   });
   // Sorting opaque IDs prevents the preload order from mirroring the public song list.
-  const urls = sources.map(source => bySource.get(source) || source).sort();
-  return { version, urls, bySource, byTag };
+  return { version, ids:tags.sort(), bySource, byTag };
+}
+
+export async function streamPoolRecording(source, region, request, fetcher = fetch) {
+  if (filename(source)) return streamQuizTrack(source,region,request,fetcher);
+  // Only host-registered public MP3s reach this path. Revalidate every redirect
+  // and never forward the session or the private pool headers to a media host.
+  let url = safeAudio(source);
+  for (let attempt = 0; url && attempt < 4; attempt++) {
+    const upstream = await fetcher(url,{redirect:'manual',signal:request.signal});
+    const type = upstream.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase();
+    if (upstream.status === 200 && (!type || type.startsWith('audio/') ||
+        ['application/octet-stream','binary/octet-stream','application/mp3'].includes(type))) {
+      return new Response(upstream.body,{headers:{'Content-Type':'audio/mpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+    }
+    await upstream.body?.cancel();
+    const location = upstream.headers.get('Location');
+    if (![301,302,303,307,308].includes(upstream.status) || !location) break;
+    url = safeAudio(new URL(location,url).href);
+  }
+  return new Response(null,{status:502});
 }
 
 export async function streamQuizTrack(source, region, request, fetcher = fetch) {
