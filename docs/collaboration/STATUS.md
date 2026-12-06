@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Quiz answer handoff
+
+Runtime `9915f6e` deployed to Worker `f62ab386-3cb9-46bf-b0f7-441ed6cd541e`. Auto-advance defaults on and remembers the player's preference. Regular quiz answers can grade and advance in one durable move. Year and Song Type can start the next buffered sample during the previous lock and preserve the active input on confirmation. Protected draws retain their shuffled pool and reveal the next recording after the lock. Sudden Death, final settlement and link-match review use server-graded answers. The final displayed timer freezes at submission and official times use server receipt.
+
+All 803 tests, syntax checks and the dry build passed. In a local Chrome fixture the next buffered sample played within 22 ms of submission with the previous answer response held for over 600 ms. The input and its draft survived confirmation. Live Play and Gacha entry points loaded the tested quiz module. Production verification was read-only.
+
 ## Quiz results leaderboard
 
 Runtime `05673e3` deployed to Worker `4c6c35fe-1538-4158-87a4-b73ce0de2e88`. Published quiz results restore the desktop sidebar and fetch fresh standings after completion. All 54 quiz UI tests, syntax checks and the dry-run build passed. Browser checks confirmed the desktop placement at 1440 px and the mobile leaderboard button at 390 px. Live Gacha and Play quiz scripts matched the tested build.
