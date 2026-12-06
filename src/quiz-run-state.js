@@ -55,7 +55,7 @@ export function quizRunView(q, run, now, includeProgress = false) {
     // Once the current song is revealed, the client may buffer the next
     // song's audio so moving on does not wait for a fresh download. The
     // scored clock still starts only when the server records readiness.
-    upcoming = answer ? run.songs[run.index + 1] : null,
+    upcoming = answer && (!run.suddenDeath || answer.correct) ? run.songs[run.index + 1] : null,
     submitted = run.answers.slice(0, run.index + (answer ? 1 : 0));
   return {
     now,
@@ -73,6 +73,10 @@ export function quizRunView(q, run, now, includeProgress = false) {
         progressDetails: submitted.map((a, index) => a ? revealedSong(run.songs[index], a, index) : null),
       } : {}),
       finished: false,
+      canAdvanceOnAnswer: true,
+      ...(run.lastAutoAdvance === run.index && run.index > 0 ? {
+        previousReveal: revealedSong(run.songs[run.index-1], run.answers[run.index-1], run.index-1),
+      } : {}),
       startedAt: run.startedAt ?? null,
       timingPending: run.clockFromAudio === true && run.startedAt == null,
       elapsedMs: quizElapsed(run.startedAt, run.completedAt ?? now),
@@ -103,12 +107,14 @@ export function quizRunView(q, run, now, includeProgress = false) {
   };
 }
 
-export function advanceQuizRun(run, action, b, now, arrival = now) {
+export function advanceQuizRun(run, action, b, now, arrival = now, bufferedWindow = false) {
   if (!run || run.finished || run.id !== b.run || run.index !== b.index)
     reject("The question changed. Refresh the quiz.");
   if (action === "quiz-ready") {
     if (!run.answers[run.index] && run.timing?.index !== run.index) {
-      const startsAt = now + (b.playbackStarted !== true && run.index === 0 && !run.skipStartCountdown ? QUIZ_LEAD_IN_MS : 0);
+      const continuous = bufferedWindow && b.continuous === true && run.bufferedRound === run.index;
+      const startsAt = continuous ? run.answers[run.index-1].receivedAt :
+        now + (b.playbackStarted !== true && run.index === 0 && !run.skipStartCountdown ? QUIZ_LEAD_IN_MS : 0);
       run.timing = { index: run.index, startsAt, endsAt: startsAt + QUIZ_SONG_MS };
       if ((run.fast || run.clockFromAudio) && run.startedAt == null) run.startedAt = startsAt;
     }
@@ -134,6 +140,11 @@ export function advanceQuizRun(run, action, b, now, arrival = now) {
     if (run.index === run.songs.length-1) {
       run.completedAt = receivedAt;
       run.durationMs = quizElapsed(run.startedAt, receivedAt);
+    } else if (b.advance === true && (!run.suddenDeath || run.answers[run.index].correct)) {
+      run.index++;
+      run.lastAutoAdvance = run.index;
+      run.bufferedRound = bufferedWindow && !run.suddenDeath && b.bufferedNext === true ? run.index : null;
+      run.timing = null;
     }
     return;
   }

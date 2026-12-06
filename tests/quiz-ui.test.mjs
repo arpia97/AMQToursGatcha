@@ -26,6 +26,8 @@ function fixture(
     transitions = false,
     prefetch = false,
     fastSession = false,
+    instantWindow = false,
+    lastSong = false,
     yearTab = false,
     history = [],
     hotkeys = {},
@@ -168,7 +170,10 @@ function fixture(
         id: "run",
         ...(fastSession ? {transport:"session"} : {}),
         startedAt: now,
-        index: 0,
+        index: lastSong ? 19 : 0,
+        ...(instantWindow ? {canAdvanceOnAnswer:true,bufferSample:0.25,
+          audioWindow:[firstAudio,"data:audio/mpeg;base64,AA=="]} : {}),
+        ...(lastSong ? {canAdvanceOnAnswer:true} : {}),
         score: 0,
         preview: !published,
         playbackLeadMs: 2000,
@@ -239,6 +244,11 @@ function fixture(
             }
           : {}),
       };
+    if(path==="quiz-answer" && b.advance && run.index<19) {
+      run={...run,previousReveal:{index:run.index,correct:run.correct,submittedAnswer:b.answer,anime:run.answer},
+        results:[run.correct],index:run.index+1,answered:false,startsAt:null,endsAt:null,
+        audio:run.audioWindow?.[1] || firstAudio,audioWindow:[],bufferSample:undefined,playbackLeadMs:0};
+    }
     if (path === "quiz-answer" && loseAnswerResponse) {
       loseAnswerResponse = false;
       throw Object.assign(Error("The response was lost"), { retryable: true });
@@ -1583,6 +1593,50 @@ test("delayed quiz responses and device clock changes do not make the countdown 
   assert.equal(f.calls.filter(c => c.path === "quiz-answer").length, 1);
 });
 
+
+test("a buffered song plays while the previous lock is pending and a quick second answer stays on its round",async t=>{
+  const f=fixture(t,{transitions:true,instantWindow:true});
+  await f.start();
+  await f.advance(2000);
+  for(let i=0;f.audios.length<2 && i<50;i++) await new Promise(resolve=>setTimeout(resolve,5));
+  const next=f.audios[1];
+  assert.ok(next);
+  await next.emit("loadedmetadata");
+  await next.emit("canplay");
+  const gate=f.hold("quiz-answer-reply");
+  const submit=value=>f.ui.submit({elements:{answer:{value}}});
+  await submit("  ");
+  assert.equal(f.calls.filter(c=>c.path==="quiz-answer").length,0);
+  const saving=submit("First");
+  await flush();
+  assert.equal(next.plays,1);
+  assert.equal(f.calls.filter(c=>c.path==="quiz-ready").length,1,"wait for previous lock before saving readiness");
+  assert.equal(f.node("quiz-answer").disabled,false);
+  await submit("Second");
+  await submit("Ignored");
+  gate.release();
+  await saving;
+  await flush();
+  assert.deepEqual(f.calls.filter(c=>c.path==="quiz-answer").map(c=>[c.b.index,c.b.answer]),[[0,"First"],[1,"Second"]]);
+  assert.ok(f.calls.some(c=>c.path==="quiz-ready" && c.b.index===1 && c.b.continuous));
+  assert.equal(f.calls.some(c=>c.path==="quiz-next"),false);
+});
+
+test("the displayed finish clock freezes on the last lock while settlement waits for confirmation",async t=>{
+  const f=fixture(t,{transitions:true,lastSong:true});
+  await f.start();
+  await f.advance(2000);
+  f.finishNext();
+  const gate=f.hold("quiz-answer-reply");
+  const saving=f.ui.submit({elements:{answer:{value:"Final"}}});
+  const atLock=f.node("quiz-elapsed").textContent;
+  await f.advance(4000);
+  assert.equal(f.node("quiz-elapsed").textContent,atLock);
+  assert.equal(f.calls.some(c=>c.path==="quiz-next"),false);
+  gate.release();
+  await saving;
+  assert.equal(f.calls.filter(c=>c.path==="quiz-next").length,1);
+});
 
 test("fast session starts buffered next audio before acknowledgment without replacing the input on confirmation", async t => {
   const f=fixture(t,{transitions:true,prefetch:true,fastSession:true});
