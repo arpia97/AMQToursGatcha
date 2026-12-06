@@ -13,6 +13,12 @@ import {
   pickemRounds,
   swissRound,
 } from "../public/pickem-formats.js";
+
+// One-off participation prize for the December 6 "participation credit gambling usual".
+function participationReward(p) {
+  return p.id === 291 && p.event_id === 280 && p.mode === "tour" ? 142 : PICKEM_PARTICIPATION_REWARD;
+}
+
 export class PickemEvents {
   constructor(e) {
     this.e = e;
@@ -101,6 +107,7 @@ export class PickemEvents {
       fail("The team list changed. Reload before posting the winner.", 409);
     if (!pickemTeams(p).includes(b.winner))
       fail("Choose the winning team from this tour.");
+    const participation = participationReward(p);
     for (const v of this.e.all(
       "SELECT player,winner FROM predictions WHERE pickem=?",
       p.id,
@@ -108,10 +115,10 @@ export class PickemEvents {
       if (v.winner === b.winner) {
         if (p.winner_reward)
           this.e.wallet(v.player, p.winner_reward, `Pick’em: ${p.title}`, true);
-      } else if (PICKEM_PARTICIPATION_REWARD > 0) {
+      } else if (participation > 0) {
         this.e.wallet(
           v.player,
-          PICKEM_PARTICIPATION_REWARD,
+          participation,
           `Pick’em participation: ${p.title}`,
           true,
         );
@@ -224,6 +231,7 @@ export class PickemEvents {
       format: event?.format || null,
       matches: matches.map((p) => ({
         ...p,
+        participation_reward: participationReward(p),
         voteSummary: p.hide_votes && !p.settled && p.ends > now
           ? null
           : pickemVoteSummary(p, grouped.get(p.id) || []),

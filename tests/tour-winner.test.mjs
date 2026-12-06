@@ -147,6 +147,27 @@ test("tour settlement pays only the correct winner once and updates winner accur
   assert.equal(after.result_a, null);
   assert.equal(after.result_b, null);
 });
+test("pick’em 291 pays each losing voter 142 once when the winner is declared", (t) => {
+  const f = fixture(t);
+  f.e.host("players", {players:[{id:"r",name:"Third voter"},{id:"s",name:"Nonvoter"}]});
+  f.create();
+  f.e.run("UPDATE sqlite_sequence SET seq=279 WHERE name='pickem_events'");
+  f.e.run("UPDATE sqlite_sequence SET seq=290 WHERE name='pickems'");
+  const p = f.create({winnerReward:2130});
+  assert.equal(p.id,291);
+  assert.equal(f.e.pickemEvents.detail(p.id,null,true).matches[0].participation_reward,142);
+  for(const [id,winner] of [["p","Delta"],["q","Alpha"],["r","Beta"]])
+    f.act(id,{pickem:p.id,winner,expectedTeams:p.teams});
+  const balances=()=>["p","q","r","s"].map(id=>f.e.player(id).balance);
+  const before=balances();
+  f.advance(900000);
+  const result={pickem:p.id,winner:"Delta",expectedTeams:p.teams};
+  f.host("settle",result,"settle-291");
+  f.host("settle",result,"settle-291");
+  assert.throws(()=>f.host("settle",result),/already settled/);
+  assert.deepEqual(balances().map((value,i)=>value-before[i]),[2130,142,142,0]);
+  assert.equal(f.e.pickemEvents.detail(f.create().event_id).matches[0].participation_reward,100);
+});
 test("winner roster edits require reviewed snapshots and clearing consent, preserve picks for reward/name edits and protect paid results", (t) => {
   const f = fixture(t),
     p = f.create();
