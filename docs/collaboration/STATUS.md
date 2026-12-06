@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Host catalogue search routing
+
+Cloudflare recorded the catalogue GET returning 405 from Game version `979ce58d` behind the newer Worker. Runtime `a8fb3c7` deployed as `adbe6c36-e00a-434f-8b22-a2749efa6427`. The Worker checks the signed-in account using the existing console-access route and sends the query directly to the canonical quiz library. The client retries temporary library errors twice.
+
+All 804 tests passed, including delegated-host filters and guest, quiz-maker and bearer-only access checks. Live checks verified the new session guard and retry module. Successful authenticated searches for this routing change were verified locally.
+
 ## Play host song catalogue
 
 Runtime `c736ff4` is live on Worker `a46fbaf3-5157-46b4-869b-d0853b8f7720`. Play hosts can search song appearances, filter recording and answer provenance independently, and expand credits, accepted titles, identifiers and previews. The composer and arranger snapshot uses the same official master revision as Play's artist library. Refresh it with `tools/build-play-artists.mjs`. The public autocomplete endpoint continues to serve independent name lists.
