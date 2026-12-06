@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## 3v3 Song/Artist answer board
+
+Runtime `d91b6b2` is live on Worker `1dc1eae6-31b8-4a9a-b529-3327def5c036`. Both team columns grow to fit all three answer fields. Labels sit beside answers on wide boards and above them on narrow boards.
+
+All 37 focused multiplayer tests and the Worker dry build passed. A local Chromium fixture rendered the guess and reveal states with all six tiles visible at six viewport sizes from 390px to 3840px. The live Play entry module and lazy-loaded stylesheet matched the tested build.
+
 ## Pick’em 291 participation payout
 
 Runtime `5885512` deployed on Worker `005af5c5-faed-4146-87c0-22ede99950c6`. The live detail for tour-winner pick 291, event 280, returned 142 credits for a losing prediction and 2,130 for a winning prediction while awaiting its winner. The host’s ordinary settlement pays the reward. All 805 tests passed, including multiple losing voters, settlement replay and the normal 100-credit payout on other picks.
