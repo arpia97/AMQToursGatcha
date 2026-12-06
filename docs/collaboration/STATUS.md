@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Competitive quiz pool reuse
+
+Runtime `35787eb` deployed to Worker `4495e7f2-9e60-4ab5-a132-02a7d6ba83e0` at 100%. A disposable 21-recording pool downloaded once and served a new 20-song draw with zero further downloads. The test checked playback, a regional mirror change, account-scoped access and owner alert delivery. All 797 tests, syntax checks and the dry-run build passed. Live quiz scripts matched the build and the signed-out private media request returned 401.
+
 ## Earned pack layout
 
 Runtime `722b95b` is live on Worker `2f105d6f-4b23-4c89-a639-acbe12f1de29`. Earned packs use compact wrapping controls and title case in both the shop and sign-in rewards. Chromium verified all three tiers at four sizes, including switching card type, control alignment and overflow. The economy tests, syntax checks and dry-run build passed. The live scripts and stylesheet matched the build.
