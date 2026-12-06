@@ -14,7 +14,17 @@ const require = createRequire(import.meta.url),
   )("miniflare");
 test("live Worker routes protect credit previews/deductions, preserve earned credits and replay deductions once", async (t) => {
   const bundle = await build({
-    entryPoints: [fileURLToPath(new URL("../src/worker.js", import.meta.url))],
+    stdin: {
+      resolveDir:fileURLToPath(new URL("../src/",import.meta.url)),
+      contents:`export {default,Game} from './worker.js';
+        export class CatalogueLibrary {
+          async fetch(req) {
+            if (req.method !== 'POST' || new URL(req.url).pathname !== '/host-song-catalogue') return new Response(null,{status:405});
+            const query=await req.json();
+            return query.q==='old-library' ? new Response('Not Found',{status:404}) : Response.json({items:[],query});
+          }
+        }`,
+    },
     bundle: true,
     write: false,
     format: "esm",
@@ -37,6 +47,7 @@ test("live Worker routes protect credit previews/deductions, preserve earned cre
             },
           },
           exports: {
+            CatalogueLibrary: {type:'durable-object',storage:'sqlite',state:'created'},
             Game: {
               type: "durable-object",
               storage: "sqlite",
@@ -44,6 +55,7 @@ test("live Worker routes protect credit previews/deductions, preserve earned cre
             },
           },
           env: {
+            QUIZ_LIBRARY: {type:'durable-object',worker:'host-credit-test',exportName:'CatalogueLibrary'},
             GAME: {
               type: "durable-object",
               worker: "host-credit-test",
@@ -175,8 +187,12 @@ test("live Worker routes protect credit previews/deductions, preserve earned cre
   assert.equal((await mf.dispatchFetch(catalogueUrl)).status,401);
   assert.equal((await makerRead('play-song-catalogue')).status,403);
   assert.equal((await mf.dispatchFetch(catalogueUrl,{headers:host})).status,403);
-  // This isolated worker has no library binding. Only the delegated host reaches it.
-  assert.equal((await mf.dispatchFetch(catalogueUrl,{headers:{Cookie:hostCookie}})).status,503);
+  // The account actor does not implement a catalogue route. Proxy the search directly after checking its host session.
+  const catalogue=await mf.dispatchFetch(catalogueUrl+'?artist=LiSA&type=OP&page=2',{headers:{Cookie:hostCookie}});
+  assert.equal(catalogue.status,200);
+  assert.equal(catalogue.headers.get('Cache-Control'),'no-store');
+  assert.deepEqual((await catalogue.json()).query,{artist:'LiSA',type:'OP',page:'2'});
+  assert.equal((await mf.dispatchFetch(catalogueUrl+'?q=old-library',{headers:{Cookie:hostCookie}})).status,503);
   const boardPath='rhythm-leaderboard?song='+song.id+'&difficulty='+song.charts[0].difficulty;
   assert.equal((await makerRead(boardPath)).status,403);
   const boardRead=await mf.dispatchFetch('http://game/api/host/'+boardPath,{headers:{Cookie:hostCookie}});

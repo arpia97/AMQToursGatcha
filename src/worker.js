@@ -535,13 +535,6 @@ export class Game extends DurableObject {
         }
       };
       requireHost();
-      if (path === 'host/play-song-catalogue' && !post) {
-        if (!e.adminSession(sessionHash)) fail('A signed-in host account is required.',403);
-        const result = await quizLibraryRequest(this.env,'/host-song-catalogue',Object.fromEntries(url.searchParams));
-        if (!e.adminSession(sessionHash)) fail('Host access is required.',403);
-        if (!result) fail('Song library unavailable.',503);
-        return json(result);
-      }
       if (path === "host/quiz-event" && post) return json(await registerEvent(this.ctx.storage,b));
       const quizEditor = () => hostTokenValid ? "Host API" : e.one(
         "SELECT COALESCE(p.display_name,p.name) AS name FROM sessions s JOIN players p ON p.id=s.player WHERE s.token=?",
@@ -2364,6 +2357,26 @@ export default {
       let forwarded = await registrationForwarding(request, env);
       if (forwarded instanceof Response) return forwarded;
       try {
+        if (url.pathname === '/api/host/play-song-catalogue') {
+          if (request.method !== 'GET') return json({error:'Use GET to search the catalogue.'},405,{Allow:'GET'});
+          const cookie=request.headers.get('Cookie')?.match(/(?:^|;\s*)(amq_session=[a-f0-9]{48})(?:;|$)/)?.[1];
+          if (!cookie) return json({error:'Sign in with your host account to use the catalogue.'},request.headers.has('Authorization')?403:401);
+          // Use the established account route: an active Game actor can still run the previous release.
+          const checkHost=async()=>{
+            const access=await durableRead(env.GAME,new Request(new URL('/api/host/console-access',url),{headers:{Cookie:cookie}}));
+            if (!access.ok) return access;
+            return (await access.json()).role==='Host'?null:json({error:'Host access is required.'},403);
+          };
+          const denied=await checkHost();
+          if (denied) return denied;
+          const result=await quizLibraryResponse(env,'/host-song-catalogue',Object.fromEntries(url.searchParams));
+          if (!result || result.status===404 || result.status===405)
+            return json({error:'The song library is updating. Please retry shortly.',retryable:true},503,{'Retry-After':'3'});
+          if (!result.ok) return json({error:'Song catalogue temporarily unavailable. Please retry.'},result.status);
+          const revoked=await checkHost();
+          if (revoked) return revoked;
+          return new Response(result.body,{headers:{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+        }
         const startRhythm=url.pathname==="/api/host/rhythm-start";
         if (url.pathname === "/api/host/rhythm" || startRhythm) {
           const method=startRhythm?"POST":"GET";

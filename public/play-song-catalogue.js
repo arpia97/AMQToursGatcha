@@ -39,7 +39,7 @@ export function mountSongCatalogue(root,api,escape){
       '<span class="host-song-rate">'+e(r.diff==null?'—':r.diff+'%')+'</span></summary><div class="host-song-details"><dl>'+detail+'</dl>'+
       (r.audio?'<audio controls preload="none" aria-label="Preview '+e(r.title)+'" data-src="'+e(r.audio)+'"></audio>':'')+'</div></details>';
   };
-  async function load(){
+  async function load(attempt=0){
     clearTimeout(timer);
     controller?.abort();
     const active=controller=new AbortController();
@@ -61,6 +61,11 @@ export function mountSongCatalogue(root,api,escape){
         '<p class="host-song-empty">No songs match these filters.</p>';
     }catch(error){
       if(closed||active.signal.aborted)return;
+      if(error.status===503&&attempt<2){
+        total.textContent='Song library temporarily unavailable. Retrying…';
+        timer=setTimeout(()=>load(attempt+1),3000*(attempt+1));
+        return;
+      }
       total.textContent='';
       results.innerHTML='<p role="alert">'+e(error.message||'Could not load the song catalogue.')+'</p><button type="button" class="button secondary" data-retry>Retry</button>';
     }
