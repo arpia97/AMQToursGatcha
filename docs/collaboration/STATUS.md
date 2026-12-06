@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Play host library broken audio links
+
+Runtime `5e0daef` deployed to Worker `72d59418-c73b-4809-8854-0e342375af51`. The host library checks registered Play uploads across Published Quizzes, Sheets and AMQ+ using resumable batches. The report shows source metadata and per-mirror failures, supports search and individual rechecks, and reconciles replaced files on a full scan. Catalogue comparison starts a scan for a new version. All 799 tests, syntax and dry-run build passed. Local browser checks at 390 and 1440 px exercised listing and rechecking. The live console scripts matched the build and the report rejected a signed-out request. Live catalogue results were not inspected.
+
 ## Competitive quiz preload visibility
 
 Runtime `6f91f17` deployed to Worker `de4e5528-e71e-498c-8a65-333bf31e4d7f`. Competitive preload uses account-scoped identifiers and a shared authenticated endpoint. The 21-recording fixture returned exactly 20 named song links, downloaded each recording once, reused every download on restart and regional change, and recorded one owner-only decoy alert. The full suite passed (797 tests), along with syntax checks and the dry-run build. Live Play and Gacha quiz scripts matched the build, and the signed-out preload request returned 401.
