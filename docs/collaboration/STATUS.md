@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Play quiz link-match review
+
+Runtime `d1eabca` deployed to Worker `cc819b89-0e4e-4ce5-9441-a7de159518fb`. The alert list moved from the Gacha quiz console into a restricted Play host tab. The live account database confirmed account 32 has delegated Host access, a hidden Host title and quiz-alert access. The live profile exposed no Host title. The console scripts matched the build and signed-out requests were denied. All 800 tests passed, including owner and delegated review access, denial for other hosts and bearer tokens, and revocation across restart. A local browser verified tab visibility and alert rendering.
+
 ## Play host library broken audio links
 
 Runtime `5e0daef` deployed to Worker `72d59418-c73b-4809-8854-0e342375af51`. The host library checks registered Play uploads across Published Quizzes, Sheets and AMQ+ using resumable batches. The report shows source metadata and per-mirror failures, supports search and individual rechecks, and reconciles replaced files on a full scan. Catalogue comparison starts a scan for a new version. All 799 tests, syntax and dry-run build passed. Local browser checks at 390 and 1440 px exercised listing and rechecking. The live console scripts matched the build and the report rejected a signed-out request. Live catalogue results were not inspected.
