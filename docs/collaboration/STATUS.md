@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Pick’em 291 participation payout
+
+Runtime `5885512` deployed on Worker `005af5c5-faed-4146-87c0-22ede99950c6`. The live detail for tour-winner pick 291, event 280, returned 142 credits for a losing prediction and 2,130 for a winning prediction while awaiting its winner. The host’s ordinary settlement pays the reward. All 805 tests passed, including multiple losing voters, settlement replay and the normal 100-credit payout on other picks.
+
 ## Host catalogue search routing
 
 Cloudflare recorded the catalogue GET returning 405 from Game version `979ce58d` behind the newer Worker. Runtime `a8fb3c7` deployed as `adbe6c36-e00a-434f-8b22-a2749efa6427`. The Worker checks the signed-in account using the existing console-access route and sends the query directly to the canonical quiz library. The client retries temporary library errors twice.
