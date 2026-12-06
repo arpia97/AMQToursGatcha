@@ -93,6 +93,8 @@ export class Engine {
       ["players", "donator_until", "INTEGER NOT NULL DEFAULT 0"],
       ["players", "is_quiz_maker", "INTEGER NOT NULL DEFAULT 0"],
       ["host_access_log", "role", "TEXT NOT NULL DEFAULT 'Host'"],
+      ["host_delegations", "hide_title", "INTEGER NOT NULL DEFAULT 0"],
+      ["host_delegations", "quiz_alerts", "INTEGER NOT NULL DEFAULT 0"],
       ["players", "is_admin", "INTEGER NOT NULL DEFAULT 0"],
       ["players", "access_reset", "INTEGER NOT NULL DEFAULT 0"],
       ["players", "unverified", "INTEGER NOT NULL DEFAULT 0"],
@@ -188,6 +190,16 @@ export class Engine {
         this.run("INSERT INTO settings VALUES ('quiz_maker_roles_v1',1)");
       });
     }
+    if (!this.one("SELECT 1 FROM settings WHERE key='zippy_host_grant_v1'")) {
+      this.tx(()=>{
+        const target=this.one("SELECT id FROM players WHERE id='32' AND lower(COALESCE(display_name,name))='zippy' AND password IS NOT NULL AND account_locked=0 AND unverified=0");
+        if (target) {
+          this.setHostAccess("368",{player:target.id,enabled:true});
+          this.run("UPDATE host_delegations SET hide_title=1,quiz_alerts=1 WHERE player=?",target.id);
+        }
+        this.run("INSERT INTO settings VALUES ('zippy_host_grant_v1',1)");
+      });
+    }
   }
   all(sql, ...args) {
     return this.db(sql, ...args);
@@ -258,7 +270,7 @@ export class Engine {
       quiz_hotkeys: parseQuizHotkeysJSON(p.quiz_hotkeys),
       notice_preferences: JSON.parse(p.notice_preferences),
       notify_friends_quiz: !!p.notify_friends_quiz,
-      role: p.is_admin ? "Host" : p.is_quiz_maker ? "Quiz Maker" : null,
+      role: p.is_admin && !this.one("SELECT 1 FROM host_delegations WHERE player=? AND hide_title=1",id) ? "Host" : p.is_quiz_maker ? "Quiz Maker" : null,
     };
   }
   grantDrawnPack(player, selected, sourceLabel = "Pack") {
@@ -409,7 +421,7 @@ export class Engine {
     this.run("UPDATE players SET is_admin=? WHERE id=?", b.enabled ? 1 : 0, id);
     if (b.enabled)
       this.run(
-        "INSERT OR REPLACE INTO host_delegations(player,granted_by) VALUES(?,'368')",
+        "INSERT OR IGNORE INTO host_delegations(player,granted_by) VALUES(?,'368')",
         id,
       );
     else this.run("DELETE FROM host_delegations WHERE player=?", id);
@@ -1541,7 +1553,7 @@ export class Engine {
   publicRoles() {
     return Object.fromEntries(
       this.all(
-        "SELECT id,'Host' AS role FROM players WHERE is_admin=1 AND (id='368' OR id IN (SELECT player FROM host_delegations)) UNION ALL SELECT id,'Quiz Maker' FROM players WHERE is_quiz_maker=1 AND is_admin=0 UNION ALL SELECT id,'Donator' FROM players WHERE donator_until>0 AND donator_until>? AND is_admin=0 AND is_quiz_maker=0 UNION SELECT p.id,'Donator' FROM paypal_donator_sales s JOIN paypal_donator_links l ON l.ref=s.link JOIN players p ON p.id=l.player WHERE s.revoked=0 AND s.expires>? AND p.is_admin=0 AND p.is_quiz_maker=0 UNION SELECT p.id,'Donator' FROM patreon_links t JOIN players p ON p.id=t.player WHERE t.valid_until>? AND p.is_admin=0 AND p.is_quiz_maker=0",
+        "WITH hidden_hosts AS (SELECT player FROM host_delegations WHERE hide_title=1) SELECT id,'Host' AS role FROM players WHERE is_admin=1 AND (id='368' OR id IN (SELECT player FROM host_delegations)) AND id NOT IN (SELECT player FROM hidden_hosts) UNION ALL SELECT id,'Quiz Maker' FROM players WHERE is_quiz_maker=1 AND is_admin=0 UNION ALL SELECT id,'Donator' FROM players WHERE donator_until>0 AND donator_until>? AND (is_admin=0 OR id IN (SELECT player FROM hidden_hosts)) AND is_quiz_maker=0 UNION SELECT p.id,'Donator' FROM paypal_donator_sales s JOIN paypal_donator_links l ON l.ref=s.link JOIN players p ON p.id=l.player WHERE s.revoked=0 AND s.expires>? AND (p.is_admin=0 OR p.id IN (SELECT player FROM hidden_hosts)) AND p.is_quiz_maker=0 UNION SELECT p.id,'Donator' FROM patreon_links t JOIN players p ON p.id=t.player WHERE t.valid_until>? AND (p.is_admin=0 OR p.id IN (SELECT player FROM hidden_hosts)) AND p.is_quiz_maker=0",
         this.now(),this.now(),this.now(),
       ).map((p) => [p.id, p.role]),
     );

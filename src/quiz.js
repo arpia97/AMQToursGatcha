@@ -603,8 +603,11 @@ export class Quiz {
     if (hit) this.e.run("INSERT OR IGNORE INTO quiz_integrity_alerts VALUES(?,?,?,?,?,?,?,?)",
       hit.run,hit.player,hit.quiz,hit.round,hit.at,hit.answer,hit.decoy,hit.played || "");
   }
-  alerts(player) {
-    if (player !== "368") fail("Owner sign-in required.",403);
+  canReviewAlerts(host) {
+    return host === "368" || !!(host && this.e.one("SELECT 1 FROM host_delegations WHERE player=? AND quiz_alerts=1",host));
+  }
+  alerts(host) {
+    if (!this.canReviewAlerts(host)) fail("Quiz link-match review access required.",403);
     return this.e.all(`SELECT a.round,a.at,a.answer,a.decoy,a.played,COALESCE(p.display_name,p.name,a.player) player,COALESCE(q.name,a.quiz) quiz
       FROM quiz_integrity_alerts a LEFT JOIN players p ON p.id=a.player LEFT JOIN quizzes q ON q.id=a.quiz
       ORDER BY a.at DESC LIMIT 100`);

@@ -203,7 +203,7 @@ test("quiz suggestions support reordered comma names without changing stored ans
     ],
   });
   e.run("UPDATE players SET is_admin=1 WHERE id='p'");
-  e.run("INSERT INTO host_delegations VALUES('p','368')");
+  e.run("INSERT INTO host_delegations(player,granted_by) VALUES('p','368')");
   for (const q of queries) {
     assert.deepEqual(e.quiz.suggestions("names", q, "p").answers, [
       "Iwami, Manaka",

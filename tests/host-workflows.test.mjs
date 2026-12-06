@@ -616,3 +616,21 @@ test("only the two designated hosts convert to Quiz Maker and later role decisio
   const restarted = new Engine(sql, tx);
   assert.deepEqual(restarted.publicRoles(), {"51":"Host", q:"Host"});
 });
+
+test("Zippy receives review access once, with a hidden Host title, and revocation survives restart", t=>{
+  const {e,sql,tx}=fixture(t);
+  e.host("players",{players:[{id:"32",name:"Zippy"}]});
+  e.run("UPDATE players SET password='registered' WHERE id='32'");
+  e.run("DELETE FROM settings WHERE key='zippy_host_grant_v1'");
+  const migrated=new Engine(sql,tx);
+  assert.equal(migrated.account("32").host,true);
+  assert.equal(migrated.quiz.canReviewAlerts("32"),true);
+  assert.equal(migrated.quiz.titleSettings("32").role,null);
+  assert.equal(migrated.publicRoles()["32"],undefined);
+  migrated.setHostAccess("368",{player:"32",enabled:true});
+  assert.equal(migrated.player("32").role,null);
+  migrated.setHostAccess("368",{player:"32",enabled:false});
+  const restarted=new Engine(sql,tx);
+  assert.equal(restarted.account("32").host,false);
+  assert.equal(restarted.quiz.canReviewAlerts("32"),false);
+});

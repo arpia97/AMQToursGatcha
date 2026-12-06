@@ -48,8 +48,12 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
               const e=this.engine;
               e.host("players",{players:[{id:"368",name:"Fixture owner"},{id:"7",name:"Fixture host"}]});
               e.run("UPDATE players SET is_admin=1 WHERE id IN ('7','368')");
-              e.run("INSERT OR IGNORE INTO host_delegations VALUES('7','368')");
-              for(const [id,char] of [["368","a"],["7","b"]]) {
+              e.run("INSERT OR IGNORE INTO host_delegations(player,granted_by) VALUES('7','368')");
+              e.host("players",{players:[{id:"32",name:"Zippy"}]});
+              e.run("UPDATE players SET password='fixture' WHERE id='32'");
+              e.setHostAccess("368",{player:"32",enabled:true});
+              e.run("UPDATE host_delegations SET quiz_alerts=1,hide_title=1 WHERE player='32'");
+              for(const [id,char] of [["368","a"],["7","b"],["32","c"]]) {
                 const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(char.repeat(48)));
                 const hash=Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,"0")).join("");
                 e.run("INSERT OR REPLACE INTO sessions VALUES(?,?,?)",hash,id,Date.now()+600000);
@@ -998,7 +1002,15 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
   // Deterministic, disposable 21-song pool: first round plays #1 and advertises #0.
   assert.equal((await post("__decoy-fixture",{})).status,200);
   const ownerCookie={Cookie:"amq_session="+"a".repeat(48)}, otherHost={Cookie:"amq_session="+"b".repeat(48)};
-  const board=async headers=>(await mf.dispatchFetch("http://game/api/host/quizzes",{headers})).json();
+  const alertURL="http://game/api/host/play-quiz-alerts";
+  const board=async headers=>(await mf.dispatchFetch(alertURL,{headers})).json();
+  const reviewer={Cookie:"amq_session="+"c".repeat(48)};
+  for(const headers of [ownerCookie,reviewer]){
+    assert.equal((await (await mf.dispatchFetch("http://game/api/host/quizzes",{headers})).json()).integrityAlerts,undefined);
+    assert.equal((await (await mf.dispatchFetch("http://game/api/host/console-access",{headers})).json()).canReviewQuizAlerts,true);
+  }
+  for(const headers of [otherHost,host])assert.equal((await mf.dispatchFetch(alertURL,{headers})).status,403);
+  assert.equal((await mf.dispatchFetch(alertURL)).status,401);
   const manifest=await (await mf.dispatchFetch("http://game/api/quiz-audio?quiz=integrity",{headers:auth})).json();
   assert.equal(new Set(manifest.audio).size,20);
   assert.equal(manifest.tags.length,20);
@@ -1055,6 +1067,7 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
     assert.equal((await locked.json()).run.correct,false);
   }
   const alerts=(await board(ownerCookie)).integrityAlerts;
+  assert.deepEqual((await board(reviewer)).integrityAlerts,alerts);
   assert.equal(alerts.length,1);assert.equal(alerts[0].round,1);assert.equal(alerts[0].answer,"Fixture anime 0");
   assert.equal(alerts[0].played,"Fixture music 1");
   assert.equal((await board(otherHost)).integrityAlerts,undefined);

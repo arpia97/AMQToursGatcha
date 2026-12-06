@@ -554,7 +554,10 @@ export class Game extends DurableObject {
         fail('Unknown leaderboard action.');
       }
       if (path === "host/console-access" && !post)
-        return json({role: hostTokenValid || e.adminSession(sessionHash) ? "Host" : "Quiz Maker"});
+        return json({role: hostTokenValid || e.adminSession(sessionHash) ? "Host" : "Quiz Maker",
+          ...(e.quiz.canReviewAlerts(e.hostIdentity(sessionHash)) ? {canReviewQuizAlerts:true} : {})});
+      if (path === "host/play-quiz-alerts" && !post)
+        return json({integrityAlerts:e.quiz.alerts(e.hostIdentity(sessionHash))});
       if (path === "host/quiz-maker-access" && post) {
         const actor = hostTokenValid ? "host-token" : e.hostIdentity(sessionHash);
         return json(e.mutate("host:quiz-maker-access", request.headers.get("Idempotency-Key"), {actor, player:b.player, enabled:b.enabled},
@@ -972,8 +975,7 @@ export class Game extends DurableObject {
         const master=await this.quizAnswersMaster();requireHost();return json(e.mutate('host:quiz-master-sync',key,fingerprint,()=>syncQuizLibraryAnswers(e,id,before,master.data,library,quizEditor())));
       }
       if (path === "host/quizzes" && !post)
-        return json({ quizzes: e.quiz.list(null, true),
-          ...(e.hostIdentity(sessionHash)==="368" ? {integrityAlerts:e.quiz.alerts("368")} : {}) });
+        return json({quizzes:e.quiz.list(null,true)});
       if (path === "host/quiz-audio-check" && post) {
         this.quizLinkCache ||= new Map();
         const result = await checkQuizAudio(
