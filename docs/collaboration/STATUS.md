@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Play host song catalogue
+
+Runtime `c736ff4` is live on Worker `a46fbaf3-5157-46b4-869b-d0853b8f7720`. Play hosts can search song appearances, filter recording and answer provenance independently, and expand credits, accepted titles, identifiers and previews. The composer and arranger snapshot uses the same official master revision as Play's artist library. Refresh it with `tools/build-play-artists.mjs`. The public autocomplete endpoint continues to serve independent name lists.
+
+All 804 tests, syntax checks and the Worker dry build passed. A disposable local host searched the bundled 38,898 appearances, including intersecting artist, composer and OP filters. Chromium checked details, preview availability and mobile layout at 390 px. Live read-only checks verified the Play shell, the deployed navigation and catalogue assets, guest API rejection and the private credits asset returning 404. Authenticated catalogue searches were verified locally.
+
 ## Manual quiz results and faster answer confirmation
 
 Runtime `5ec77d9` deployed in Worker `979ce58d-beed-47dc-a0f9-351b0349757a`. This supersedes the auto-advance release below. A lock opens a pending result with the submitted guess immediately. The server grades that round, and Next Song remains a separate player action. Locally playing audio can submit while the readiness reply is in flight. If the messages arrive out of order, the client retries the original guess with its original receipt key. A delayed lock reply can also be recovered from the server's saved result.
