@@ -522,8 +522,17 @@ dialog.play-lobby-dialog {width:min(370px,calc(100vw - 24px));}
 .song-broadcast-body { padding:14px; min-width:0; }
 .song-broadcast .sa-download-status { margin:0 0 12px; }.song-broadcast .sa-download-status:empty { display:none; }
 .song-broadcast .sa-answer-row,.song-broadcast .sa-team-answer-tile,.song-broadcast .sa-field-claims,.song-broadcast .lobby-ballot section { border-radius:4px; }
-.song-broadcast .sa-live-answer-sides.is-versus { gap:10px; margin:0; }
-.song-broadcast .is-versus .sa-team-answer-tile { min-height:60px; display:flex; flex-direction:column; align-items:stretch; justify-content:center; gap:6px; padding:9px; }
+.song-broadcast .sa-live-answer-sides.is-versus { container:versus-answers / inline-size; gap:10px; margin:0; }
+.song-broadcast .is-versus .sa-team-answer-tile {
+  display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); grid-template-areas:none;
+  align-items:center; gap:8px; min-height:48px; padding:6px 9px;
+}
+.song-broadcast .is-versus .sa-team-answer-tile header { gap:2px; }
+.song-broadcast .is-versus .sa-team-answer-tile header small:empty { display:none; }
+.song-broadcast .is-versus .sa-artist-list { margin:0; }
+@container versus-answers (max-width:36rem) {
+  .song-broadcast .is-versus .sa-team-answer-tile { grid-template-columns:minmax(0,1fr); align-content:center; gap:3px; }
+}
 .song-broadcast .sa-reveal { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:start; }
 .song-broadcast .sa-reveal>.sa-eyebrow { grid-column:1/-1; }
 .song-broadcast .sa-reveal>.sa-artist-info { grid-column:1/-1; justify-self:center; }
@@ -715,7 +724,6 @@ dialog.play-lobby-dialog { border-radius:5px; border-top:3px solid var(--mint); 
 .song-broadcast .arena-option strong,.song-broadcast .is-versus .sa-team-answer-value:not([hidden]) {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .song-broadcast .arena-ballot[aria-label="Pair vote"] {block-size:12rem;overflow:auto;align-content:start}
 .song-broadcast .lobby-ballot {block-size:clamp(8rem,25vh,14rem);overflow:auto;align-content:start}
-.song-broadcast .sa-live-answer-sides.is-versus:not([hidden]) {block-size:clamp(9rem,28vh,18rem);overflow:auto}
 .sa-live-answer-sides:not(.is-versus) {container:team-answers / inline-size}
 .sa-live-answer-sides:not(.is-versus) .sa-team-answer-tile {gap:8px;padding-block:10px}
 .sa-live-answer-sides:not(.is-versus) .sa-team-answer-value {min-height:0}
