@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Quiz results leaderboard
+
+Runtime `05673e3` deployed to Worker `4c6c35fe-1538-4158-87a4-b73ce0de2e88`. Published quiz results restore the desktop sidebar and fetch fresh standings after completion. All 54 quiz UI tests, syntax checks and the dry-run build passed. Browser checks confirmed the desktop placement at 1440 px and the mobile leaderboard button at 390 px. Live Gacha and Play quiz scripts matched the tested build.
+
 ## Play quiz link-match review
 
 Runtime `d1eabca` deployed to Worker `cc819b89-0e4e-4ce5-9441-a7de159518fb`. The alert list moved from the Gacha quiz console into a restricted Play host tab. The live account database confirmed account 32 has delegated Host access, a hidden Host title and quiz-alert access. The live profile exposed no Host title. The console scripts matched the build and signed-out requests were denied. All 800 tests passed, including owner and delegated review access, denial for other hosts and bearer tokens, and revocation across restart. A local browser verified tab visibility and alert rendering.
