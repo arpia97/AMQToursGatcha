@@ -102,6 +102,14 @@ export class PickemEvents {
         "Tour winner saved. You can change your pick until voting closes.",
     };
   }
+  payReward(p, player, amount, participationOnly) {
+    const reason = (participationOnly ? "Pick’em participation: " : "Pick’em: ") + p.title;
+    if (this.e.wallet(player, amount, reason, true) === false) return;
+    // The ledger insert and its inbox trigger run in the same settlement transaction.
+    // SQLite restores the ledger rowid after the trigger completes.
+    this.e.run(`UPDATE player_notices SET metadata=json_set(metadata,'$.pickem',?,'$.title',?)
+      WHERE event_key='inbox:credit-reward:'||last_insert_rowid()||':'||?`, p.id, p.title, player);
+  }
   settleWinner(p, b) {
     if (b.expectedTeams !== p.teams)
       fail("The team list changed. Reload before posting the winner.", 409);
@@ -114,14 +122,9 @@ export class PickemEvents {
     )) {
       if (v.winner === b.winner) {
         if (p.winner_reward)
-          this.e.wallet(v.player, p.winner_reward, `Pick’em: ${p.title}`, true);
+          this.payReward(p, v.player, p.winner_reward, false);
       } else if (participation > 0) {
-        this.e.wallet(
-          v.player,
-          participation,
-          `Pick’em participation: ${p.title}`,
-          true,
-        );
+        this.payReward(p, v.player, participation, true);
       }
     }
     this.e.run(

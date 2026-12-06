@@ -134,6 +134,27 @@ test("team totals include zero-vote teams, update instead of duplicating voters,
     3,
   );
 });
+test("payout notices identify the exact pick even when tour titles repeat", (t) => {
+  const f = fixture(t), first = f.create("usual 15s"), second = f.create("usual 15s");
+  const player = "private-player-0";
+  f.vote(0, first, "Alpha");
+  f.vote(0, second, "Beta");
+  f.advance(900001);
+  const read = () => f.e.all("SELECT * FROM player_notices WHERE player=? AND kind='credit-reward' ORDER BY id", player)
+    .map(row => f.e.economy.notices.decode(player, row).metadata);
+  function settle(p) {
+    const body = { pickem:p.id, winner:"Alpha", expectedTeams:p.teams };
+    f.e.mutate("host:host/settle", String(p.id), body, () => f.e.host("settle", body));
+  }
+  settle(first);
+  f.advance(1000);
+  settle(second);
+  assert.deepEqual(read().map(m => m.pickem), [first.id, second.id]);
+  f.e.run("UPDATE player_notices SET metadata=json_remove(metadata,'$.pickem','$.title') WHERE kind='credit-reward'");
+  assert.deepEqual(read().map(m => m.pickem), [first.id, second.id]);
+  f.e.run("DELETE FROM receipts WHERE scope='host:host/settle'");
+  assert.deepEqual(read().map(m => m.pickem), [undefined, undefined]);
+});
 test("hidden vote counts stay private while open and return when voting closes", (t) => {
   const f = fixture(t), p = f.create("Private Voting", { hideVotes: true });
   f.vote(0, p, "Alpha");

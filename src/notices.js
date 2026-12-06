@@ -42,6 +42,21 @@ export class PlayerNotices {
   }
   decode(player, {event_key, ...row}) {
     row.metadata = JSON.parse(row.metadata);
+    if (row.kind === "credit-reward" && !row.metadata.pickem) {
+      const title = /^Pick[’']em(?: participation)?: (.+)$/s.exec(row.metadata.reason)?.[1];
+      if (title) {
+        row.metadata.title = title;
+        const matches = this.e.all(`SELECT p.id FROM predictions v JOIN pickems p ON p.id=v.pickem
+          WHERE v.player=? AND p.title=? AND p.settled=1 AND p.ends<=?`, player, title, row.created);
+        if (matches.length === 1) row.metadata.pickem = matches[0].id;
+        else if (matches.length > 1) {
+          const receipts = this.e.all(`SELECT DISTINCT json_extract(input,'$.pickem') AS id FROM receipts
+            WHERE scope='host:host/settle' AND at=?`, row.created);
+          const exact = matches.filter(p => receipts.some(r => Number(r.id) === p.id));
+          if (exact.length === 1) row.metadata.pickem = exact[0].id;
+        }
+      }
+    }
     if (row.kind === "outbid" && !row.metadata.auctionSection) {
       const match = /^(?:outbid:(\d+):\d+|buyout-refund:(\d+))$/.exec(event_key);
       if (match?.[2]) row.metadata.auctionSection = "user";

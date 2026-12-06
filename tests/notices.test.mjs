@@ -356,6 +356,16 @@ test("quiz notifications link to the specific quiz in Play", async () => {
   assert.match(inbox.detail(1,[{...row,metadata:{}}]),/href="\/play\/quiz"/);
 });
 
+test("Pick’em details link to the match and ambiguous legacy rewards open the directory", async () => {
+  const {createInbox} = await import("../public/inbox-ui.js");
+  const inbox = createInbox({escape:String,cardBy:()=>null,routeHref:route=>"/gacha/"+route});
+  const row = {id:1,created:0,kind:"credit-reward",credits:1500};
+  const popup = metadata => inbox.detail(1,[{...row,metadata}]);
+  assert.match(popup({reason:"Pick’em: usual 15s",title:"usual 15s",pickem:18}), /href="\/gacha\/pickems\/18">View results/);
+  assert.match(popup({reason:"Pick’em participation: usual 15s"}), /href="\/gacha\/pickems">Browse Pick’ems/);
+  assert.match(popup({reason:"Quiz reward"}), /href="\/gacha\/profile"/);
+});
+
 test("inbox uses account preferences, delivers once per opening, and scopes read receipts to the recipient", async t => {
   const { e } = fixture(t);
   const { dismissInbox, inboxPage, installInbox, readInbox, saveNoticePreferences } = await import("../src/inbox.js");

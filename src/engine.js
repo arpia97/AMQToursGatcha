@@ -1089,14 +1089,7 @@ export class Engine {
           (pickedWinner ? p.winner_reward : PICKEM_PARTICIPATION_REWARD) +
           scoreBonus;
         if (reward > 0)
-          this.wallet(
-            v.player,
-            reward,
-            pickedWinner || scoreBonus > 0
-              ? `Pick’em: ${p.title}`
-              : `Pick’em participation: ${p.title}`,
-            true,
-          );
+          this.pickemEvents.payReward(p, v.player, reward, !pickedWinner && !scoreBonus);
       }
       this.run(
         "UPDATE pickems SET settled=1,result_a=?,result_b=? WHERE id=?",

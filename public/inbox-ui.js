@@ -110,7 +110,19 @@ export function createInbox({escape:e,cardBy,routeHref}) {
   function detail(id, items=data?.items){
     const row=items?.find(r=>r.id===id);if(!row)return "";
     const [title,body]=copy(row),m=row.metadata||{};
-    const target=row.kind==="friend-add"&&m.byId?"player/"+encodeURIComponent(m.byId):noticeGroup(row.kind)==="quiz"?"quiz":row.kind==="pickem-new"?"pickems/"+m.pickem:row.kind==="credit-reward"?"profile":row.kind.includes("auction")||row.kind==="outbid"?"auctions":"shop";
+    const payout = row.kind==="credit-reward" && (m.pickem || /^Pick[’']em(?: participation)?: /.test(m.reason));
+    if (payout || row.kind==="pickem-new") {
+      const id = Number(m.pickem), linked = Number.isSafeInteger(id) && id > 0;
+      const href = routeHref(linked ? "pickems/"+id : "pickems");
+      const name = m.title || (payout && m.reason?.replace(/^Pick[’']em(?: participation)?: /,"")) || "Pick’em";
+      const date = new Date(row.created);
+      return `<section class="inbox-pickem"><header><span class="inbox-thumb" aria-hidden="true">⚑</span>
+        <div><small>${payout ? "Pick’em payout" : "Voting open"}</small><h2>${e(name)}</h2></div></header>
+        ${payout ? `<div class="inbox-pickem-credits"><span>Credits earned</span><strong>+${e(Number(row.credits).toLocaleString())}</strong></div>` : ""}
+        <footer><time datetime="${date.toISOString()}">${e(date.toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"}))}</time>
+        <a class="button" data-inbox-link href="${e(href)}">${linked ? payout ? "View results" : "View Pick’em" : "Browse Pick’ems"} →</a></footer></section>`;
+    }
+    const target=row.kind==="friend-add"&&m.byId?"player/"+encodeURIComponent(m.byId):noticeGroup(row.kind)==="quiz"?"quiz":row.kind==="credit-reward"?"profile":row.kind.includes("auction")||row.kind==="outbid"?"auctions":"shop";
     let action='<a class="button" data-inbox-link href="'+e(routeHref(target))+'">Open '+(target.startsWith("player/")?"profile":target.split("/")[0])+' ↗</a>';
     if(target==="quiz")action='<a class="button" data-inbox-link href="'+e(playQuizHref(m.quiz))+'">Open quiz ↗</a>';
     const marketHref = marketNoticeHref(row, row.card ? cardBy(row.card) : null, routeHref);
