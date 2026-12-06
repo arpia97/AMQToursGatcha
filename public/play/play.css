@@ -205,6 +205,8 @@ html:has(> .play-viewport, > .play-site #play-mobile-menu[open]) { overflow:hidd
 .console-library-header dd {color:var(--mint)}
 .missing-songs {margin-top:16px}
 .missing-songs summary {width:fit-content;cursor:pointer;font-weight:650}
+.link-audit-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-block:10px}
+.missing-songs .link-audit-toolbar input {margin:0}
 .missing-songs input {width:min(100%,26rem);margin-bottom:10px}
 .missing-table-wrap {overflow-x:auto}
 .missing-songs table {width:100%;border-collapse:collapse}

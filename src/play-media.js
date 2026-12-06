@@ -89,7 +89,7 @@ async function audioRange(source, start, length, fetcher) {
       (partial && (!range || Number(range[1]) !== start)) ||
       (type && !type.startsWith("audio/") && !["application/octet-stream","binary/octet-stream","application/mp3"].includes(type))) {
     await response.body?.cancel();
-    throw Error("Unavailable MP3 range.");
+    throw Error(!response.ok ? "HTTP "+response.status : "Invalid MP3 response");
   }
   const total = Number(partial ? range[3] : response.headers.get("Content-Length")) || null;
   const buffer = new Uint8Array(total === null ? length : Math.max(0, Math.min(length, total - start)));
@@ -123,13 +123,17 @@ async function audioHead(source, fetcher) {
 
 // Validate real MPEG frames when selecting a recording. HEAD can succeed for
 // an empty, corrupt, or differently encoded file on every mirror.
-export async function playableMirror(source, fetcher) {
+export async function playableMirror(source, fetcher, onFailure) {
   if (!playAudioSource(source)) return null;
   for (const url of new Set([source, ...QUIZ_SERVERS.map(region => quizAudioUrl(source, region))])) {
     try {
       const head = await audioHead(url, fetcher);
       if (clipMp3(head.bytes, 0, 0.04).length) return url;
-    } catch { /* Check the next mirror. */ }
+      onFailure?.(url,"Empty MP3");
+    } catch (error) {
+      onFailure?.(url,error.message?.startsWith('HTTP ') || ['Invalid MP3 response','Invalid MPEG audio.'].includes(error.message)
+        ? error.message : 'Could not reach mirror');
+    }
   }
   return null;
 }

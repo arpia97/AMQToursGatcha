@@ -438,7 +438,7 @@ async function openMode(id, push = true, createLobby = false) {
           (state.me?'':'<button class="button mint" data-action="account">Sign In</button>')+'</section>';
         return;
       }
-      const {mountPlayConsole}=await import('../play-console.js?v=missing-songs');
+      const {mountPlayConsole}=await import('../play-console.js?v=link-audit');
       if(version===viewVersion)closeConsole=mountPlayConsole($('#main'),api,escape,format=>labels[format]||format);
     } else if(id==='custom-lobby'){
       const [{mountCustomLobby}]=await Promise.all([import('../play-custom-lobby.js?v=studio'),accountReady,

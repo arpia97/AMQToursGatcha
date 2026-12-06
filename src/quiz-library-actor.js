@@ -3,6 +3,7 @@ import { QuizLibraryCore } from "./quiz-library.js";
 import { PlayLibrary } from './play-library.js';
 import { SongbookCatalog } from './songbook-catalog.js';
 import {PlayAnswerRegistry} from './play-answer-registry.js';
+import {PlayLinkAudit,auditInventory} from './play-link-audit.js';
 import {libraryCoverage,missingSongList} from './official-song-coverage.js';
 import {OfficialReferenceStore,officialActorName} from './official-reference-store.js';
 import {SheetRefresh,currentSheet} from "./play-sheet.js";
@@ -29,6 +30,11 @@ export class QuizLibrary extends DurableObject {
       env.GAME.getByName('amqtours-economy-v1').publishedQuizSongs(version),this.sheetSource,()=>this.answerRegistry().snapshot());
   }
   answerRegistry(){return this.registrations??=new PlayAnswerRegistry(this.core);}
+  linkAudit(){return this.audit??=new PlayLinkAudit(this.core);}
+  async startLinkScan(version){
+    await this.linkAudit().start(()=>auditInventory(this.play),version);
+    await this.schedule();
+  }
   sheetManager(){return this.sheet??=new SheetRefresh(this.ctx,this.core.assets);}
   selectionProgress(id){
     const job=this.selections.get(id);
@@ -45,16 +51,16 @@ export class QuizLibrary extends DurableObject {
     return this.sheetManager().start();
   }
   async schedule() {
-    const next = this.core.nextAlarm();
-    if (next !== null)
-      await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, next));
+    const due=[this.core.nextAlarm(),this.linkAudit().nextAlarm()].filter(time=>time!==null);
+    if (due.length)
+      await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, Math.min(...due)));
     else await this.ctx.storage.deleteAlarm();
   }
   async alarm() {
     if(this.core.get("sheet-actor"))return this.sheetManager().step();
     await this.ctx.storage.setAlarm(Date.now() + 95000);
     try {
-      await this.core.step();
+      await Promise.all([this.core.step(),this.linkAudit().step()]);
     } finally {
       await this.schedule();
     }
@@ -79,6 +85,11 @@ export class QuizLibrary extends DurableObject {
           coverage={...counts,checkedAt:state.checkedAt,source:state.source,sourceCheckedAt:state.sourceCheckedAt};
         }
         catch(error){ console.warn('Official catalog comparison unavailable',error.message); }
+        if(coverage?.listVersion){
+          const scan=this.core.get('play-link-scan');
+          if(!scan?.running && scan?.version!==coverage.listVersion)
+            this.ctx.waitUntil(this.startLinkScan(coverage.listVersion).catch(error=>console.warn('Could not start Play link scan',error.message)));
+        }
         return Response.json({...inventory,coverage});
       }
       if (request.method === 'GET' && path === '/play-catalog') {
@@ -95,6 +106,16 @@ export class QuizLibrary extends DurableObject {
       if (raw.length > (path==='/songbook' ? 8000000 : path==='/play-register-amq' ? 5000000 : 1000000))
         return new Response("Request Too Large", { status: 413 });
       const body = JSON.parse(raw);
+      if(path==='/play-link-audit'){
+        const audit=this.linkAudit();
+        if(body.action==='start'){
+          await this.startLinkScan();
+        } else if(body.action==='recheck'){
+          if(typeof body.file!=='string' || !/^[\w-]+\.mp3$/i.test(body.file)) return Response.json({error:'Choose a reported MP3.'},{status:400});
+          await audit.recheck(body.file);
+        } else if(body.action && body.action!=='report') return Response.json({error:'Unknown scan action.'},{status:400});
+        return Response.json(audit.report(body.page,body.query));
+      }
       if(path==='/songbook'){
         const data=await this.play.load();
         data.songbook??=new SongbookCatalog(data,await this.play.studioInfo());

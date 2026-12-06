@@ -1,4 +1,5 @@
 import { pagination } from './pagination.js';
+import {linkAuditPanel,mountLinkAudit} from './play-link-audit-ui.js';
 const sources = [
   ['quiz','Published Quizzes','Quiz','Checks for newly published and updated quizzes.'],
   ['sheets','Google Sheets','Sheets','Refreshes weekly on Sundays at 04:12 UTC.'],
@@ -57,6 +58,7 @@ export function libraryPanel() {
           <div data-missing-pages></div>
         </div>
       </details>
+      ${linkAuditPanel()}
     </section>
   </section>`;
 }
@@ -70,6 +72,7 @@ const inventoryMaxRetries=30;
 export function mountPlayLibrary(root, host) {
   let closed=false, generation=0;
   const timers=new Map(),busy=new Set();
+  const linkAudit=mountLinkAudit(root,host);
   const sections=sources.map(([source])=>source);
   const button=source=>root.querySelector('[data-refresh="'+source+'"]');
   const status=(source,value)=>{root.querySelector('[data-source-status="'+source+'"]').textContent=value;};
@@ -94,7 +97,6 @@ export function mountPlayLibrary(root, host) {
     listStatus.textContent=!songs.length?'All official AMQ recordings are covered.':
       query?matches.length.toLocaleString()+' matching recordings':'Missing recordings: '+songs.length.toLocaleString();
     pageArea.innerHTML=pagination(page,{pages,field:'data-missing-page',label:'Missing songs pages'});
-    list.querySelector('nav span').textContent='Page '+page+' of '+pages;
   }
   async function loadList() {
     if (!list.open || !listVersion || root.hidden || songs || listPending) return;
@@ -257,11 +259,12 @@ export function mountPlayLibrary(root, host) {
   function stopPolling(){for(const timer of timers.values())clearTimeout(timer);timers.clear();}
   return {
     setVisible(visible){
+      linkAudit.setVisible(visible);
       if(!visible){stopPolling();return;}
       void inventory().catch(()=>{});
       void update('sheets');
       void update('amqPlus');
     },
-    close(){closed=true;stopPolling();},
+    close(){closed=true;stopPolling();linkAudit.setVisible(false);},
   };
 }

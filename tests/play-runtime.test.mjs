@@ -302,6 +302,11 @@ test('multiplayer Workers authenticate sockets, form all formats, preload, score
   assert.equal(refreshedInventory.coverage.checkedAt,updated.checkedAt);
   assert.equal(refreshedInventory.coverage.officialVersion,updated.version);
   const missingRequest={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({view:'missing-songs'})};
+  const auditRequest={...missingRequest,body:JSON.stringify({view:'broken-links'})};
+  assert.equal((await mf.dispatchFetch(inventoryURL,auditRequest)).status,401);
+  const auditResponse=await mf.dispatchFetch(inventoryURL,{...auditRequest,headers:refreshRequest.headers});
+  assert.equal(auditResponse.status,200);
+  assert.ok(Array.isArray((await auditResponse.json()).songs));
   assert.equal((await mf.dispatchFetch(inventoryURL,missingRequest)).status,401);
   missingRequest.headers.Authorization=refreshRequest.headers.Authorization;
   const missingResponse=await mf.dispatchFetch(inventoryURL,missingRequest);
