@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Pick’em notification links
+
+Runtime `2078632` deployed on Worker `0129d871-0380-4ee6-8cf3-ebb2eff168c7`. New settlement notices carry the exact match ID. Older payouts resolve through the player’s predictions and settlement receipts when possible. The notification dialog shows the Pick’em title, earned credits, timestamp and results link.
+
+All 807 tests passed. Browser checks covered 320px and 531px viewports. The live inbox module and CSS matched the build, and the public detail route and API returned Pick’em 291.
+
 ## 3v3 Song/Artist answer board
 
 Runtime `d91b6b2` is live on Worker `1dc1eae6-31b8-4a9a-b529-3327def5c036`. Both team columns grow to fit all three answer fields. Labels sit beside answers on wide boards and above them on narrow boards.
