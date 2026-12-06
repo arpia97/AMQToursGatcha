@@ -39,6 +39,20 @@ export async function quizCacheTags(secret, pairs) {
   }));
 }
 
+// Pool addresses are scoped to the account and contain no AMQ filename or song-list index.
+export async function buildQuizAudioPool(secret, player, quiz, version, sources) {
+  const amq = sources.filter(source => filename(source));
+  const tags = await quizCacheTags(secret, amq.map(source => ['pool',player,quiz,source]));
+  const byTag = new Map(), bySource = new Map();
+  amq.forEach((source,i) => {
+    byTag.set(tags[i],source);
+    bySource.set(source,'api/quiz-media/'+tags[i]+'.mp3?quiz='+encodeURIComponent(quiz)+'&pool=1');
+  });
+  // Sorting opaque IDs prevents the preload order from mirroring the public song list.
+  const urls = sources.map(source => bySource.get(source) || source).sort();
+  return { version, urls, bySource, byTag };
+}
+
 export async function streamQuizTrack(source, region, request, fetcher = fetch) {
   const file = filename(source);
   if (!file || !['EU','NAE','NAW'].includes(region)) return new Response(null,{status:404});

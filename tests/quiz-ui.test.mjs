@@ -139,7 +139,7 @@ function fixture(
         hasMore: false,
       };
     if (path.startsWith("quiz-audio?"))
-      return { version: 1, audio: ["https://example.com/a.mp3"] };
+      return { version: 1, draw:"prepared", audio: ["run-track"], pool: ["pool-track","unused-track"] };
     if (path.startsWith("quiz-songs?"))
       return {
         id: "q",
@@ -175,6 +175,7 @@ function fixture(
         startsAt: null,
         endsAt: null,
         audio: firstAudio,
+        ...(b?.competitive ? {poolAudio:"pool-track"} : {}),
         sample: 0.5,
       };
     if (path === "quiz-stop") run = null;
@@ -1021,8 +1022,9 @@ test("elapsed quiz clock advances through guesses and answer review, survives re
 test("Competitive loading completes before starting the scored clock and cancellation never starts a run", async (t) => {
   let done, signal;
   const cached = {
-    url: () => "blob:cached",
+    url: source => source==="pool-track" ? "blob:cached" : null,
     prepare: async (sources, server, options) => {
+      assert.deepEqual(sources,["pool-track","unused-track"]);
       signal = options.signal;
       options.onProgress({ loaded: 0, total: 1, bytes: 0 });
       await new Promise((resolve) => (done = resolve));

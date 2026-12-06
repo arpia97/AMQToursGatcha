@@ -14,7 +14,7 @@ import {
   quizAudioMirrors,
   createQuizAudioCache,
   createRollingQuizAudio,
-} from "./quiz-audio-cache.js?v=quiz-tracks";
+} from "./quiz-audio-cache.js?v=competitive-pool";
 import { quizDuration } from "./quiz-time.js";
 import { YEAR_QUIZ_LENGTH, quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js";
 import { quizAnswerOptions } from "./quiz-autocomplete.js";
@@ -329,7 +329,7 @@ export function createQuizUI({
     let src;
     try {
       src =
-        cachedAudio(run.nextAudio) ||
+        cachedAudio(run.nextPoolAudio || run.nextAudio) ||
         quizAudioUrl(run.nextAudio, server);
     } catch {
       return;
@@ -444,7 +444,7 @@ export function createQuizUI({
       if (getState().me) {
         const [saved] = await Promise.all([call("quiz-run?quiz=" + encodeURIComponent(selected)), prepareTitles()]);
         useRun(saved.run);
-        if (missedSuddenDeath()) await mutate("quiz-restart");
+        if (missedSuddenDeath()) await start("quiz-restart");
       } else useRun(null);
       await loadBank(activeQuiz());
     }
@@ -466,7 +466,7 @@ export function createQuizUI({
     '<button type="button" id="quiz-'+mode+'" class="quiz-mode-toggle" data-quiz-mode="'+mode+'" aria-pressed="'+pressed+
     '" data-detail-popup="'+e(hint)+'"'+(working || preparing ? ' disabled' : '')+'>'+icon+label+'</button>';
   const modeControls = () => '<div class="quiz-mode-toggles" role="group" aria-label="Quiz modes">'+
-    modeButton('competitive','Competitive',trophyIcon,competitive,'Competitive preloads the 20 songs in your draw before starting. Audio stays in this tab until it is closed or reloaded.')+
+    modeButton('competitive','Competitive',trophyIcon,competitive,'Competitive downloads the whole quiz pool and reuses it for restarts in this tab.')+
     modeButton('sudden-death','Sudden Death',skullIcon,suddenDeath,'Restart at Song 1 whenever you miss a song.')+'</div>';
   function downloadHTML() {
     return preparing
@@ -510,14 +510,14 @@ export function createQuizUI({
       onRender();
       try {
         const manifest = await call(
-          "quiz-audio?quiz=" + encodeURIComponent(selected) + (action==="quiz-restart" && run ? "&restart="+encodeURIComponent(run.id) : ""),
+          "quiz-audio?quiz=" + encodeURIComponent(selected) + "&pool=1" + (action==="quiz-restart" && run ? "&restart="+encodeURIComponent(run.id) : ""),
         );
         if (manifest.version !== q.updated)
           throw Error(
             "The quiz pool changed. Reopen the quiz to load the latest songs.",
           );
         preparedDraw = manifest.draw;
-        await cache.prepare(manifest.audio, server, {
+        await cache.prepare(manifest.pool || manifest.audio, server, {
           tags:manifest.tags,
           signal: controller.signal,
           onProgress: (p) => {
@@ -1242,7 +1242,7 @@ export function createQuizUI({
       }
       return;
     }
-    if (action === "quiz-next" && missedSuddenDeath()) action = "quiz-restart";
+    if (action === "quiz-next" && missedSuddenDeath()) return start("quiz-restart");
     if (working) {
       if (action === "quiz-answer" && nextPending() && !queuedAnswer) {
         queuedAnswer = { answer, skip };
@@ -1305,8 +1305,8 @@ export function createQuizUI({
     if (instantNext) {
       const startsAt = Math.round(serverNow());
       useRun({ ...run, index: run.index + 1, answered: false,
-        audio: run.nextAudio, sample: run.nextSample, startsAt, endsAt: startsAt + QUIZ_SONG_MS,
-        nextAudio: undefined, nextSample: undefined,
+        audio: run.nextAudio, poolAudio: run.nextPoolAudio, sample: run.nextSample, startsAt, endsAt: startsAt + QUIZ_SONG_MS,
+        nextAudio: undefined, nextPoolAudio: undefined, nextSample: undefined,
         answer: undefined, correct: undefined, submittedAnswer: undefined,
       });
       onRender({ questionOnly: true });
@@ -1439,7 +1439,7 @@ export function createQuizUI({
       queuedAnswer = null;
       if (queued && !restartMissedRun) mutate("quiz-answer", queued.answer, queued.skip).catch(showError);
     }
-    if (restartMissedRun && run?.id === restartMissedRun && selected === body.quiz) await mutate("quiz-restart");
+    if (restartMissedRun && run?.id === restartMissedRun && selected === body.quiz) await start("quiz-restart");
   }
   function retryPlayback() {
     if(!run || run.answered || answerPending() && audioState!=="sync-error")return;
@@ -1671,7 +1671,7 @@ export function createQuizUI({
     }
     if(run.audioWindow)rolling.update(run.id,server,run.audioWindow);
     const mirrors = sources || quizAudioMirrors(run.audio, server);
-    const first = prefetched?.element.src || (!direct && cachedAudio(run.audio)) || mirrors[0];
+    const first = prefetched?.element.src || (!direct && cachedAudio(run.poolAudio || run.audio)) || mirrors[0];
     const remaining = mirrors.filter(url => url !== first);
     // A recording on a single host still gets one fresh decoder after a transient error.
     if (!sources && !remaining.length) remaining.push(first);

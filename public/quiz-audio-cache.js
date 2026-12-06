@@ -50,22 +50,28 @@ export function createQuizAudioCache({
   revokeUrl = (u) => URL.revokeObjectURL(u),
 } = {}) {
   const files = new Map();
+  function cacheKey(source, server) {
+    const url = new URL(quizAudioUrl(source, server));
+    // Pool handles identify the same recording on every regional mirror.
+    if (isQuizTrack(url) && url.searchParams.get("pool")==="1") url.searchParams.delete("region");
+    return url.href;
+  }
   return {
     url(source, server) {
-      return files.get(quizAudioUrl(source, server))?.url || null;
+      return files.get(cacheKey(source, server))?.url || null;
     },
     clear() {
       for (const f of files.values()) revokeUrl(f.url);
       files.clear();
     },
     async prepare(sources, server, { signal, priority, tags, onProgress = () => {} } = {}) {
-      const urls = [...new Set(sources.map((s) => quizAudioUrl(s, server)))];
+      const urls = [...new Set(sources.map((s) => cacheKey(s, server)))];
       const keep = new Set(urls);
       const tagsByUrl = new Map();
       if (Array.isArray(tags) && tags.length===sources.length) {
         const previous = new Map([...files].filter(([,f])=>f.tag).map(([key,f])=>[f.tag,key]));
         sources.forEach((source,i)=>{
-          const url=quizAudioUrl(source,server), tag=tags[i];
+          const url=cacheKey(source,server), tag=tags[i];
           if (!tag) return;
           tagsByUrl.set(url,tag);
           const old=previous.get(tag);

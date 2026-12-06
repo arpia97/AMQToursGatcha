@@ -1,4 +1,4 @@
-import { chooseQuizDecoy, quizTrack, quizDecoyHit } from './quiz-integrity.js';
+import { chooseQuizDecoy, quizTrack, quizDecoyHit, buildQuizAudioPool } from './quiz-integrity.js';
 import {recordingTitles} from '../public/music-titles.js';
 import { correctQuizClock, correctQuizReceipt } from "./quiz-countdown.js";
 import { quizRunView, advanceQuizRun } from "./quiz-run-state.js";
@@ -665,8 +665,28 @@ export class Quiz {
     const songs = drawQuizSongs(pool, previous, e.rand);
     return {id:crypto.randomUUID(), quiz:q.id, songs, integrity:q.published ? chooseQuizDecoy(songs,pool,e.rand) : null};
   }
-  audioManifest(id, player, restart = null, cacheTags = null) {
+  async audioPool(id, player, secret) {
     const q = this.definition(id, player);
+    const key = JSON.stringify([player,q.id,q.updated]);
+    this.audioPools ??= new Map();
+    let pending = this.audioPools.get(key);
+    if (!pending) {
+      const sources = this.e.all("SELECT DISTINCT json_extract(data,'$.audio') AS audio FROM quiz_songs WHERE quiz=?",q.id)
+        .map(row=>row.audio).filter(audio=>!unavailableQuizAudio(audio));
+      pending = buildQuizAudioPool(secret,player,q.id,q.updated,sources);
+      if (this.audioPools.size >= 16) this.audioPools.delete(this.audioPools.keys().next().value);
+    }
+    this.audioPools.delete(key);
+    this.audioPools.set(key,pending);
+    try { return await pending; }
+    catch (error) {
+      if (this.audioPools.get(key)===pending) this.audioPools.delete(key);
+      throw error;
+    }
+  }
+  audioManifest(id, player, restart = null, cacheTags = null, pool = null) {
+    const q = this.definition(id, player);
+    if (pool && pool.version !== q.updated) fail("The quiz pool changed. Reopen the quiz.",409);
     const current = this.run(player,id);
     if (restart && (current?.id !== restart || current.finished)) fail("Reopen the quiz before restarting.",409);
     let draw = current && !current.finished && !restart ? current : null;
@@ -675,8 +695,13 @@ export class Quiz {
       this.e.run("DELETE FROM quiz_preloads WHERE created<=?",now-3600000);
       const saved=this.e.one("SELECT draw FROM quiz_preloads WHERE player=? AND quiz=? AND version=? AND previous=?",player,id,q.updated,previous);
       if (saved) draw=JSON.parse(saved.draw);
-      else {
-        draw = this.draw(q,restart ? current : null);
+      else draw = this.draw(q,restart ? current : null);
+      const addPool = pool && !draw.poolPrepared;
+      if (addPool) {
+        for (const song of draw.songs) song.poolAudio = pool.bySource.get(song.audio) || song.audio;
+        draw.poolPrepared = true;
+      }
+      if (!saved || addPool) {
         this.e.run("INSERT OR REPLACE INTO quiz_preloads VALUES(?,?,?,?,?,?)",player,id,q.updated,previous,now,JSON.stringify(draw));
       }
     }
@@ -687,6 +712,7 @@ export class Quiz {
       [slots[i], slots[j]] = [slots[j], slots[i]];
     }
     const manifest = { version:q.updated, draw:draw.id, audio:slots.map(i => quizTrack(draw,i)) };
+    if (pool && draw.poolPrepared) return {...manifest,pool:pool.urls};
     if (!cacheTags || !draw.integrity) return manifest;
     return cacheTags(slots.map(i => [q.id,draw.songs[i].audio,i===draw.integrity.index ? draw.integrity.audio : draw.songs[i].audio]))
       .then(tags => ({...manifest,tags}));

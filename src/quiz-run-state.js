@@ -77,6 +77,7 @@ export function quizRunView(q, run, now, includeProgress = false) {
       timingPending: run.clockFromAudio === true && run.startedAt == null,
       elapsedMs: quizElapsed(run.startedAt, run.completedAt ?? now),
       audio: quizTrack(run,run.index),
+      ...(song.poolAudio ? {poolAudio:song.poolAudio} : {}),
       sample: song.sample,
       preview: !!run.preview || !q.published,
       playbackLeadMs: run.index===0 && !run.skipStartCountdown ? QUIZ_LEAD_IN_MS : 0,
@@ -96,7 +97,7 @@ export function quizRunView(q, run, now, includeProgress = false) {
           }
         : {}),
       ...(upcoming
-        ? { nextAudio: quizTrack(run,run.index+1), nextSample: upcoming.sample }
+        ? { nextAudio: quizTrack(run,run.index+1), nextSample: upcoming.sample, ...(upcoming.poolAudio ? {nextPoolAudio:upcoming.poolAudio} : {}) }
         : {}),
     },
   };

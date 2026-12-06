@@ -273,10 +273,20 @@ export class Game extends DurableObject {
   recordQuizAlert(hit) {
     this.engine.quiz.recordAlert(hit);
   }
-  quizTrackSource(hash, quiz, runId, path) {
+  async quizTrackSource(hash, quiz, runId, path) {
     const e=this.engine;
     const session=e.one("SELECT s.player FROM sessions s JOIN players p ON p.id=s.player WHERE token=? AND expires>? AND p.account_locked=0",hash,e.now());
     if (!session) return null;
+    if (runId===null) {
+      if (!this.env.HOST_TOKEN || !/^[0-9a-f]{32}$/.test(path)) return null;
+      try {
+        const pool=await e.quiz.audioPool(quiz,session.player,this.env.HOST_TOKEN);
+        return pool.byTag.get(path) || null;
+      } catch (error) {
+        if (error.status===404) return null;
+        throw error;
+      }
+    }
     const row=e.one(`SELECT data FROM quiz_runs WHERE player=? AND quiz=? AND json_extract(data,'$.id')=?
       UNION ALL SELECT draw AS data FROM quiz_preloads WHERE player=? AND quiz=? AND created>? AND json_extract(draw,'$.id')=? LIMIT 1`,
       session.player,quiz,runId,session.player,quiz,e.now()-3600000,runId);
@@ -2181,10 +2191,11 @@ export class Game extends DurableObject {
     }
     if (path === "quiz-audio" && !post) {
       this.bursts.take("read:" + session.player, 60, 5);
-      return json(
-        await e.quiz.audioManifest(url.searchParams.get("quiz"), session.player, url.searchParams.get("restart"),
-          this.env.HOST_TOKEN?.length>=32 ? pairs=>quizCacheTags(this.env.HOST_TOKEN,pairs) : null),
-      );
+      const id=url.searchParams.get("quiz"), secret=this.env.HOST_TOKEN;
+      const pool=url.searchParams.get("pool")==="1" && secret?.length>=32
+        ? await e.quiz.audioPool(id,session.player,secret) : null;
+      return json(await e.quiz.audioManifest(id, session.player, url.searchParams.get("restart"),
+        secret?.length>=32 ? pairs=>quizCacheTags(secret,pairs) : null, pool));
     }
     if (path === "wishlist-order" && !post) {
       const wishlist = e.economy.wishlist.read(session.player);
@@ -2311,8 +2322,11 @@ export default {
         const cookie = request.headers.get("Cookie")?.match(/(?:^|;\s*)amq_session=([a-f0-9]{48})(?:;|$)/)?.[1];
         if (!cookie) return new Response(null,{status:401,headers:{"Cache-Control":"no-store"}});
         const quiz=url.searchParams.get("quiz"), run=url.searchParams.get("run"), region=url.searchParams.get("region")||"EU";
-        if (!quiz || quiz.length>100 || !/^[a-f0-9-]{36}$/.test(run||"") || !/^\/api\/quiz-media\/[a-z0-9_-]+\.mp3$/i.test(url.pathname)) return miss();
-        const path=url.pathname.slice(1)+"?quiz="+encodeURIComponent(quiz)+"&run="+run;
+        const poolRequest=url.searchParams.get("pool")==="1" && run===null;
+        if (!quiz || quiz.length>100 || !/^\/api\/quiz-media\/[a-z0-9_-]+\.mp3$/i.test(url.pathname)) return miss();
+        if (!poolRequest && !/^[a-f0-9-]{36}$/.test(run||"")) return miss();
+        const path=poolRequest ? url.pathname.split("/").pop().slice(0,-4) :
+          url.pathname.slice(1)+"?quiz="+encodeURIComponent(quiz)+"&run="+run;
         const hash=await digest(cookie);
         const source=await retryDurableOperation(()=>env.GAME.getByName("amqtours-economy-v1").quizTrackSource(hash,quiz,run,path));
         return source ? streamQuizTrack(source,region,request) : miss();

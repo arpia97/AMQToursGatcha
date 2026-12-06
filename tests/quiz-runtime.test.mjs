@@ -1,3 +1,4 @@
+import { createQuizAudioCache } from "../public/quiz-audio-cache.js";
 import { registerWithHostCode } from "./host-registered-account.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -1012,10 +1013,35 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
   assert.equal(playClip.status,206);assert.equal(await playClip.text(),"fixture audio /local-1.mp3");
   assert.equal(playClip.headers.get("Location"),null);
   assert.deepEqual((await board(ownerCookie)).integrityAlerts,[]);
+  const poolManifest=async(suffix="")=>(await mf.dispatchFetch("http://game/api/quiz-audio?quiz=integrity&pool=1"+suffix,{headers:auth})).json();
+  const whole=await poolManifest();
+  assert.equal(whole.draw,manifest.draw);
+  assert.equal(whole.audio.length,20);
+  assert.equal(new Set(whole.pool).size,21);
+  assert.ok(!JSON.stringify(whole).includes('/local-1.mp3'));
+  assert.ok(whole.pool.every(path=>/^api\/quiz-media\/[a-f0-9]{32}\.mp3\?/.test(path)));
+  assert.equal((await mf.dispatchFetch("http://game/"+whole.pool[0])).status,401);
+  assert.equal((await mf.dispatchFetch("http://game/"+whole.pool[0],{headers:otherHost})).status,404);
+  let downloads=0;
+  const blobs=[];
+  const cache=createQuizAudioCache({
+    fetcher:async url=>{
+      downloads++;
+      return mf.dispatchFetch("http://game/api/quiz-media/"+new URL(url).pathname.split('/').pop()+new URL(url).search,{headers:auth});
+    },
+    createUrl:blob=>{blobs.push(blob);return "blob:"+blobs.length;},revokeUrl:()=>{}
+  });
+  await cache.prepare(whole.pool,"NAW");
+  assert.equal(downloads,21);
+  assert.equal((await board(ownerCookie)).integrityAlerts.length,0);
   const begin=await post("quiz-start",{quiz:"integrity",competitive:true,fastSession:true,preparedDraw:manifest.draw},auth);
   assert.equal(begin.status,200,await begin.clone().text());
   const masked=(await begin.json()).run;
   assert.equal(masked.audio,clip);
+  assert.ok(whole.pool.includes(masked.poolAudio));
+  const cached=cache.url(masked.poolAudio,"NAW");
+  assert.equal(await blobs[Number(cached.slice(5))-1].text(),"fixture audio /local-1.mp3");
+  assert.equal(masked.nextPoolAudio,undefined);
   const maskPath="quiz-session?run="+masked.id, maskAuth={...auth,"X-Quiz-Session":masked.sessionTicket};
   await post(maskPath,{action:"quiz-ready",run:masked.id,index:0,playbackStarted:true},maskAuth);
   const decoyMove={action:"quiz-answer",run:masked.id,index:0,answer:"Fixture anime 0"};
@@ -1029,7 +1055,18 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
   assert.equal(alerts[0].played,"Fixture music 1");
   assert.equal((await board(otherHost)).integrityAlerts,undefined);
   assert.equal((await board(host)).integrityAlerts,undefined);
-  assert.equal((await post("quiz-stop",{quiz:"integrity",run:masked.id,index:0,fastSession:true},auth)).status,200);
+  const redraw=await poolManifest("&restart="+masked.id);
+  assert.notEqual(redraw.draw,masked.id);
+  assert.deepEqual(redraw.pool,whole.pool);
+  await cache.prepare(redraw.pool,"NAW");
+  assert.equal(downloads,21,"another draw should require zero new audio downloads");
+  await cache.prepare(redraw.pool,"EU");
+  assert.equal(downloads,21,"changing the preferred mirror also reuses the pool");
+  const restarted=await post("quiz-restart",{quiz:"integrity",run:masked.id,index:0,competitive:true,fastSession:true,preparedDraw:redraw.draw},auth);
+  assert.equal(restarted.status,200,await restarted.clone().text());
+  const second=(await restarted.json()).run;
+  assert.ok(cache.url(second.poolAudio,"NAW"));
+  assert.equal((await post("quiz-stop",{quiz:"integrity",run:second.id,index:0,fastSession:true},auth)).status,200);
   assert.equal((await board(ownerCookie)).integrityAlerts.length,1);
   const natural=(await (await post("quiz-start",{quiz:"integrity"},auth)).json()).run;
   await post("quiz-ready",{quiz:"integrity",run:natural.id,index:0,playbackStarted:true},auth);
