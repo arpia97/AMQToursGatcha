@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Competitive quiz preload visibility
+
+Runtime `6f91f17` deployed to Worker `de4e5528-e71e-498c-8a65-333bf31e4d7f`. Competitive preload uses account-scoped identifiers and a shared authenticated endpoint. The 21-recording fixture returned exactly 20 named song links, downloaded each recording once, reused every download on restart and regional change, and recorded one owner-only decoy alert. The full suite passed (797 tests), along with syntax checks and the dry-run build. Live Play and Gacha quiz scripts matched the build, and the signed-out preload request returned 401.
+
 ## Competitive quiz pool reuse
 
 Runtime `35787eb` deployed to Worker `4495e7f2-9e60-4ab5-a132-02a7d6ba83e0` at 100%. A disposable 21-recording pool downloaded once and served a new 20-song draw with zero further downloads. The test checked playback, a regional mirror change, account-scoped access and owner alert delivery. All 797 tests, syntax checks and the dry-run build passed. Live quiz scripts matched the build and the signed-out private media request returned 401.
