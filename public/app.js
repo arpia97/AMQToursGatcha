@@ -801,7 +801,7 @@ const workingTitlePopovers = installDetailPopovers(document);
 let quizUI, arcadePage;
 const quizPlaying = () => page() === "quiz" && quizUI?.active();
 const loadQuizUI = loadOnce(async () => {
-  const { createQuizUI } = await import("./quiz-ui.js?v=quiz-handoff");
+  const { createQuizUI } = await import("./quiz-ui.js?v=quiz-manual-next");
   return quizUI = createQuizUI({
     gachaLayout: true,
     api,

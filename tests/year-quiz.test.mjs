@@ -57,22 +57,6 @@ test('Year Quiz grades alternatives and pays only score improvements and the fir
       const ref={run:run.id,index};
       await call('quiz-ready',ref);now+=4000;
       const correct=index<score;
-      if(index===1) {
-        const key=crypto.randomUUID();
-        const lock={...ref,answer:'Alt',advance:true,bufferedNext:true};
-        const step=await call('quiz-answer',lock,key);
-        assert.equal(step.run.index,2);
-        assert.equal(step.run.previousReveal.correct,true);
-        assert.equal(step.run.answer,undefined);
-        assert.equal(step.run.startsAt,null);
-        assert.equal(step.run.audioWindow[0],songs[2].audio);
-        assert.deepEqual((await call('quiz-answer',lock,key)).run,step.run);
-        const atLock=now;
-        now+=800;
-        const ready=await call('quiz-ready',{run:run.id,index:2,continuous:true,playbackStarted:true});
-        assert.equal(ready.run.startsAt,atLock);
-        continue;
-      }
       const reveal=await call('quiz-answer',{...ref,answer:correct?'Alt':'miss'});
       assert.equal(reveal.run.correct,correct);
       const key=crypto.randomUUID();

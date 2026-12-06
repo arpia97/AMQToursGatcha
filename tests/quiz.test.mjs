@@ -2,7 +2,6 @@ import { applyQuizCountdown, quizCountdownPlan } from "../src/quiz-countdown.js"
 import { stampQuizAnswer, QUIZ_ARRIVAL_HEADER } from "../src/quiz-ingress.js";
 import { cachedQuizCover } from "../src/quiz-cover-cache.js";
 import { chooseQuizDecoy, quizDecoyHit } from '../src/quiz-integrity.js';
-import { advanceQuizRun, quizRunView } from '../src/quiz-run-state.js';
 import { AliasSync } from "../src/aliases.js";
 import {profileQuizPanel} from '../public/profile-quiz-ui.js';
 import {profileCardTabs} from '../public/profile-cards-ui.js';
@@ -1283,17 +1282,6 @@ test("quiz review requires an unused anime and a wrong submitted answer on its a
   for(const answers of [[],[{...guess,correct:true}],[{...guess,skipped:true}],[{...guess,timedOut:true}],
     [{...guess,submittedAnswer:"Another anime"}],[{...guess,submittedAnswer:"Real"},guess]]) assert.equal(hit(answers),null);
   assert.equal(hit([guess]).round,1);
-  for (const suddenDeath of [false,true]) {
-    const run={...base,songs:[...songs,{...songs[0],title:"Second"}],answers:[],index:0,suddenDeath,
-      startedAt:100,timing:{index:0,startsAt:100,endsAt:20100}};
-    advanceQuizRun(run,"quiz-answer",{run:run.id,index:0,answer:"Other",advance:true},300,200);
-    assert.equal(quizDecoyHit("p","quiz",run).at,200);
-    const view=quizRunView({published:true},run,300).run;
-    assert.equal(view.index,suddenDeath?0:1);
-    assert.equal(view.score,0);
-    assert.equal(view.nextAudio,undefined);
-    if (!suddenDeath) assert.equal(view.answer,undefined);
-  }
 });
 
 test("displacing the #1 quiz leader notifies the previous #1 player on score or speed tiebreak, while self-improvements, non-leading runs and previews stay silent", (t) => {
@@ -1383,8 +1371,11 @@ test("revealed songs expose nextAudio and nextSample without upcoming answers, q
     run: start.run.id,
     index: 0,
     answer: stored.songs[0].answers[0],
+    advance: true, // A stale client must also stop at the result screen.
   });
   assert.equal(answer.run.nextAudio, stored.songs[1].audio);
+  assert.equal(answer.run.index,0);
+  assert.equal(answer.run.answered,true);
   assert.equal(answer.run.nextSample, stored.songs[1].sample);
   assert.equal("nextAnswer" in answer.run, false);
   assert.equal("me" in answer, false);

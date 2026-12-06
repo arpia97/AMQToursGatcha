@@ -925,26 +925,18 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
     assert.equal(fast.index,i);
     assert.deepEqual(fast.results, Array(i).fill(true));
     assert.equal(fast.answer,undefined,"future/current keys are absent until the lock is durable");
-    const auto=i>0 && i<19;
-    const lock={answer:"Anime Test",...(auto?{advance:true}:{})};
-    const body={run:fast.id,index:i,action:"quiz-answer",...lock};
+    const body={run:fast.id,index:i,action:"quiz-answer",answer:"Anime Test"};
     const key="fast-lock-"+i;
-    await fastMove("quiz-answer",lock,key);
-    assert.equal(auto?fast.previousReveal.correct:fast.correct,true);
+    await fastMove("quiz-answer",{answer:"Anime Test"},key);
+    assert.equal(fast.correct,true);
     assert.deepEqual(fast.results, Array(i + 1).fill(true));
-    assert.equal(auto?fast.previousReveal.anime:fast.answer,"Anime Test");
-    if(auto){
-      assert.equal(fast.index,i+1);
-      assert.equal(fast.answer,undefined);
-      assert.equal(fast.startsAt,null);
-    }
+    assert.equal(fast.answer,"Anime Test");
     response=await post(endpoint,body,{...fastAuth,"Idempotency-Key":key});
     assert.equal(response.status,200);
     assert.equal((await response.json()).run.score,i+1);
     assert.equal((await post(endpoint,{...body,answer:"Changed"},{...fastAuth,"Idempotency-Key":key})).status,409);
     assert.equal((await post(endpoint,{...body,answer:"Changed"},fastAuth)).status,409);
-    if(auto) await fastMove("quiz-ready");
-    else if(i<19) await fastMove("quiz-next",{ready:true});
+    if(i<19) await fastMove("quiz-next",{ready:true});
     if(i===0){
       const resumed=(await getFast()).run;
       assert.equal(resumed.index,1);

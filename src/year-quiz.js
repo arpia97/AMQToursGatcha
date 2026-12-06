@@ -12,7 +12,7 @@ export async function yearQuizMove(e,player,path,id,body,key,draw,check,arrival)
   const current=()=>e.quiz.run(player,id);
   const view=(run,full=false)=>{
     const result=quizRunView(q,run,e.now(),full);
-    if(run&&!run.finished&&(full||path==='quiz-next'||path==='quiz-restart'||path==='quiz-start'||(path==='quiz-answer'&&body.advance===true))){
+    if(run&&!run.finished&&(full||path==='quiz-next'||path==='quiz-restart'||path==='quiz-start')){
       result.run.audioWindow=run.songs.slice(run.index,run.index+6).map(song=>song.audio);
       if (!run.suddenDeath && run.songs[run.index+1]) result.run.bufferSample=run.songs[run.index+1].sample;
     }
@@ -83,7 +83,7 @@ export async function yearQuizMove(e,player,path,id,body,key,draw,check,arrival)
       }else {
         // Drawn quizzes wait for Next to return before adopting the buffered audio.
         // Only the following quiz-ready may arm that question, including for older clients.
-        advanceQuizRun(run,path,path==='quiz-next'?{...body,ready:false}:body,e.now(),arrival,true);
+        advanceQuizRun(run,path,path==='quiz-next'?{...body,ready:false}:body,e.now(),arrival);
       }
     }
     e.quiz.persist(player,id,run);

@@ -86,9 +86,8 @@ export function createQuizUI({
     pendingAction = "",
     pendingMove = null,
     queuedAnswer = null,
-    bufferedHandoff = null,
+    readiness = null,
     finishClock = null,
-    autoAdvance = true,
     locallyStopped = false,
     audio = null,
     audioKey = "",
@@ -154,7 +153,6 @@ export function createQuizUI({
     storage = storage || globalThis.localStorage;
     favoritesFirst = storage?.getItem("amqtours-quiz-favorites-first") === "1";
     hidePerfect = storage?.getItem("amqtours-quiz-hide-perfect") === "1";
-    autoAdvance = storage?.getItem("amqtours-quiz-auto-advance") !== "0";
     const savedServer = storage?.getItem("amqtours-quiz-server");
     if (QUIZ_SERVERS.includes(savedServer)) server = savedServer;
   } catch {}
@@ -165,7 +163,7 @@ export function createQuizUI({
     : time.now();
   const elapsed = () => {
     if (run?.index === roundCount()-1 && run?.answered) return run.elapsedMs;
-    if (finishClock && run?.id === finishClock.run && run.index === finishClock.index) return finishClock.elapsed;
+    if (finishClock && run?.id===finishClock.run && run.index===finishClock.index) return finishClock.elapsed;
     if (Number.isSafeInteger(run?.startedAt))
       return Math.max(0, Math.round(serverNow()) - run.startedAt);
     return run?.transport === "session" || run?.timingPending ? 0 : null;
@@ -236,7 +234,6 @@ export function createQuizUI({
       value = { ...value, sessionTicket: run.sessionTicket };
     if (value && !value.finished) {
       const progressDetails = value.progressDetails || (value.id === run?.id ? run.progressDetails : []) || [];
-      if (value.previousReveal) progressDetails[value.previousReveal.index] = value.previousReveal;
       if (value.answered) {
         progressDetails[value.index] = {
           anime: value.answer,
@@ -397,7 +394,7 @@ export function createQuizUI({
   }
   function prepareWindowSample() {
     const track=run?.audioWindow?.[1], sample=run?.bufferSample;
-    if (!autoAdvance || !run?.canAdvanceOnAnswer || !track || !Number.isFinite(sample) || run.suddenDeath) return;
+    if (!track || !Number.isFinite(sample) || run.suddenDeath) return;
     const token=generation;
     const prepare=()=>{
       if (token===generation && !run?.answered && !run?.finished) prefetchNext(track,sample);
@@ -510,7 +507,6 @@ export function createQuizUI({
     ">" +
     label +
     "</button>" + secondary +
-    modeButton("auto-advance","Auto-advance","",autoAdvance,"Start the next song when you lock an answer. Turn off to review each answer first.") +
     (drawnQuiz()?modeButton("sudden-death","Sudden Death",skullIcon,suddenDeath,"Restart at Song 1 whenever you miss a song."):modeControls()) +
     '</div>' +
     downloadHTML() +
@@ -1153,7 +1149,9 @@ export function createQuizUI({
       (!run.answered
         ? '<div class="quiz-countdown-meter" id="quiz-time-progress" role="progressbar" aria-label="Seconds Remaining" aria-valuemin="0" aria-valuemax="20" aria-valuenow="20"><div class="quiz-countdown-fill" aria-hidden="true"></div><span id="quiz-time-left" role="timer">Loading Audio…</span></div>'
         : "") +
-      (run.answered ? result : answerForm+answerSearchControls(storage,{showShortcuts:false})) +
+      (run.answered ? result : '<div id="quiz-guess-controls">'+answerForm+answerSearchControls(storage,{showShortcuts:false})+'</div>'+
+        '<div id="quiz-pending-reveal" class="notice quiz-answer-result" hidden role="status"><strong>Checking answer…</strong>'+
+        '<div class="quiz-answer-comparison"><div><span>Your Answer</span><p id="quiz-pending-guess"></p></div></div></div>') +
       songProgressHTML() +
       (!run.answered ? '<div id="quiz-audio-loading" class="quiz-audio-loading"'+(run.endsAt?' hidden':'')+'>'+songLoadingBar({label:'Preparing Quiz Audio'})+'</div>' : '') +
       '<div class="quiz-audio-line">' +
@@ -1250,27 +1248,18 @@ export function createQuizUI({
     const el = document.getElementById("quiz-inline-error");
     if (el) el.textContent = errorMessage;
   }
-  const nextPending = () => working && run && !run.answered && !run.finished &&
-    ((pendingAction === "quiz-next" && run.transport === "session") ||
-    (bufferedHandoff?.run === run.id && bufferedHandoff.index === run.index));
-  const lockingCurrent = () => pendingAction === "quiz-answer" && !nextPending();
+  const nextPending = () => working && pendingAction === "quiz-next" && run?.transport === "session" && !run.answered && !run.finished;
   const answerPending = () => !!queuedAnswer || (working && !nextPending());
   async function mutate(action, answer, skip = false, preparedDraw) {
-    if (action === "quiz-answer" && run?.index === roundCount()-1 && !run.answered && finishClock?.run !== run.id)
-      finishClock = {run:run.id,index:run.index,elapsed:elapsed()};
-    if(action==="quiz-answer" && !skip && !run?.startsAt && audioState==="syncing"){
-      if(!queuedAnswer){
-        queuedAnswer={answer,skip,run:run.id,index:run.index};
-        audio?.pause();
-        closeSuggestions();
-        tick();
-      }
-      return;
-    }
+    if(action==="quiz-answer" && (!run || run.answered || run.finished))return;
+    if(action==="quiz-answer" && run.index===roundCount()-1 && finishClock?.run!==run.id)
+      finishClock={run:run.id,index:run.index,elapsed:elapsed()};
+    const pendingReady=action==="quiz-answer" && !skip && !run.startsAt &&
+      readiness?.run===run.id && readiness.index===run.index ? readiness : null;
     if (action === "quiz-next" && missedSuddenDeath()) return start("quiz-restart");
     if (working) {
       if (action === "quiz-answer" && nextPending() && !queuedAnswer) {
-        queuedAnswer = { answer, skip, run:run.id,index:run.index };
+        queuedAnswer = { answer, skip };
         audio?.pause();
         closeSuggestions();
         tick();
@@ -1294,13 +1283,6 @@ export function createQuizUI({
       ...(answer !== undefined ? { answer } : {}),
       ...(skip ? { skip: true } : {}),
     };
-    const advancing = action === "quiz-answer" && autoAdvance && run?.canAdvanceOnAnswer;
-    const preparedNext = advancing && !run.suddenDeath && run.audioWindow?.[1] &&
-      upcoming?.key === run.id+":"+(run.index+1) && prefetchReady() && !pendingMove?.uncertain;
-    if (advancing) body.advance = true;
-    if (preparedNext) body.bufferedNext = true;
-    if (action==="quiz-answer" && pendingMove?.uncertain && pendingMove.body.run===body.run && pendingMove.body.index===body.index)
-      Object.assign(body,pendingMove.body);
     // The fast handoff can arm Next in one request only after the next
     // decoder actually starts. Fall back to a normal, unarmed Next otherwise.
     if(action === "quiz-next" &&
@@ -1325,7 +1307,6 @@ export function createQuizUI({
       pendingMove = { signature, key: crypto.randomUUID(), body, action };
     const move = pendingMove;
     const previousRun = run;
-    let releaseHandoff;
     let restartMissedRun = null;
     const instantNext = action === "quiz-next" && run?.transport === "session" && run.index < roundCount()-1 && body.ready && upcoming?.started;
     if (action === "quiz-answer") audio?.pause();
@@ -1335,14 +1316,10 @@ export function createQuizUI({
       dropPrefetch();
     }
     closeSuggestions();
-    if (instantNext || preparedNext) {
+    if (instantNext) {
       const startsAt = Math.round(serverNow());
-      if (preparedNext) bufferedHandoff = {run:body.run,index:body.index+1,at:monotonicNow(),
-        saved:new Promise(resolve=>{releaseHandoff=resolve;})};
       useRun({ ...run, index: run.index + 1, answered: false,
-        audio: preparedNext ? run.audioWindow[1] : run.nextAudio, poolAudio: run.nextPoolAudio,
-        sample: preparedNext ? run.bufferSample : run.nextSample, audioWindow:undefined,bufferSample:undefined,
-        playbackLeadMs:0, startsAt:preparedNext ? null : startsAt, endsAt:preparedNext ? null : startsAt + QUIZ_SONG_MS,
+        audio: run.nextAudio, poolAudio: run.nextPoolAudio, sample: run.nextSample, startsAt, endsAt: startsAt + QUIZ_SONG_MS,
         nextAudio: undefined, nextPoolAudio: undefined, nextSample: undefined,
         answer: undefined, correct: undefined, submittedAnswer: undefined,
       });
@@ -1353,17 +1330,22 @@ export function createQuizUI({
       let result, checkTimer, resendTimer, retry;
       let checking = true;
       const sameQuestion = saved => saved?.run?.id === body.run && saved.run.index === body.index && !saved.run.finished;
-      const advanced = saved => body.advance && saved?.run?.id === body.run && saved.run.index === body.index+1;
       const resend = () => retry ||= call(action, body, move.key);
       const readSaved = () => call(previousRun?.transport === "session"
         ? "quiz-session?run=" + encodeURIComponent(body.run)
         : "quiz-run?quiz=" + encodeURIComponent(body.quiz),undefined,undefined,4000).catch(() => null);
       try {
-        const submitted = call(action, body, move.key);
+        const submitted = call(action, body, move.key).catch(async error=>{
+          // Audio can be playing while the readiness acknowledgement is in flight.
+          // Only retry a reordered lock after the server has armed this exact round.
+          if(error.status===409 && pendingReady && await pendingReady.saved &&
+              selected===body.quiz && pendingMove===move) return resend();
+          throw error;
+        });
         if (action === "quiz-answer" || instantNext) {
           const confirmed = new Promise(resolve => {
             checkTimer = setTimeout(async () => {
-              if(action==="quiz-answer"){
+              if(action==="quiz-answer" && !pendingReady){
                 // A stalled status read must not hold up delivery of the original answer.
                 resendTimer=setTimeout(()=>{
                   if(checking && pendingMove===move && selected===body.quiz)resend().then(resolve,()=>{});
@@ -1373,14 +1355,13 @@ export function createQuizUI({
               if (!checking || selected !== body.quiz || pendingMove !== move) return;
               if (instantNext) {
                 if (saved?.run?.id === body.run && saved.run.index === body.index + 1) resolve(saved);
-              } else if (advanced(saved)) resolve(saved);
-              else if (sameQuestion(saved)) {
+              } else if (sameQuestion(saved)) {
                 if (saved.run.answered) resolve(saved);
                 // The POST may be stalled before ingress. Retry the exact lock once;
                 // either delivery uses the same durable receipt and the server's clock.
-                else resend().then(resolve, () => {});
+                else if(!pendingReady || saved.run.startsAt) resend().then(resolve, () => {});
               }
-            }, action === "quiz-answer" && previousRun.endsAt - serverNow() < 3000 ? 150 : 650);
+            }, action === "quiz-answer" ? (previousRun.endsAt && previousRun.endsAt-serverNow()<3000 ? 150 : 300) : 650);
           });
           result = await Promise.race([submitted, confirmed]);
         } else result = await submitted;
@@ -1402,7 +1383,7 @@ export function createQuizUI({
           !saved?.run ||
           saved.run.id !== body.run ||
           (instantNext ? saved.run.index !== body.index + 1
-            : !advanced(saved) && (!saved.run.answered || saved.run.index !== body.index))
+            : !saved.run.answered || saved.run.index !== body.index)
         )
           throw error;
         else result = saved;
@@ -1415,11 +1396,6 @@ export function createQuizUI({
       if (selected !== body.quiz) return;
       const missedSong = action === "quiz-restart" && missedSuddenDeath() ? run.index + 1 : null;
       useRun(result.run);
-      releaseHandoff?.(run?.id===body.run && run.index===body.index+1 && !run.answered);
-      if (preparedNext && run?.id === body.run && run.index === body.index+1 && run.audioWindow) {
-        rolling.update(run.id,server,run.audioWindow);
-        prepareWindowSample();
-      }
       if (missedSong && run) restartedAfter = {id:run.id, song:missedSong};
       if (action === "quiz-stop" && !result.run?.finished) {
         selected = null;
@@ -1449,23 +1425,16 @@ export function createQuizUI({
           .catch(() => {});
       }
       if (action === "quiz-answer" && missedSuddenDeath()) restartMissedRun = run.id;
-      if (preparedNext && run?.id===body.run && run.index===body.index+1 && !run.answered) {
-        // Keep the active input, caret, and audio element when the previous score arrives.
-        const score=document.querySelector(".quiz-question .quiz-score strong");
-        if (score) score.innerHTML=Number(run.score)+(gachaLayout?' <small>/ '+roundCount()+'</small>':' / '+roundCount());
-        const progress=document.querySelector(".quiz-question .quiz-song-progress");
-        if (progress) progress.outerHTML=songProgressHTML();
-      } else if (!instantNext || run?.answered || run?.finished || run?.index !== body.index + 1) onRender({
+      if (!instantNext || run?.answered || run?.finished || run?.index !== body.index + 1) onRender({
         questionOnly: action === "quiz-answer" || action === "quiz-next",
       });
     } catch (error) {
-      if (instantNext || preparedNext) {
+      if (instantNext) {
         queuedAnswer = null;
         useRun(previousRun);
-        if (preparedNext) draft=body.answer || "";
         stop();
         onRender({ questionOnly: true });
-        if (instantNext) error.message = "The next song could not be confirmed. Retry Next Song. " + error.message;
+        error.message = "The next song could not be confirmed. Retry Next Song. " + error.message;
       }
       if (action === "quiz-answer" && !run?.answered){
         if(error.retryable || error instanceof TypeError || error.status>=500){
@@ -1483,19 +1452,14 @@ export function createQuizUI({
       }
       throw error;
     } finally {
-      releaseHandoff?.(false);
-      bufferedHandoff = null;
       working = false;
       pendingAction = "";
       tick();
       const queued = queuedAnswer;
       queuedAnswer = null;
-      if (queued && !restartMissedRun && run?.id===queued.run && run.index===queued.index && !run.answered)
-        mutate("quiz-answer", queued.answer, queued.skip).catch(showError);
+      if (queued && !restartMissedRun) mutate("quiz-answer", queued.answer, queued.skip).catch(showError);
     }
     if (restartMissedRun && run?.id === restartMissedRun && selected === body.quiz) await start("quiz-restart");
-    else if (advancing && run?.id===body.run && run.answered && run.index===roundCount()-1)
-      await mutate("quiz-next");
   }
   function retryPlayback() {
     if(!run || run.answered || answerPending() && audioState!=="sync-error")return;
@@ -1525,7 +1489,7 @@ export function createQuizUI({
         }
       })
       .catch((error) => {
-        if (token !== generation || lockingCurrent() || run?.answered || locallyStopped) return;
+        if (token !== generation || pendingAction === "quiz-answer" || run?.answered || locallyStopped) return;
         if (error?.name === "NotAllowedError") {
           audioState = "blocked";
           tick();
@@ -1585,12 +1549,19 @@ export function createQuizUI({
     const input = document.getElementById("quiz-answer"),
       lock = document.getElementById("quiz-lock-answer");
     const retryLock=pendingMove?.uncertain && pendingMove.body.run===run.id && pendingMove.body.index===run.index;
+    const submission=queuedAnswer || (pendingAction==="quiz-answer" && pendingMove?.action==="quiz-answer" &&
+      pendingMove.body.run===run.id && pendingMove.body.index===run.index ? pendingMove.body : null);
+    const showingPending=!!submission && !retryLock;
+    const controls=document.getElementById("quiz-guess-controls"), pending=document.getElementById("quiz-pending-reveal");
+    if(controls)controls.hidden=showingPending;
+    if(pending)pending.hidden=!showingPending;
+    if(showingPending)text(document.getElementById("quiz-pending-guess"),submission.answer?.trim() || "No Answer");
     if (input) input.disabled = !started || answerPending() || !!retryLock;
     if (lock) {
       lock.disabled = !started || answerPending();
       text(
         lock,
-        lockingCurrent() || queuedAnswer ? "Locking Answer…" : retryLock ? "Retry answer" : "Lock Answer →",
+        pendingAction === "quiz-answer" || queuedAnswer ? "Locking Answer…" : retryLock ? "Retry answer" : "Lock Answer →",
       );
     }
     const skip = document.querySelector("[data-quiz-skip]");
@@ -1614,13 +1585,14 @@ export function createQuizUI({
       bar = document.getElementById("quiz-time-progress");
     text(
       left,
-      lockingCurrent() || queuedAnswer ? "Confirming…" : audioState==="countdown" ? "Starts in "+Math.max(1,Math.ceil((localLeadUntil-monotonicNow())/1000))+"s" : lead
+      pendingAction === "quiz-answer" || queuedAnswer ? "Confirming…" : audioState==="countdown" ? "Starts in "+Math.max(1,Math.ceil((localLeadUntil-monotonicNow())/1000))+"s" : lead
         ? "Starts in " + lead + "s"
         : run.endsAt || started
           ? Math.ceil(remaining) + "s"
           : audioState === "error" ? "Audio unavailable" : audioState === "sync-error" ? "Waiting for quiz server" : "Loading Audio…",
     );
     if (bar) {
+      bar.hidden=showingPending;
       bar.style.setProperty("--quiz-progress", String(remaining / 20));
       bar.setAttribute("aria-valuenow", remaining.toFixed(1));
       bar.classList.toggle("is-urgent", !!run.endsAt && remaining <= 5);
@@ -1744,7 +1716,7 @@ export function createQuizUI({
     setSongVolume(audio,volume / 100);
     const current = audio;
     recoverAudio = () => {
-      if (token !== generation || lockingCurrent() || run?.answered || locallyStopped) return;
+      if (token !== generation || pendingAction === "quiz-answer" || run?.answered || locallyStopped) return;
       if (audioState === "error") return;
       if (remaining.length) {
         audioKey = "";
@@ -1782,7 +1754,7 @@ export function createQuizUI({
             else recoverAudio?.();
             return;
           }
-          if(token!==generation || audioState==="error" || run.answered || lockingCurrent() || locallyStopped)return;
+          if(token!==generation || audioState==="error" || run.answered || pendingAction==="quiz-answer" || locallyStopped)return;
           playbackConfirmed=true;
           playbackAt=monotonicNow();
           playAttempted=true;
@@ -1790,20 +1762,13 @@ export function createQuizUI({
         audioState="syncing";
         tick();
         const body = {quiz: selected, run: run.id, index: run.index, playbackStarted:true};
-        const handoff=bufferedHandoff;
-        if (handoff?.run===body.run && handoff.index===body.index) {
-          const continuous=playbackAt!==null && playbackAt-handoff.at<250;
-          if (!await handoff.saved || token!==generation) return;
-          if (continuous) body.continuous=true;
-        }
-        let result;
-        try {
-          result = await call("quiz-ready", body, readyKey,5000);
-        } catch (err) {
-          if (token !== generation) return;
-          if (err.status && err.status < 500 && !err.retryable) throw err;
-          result = await call("quiz-ready", body, readyKey);
-        }
+        const saving=call("quiz-ready", body, readyKey,5000).catch(err=>{
+          if(token!==generation || (err.status && err.status<500 && !err.retryable))throw err;
+          return call("quiz-ready", body, readyKey);
+        });
+        readiness={run:body.run,index:body.index,saved:saving.then(
+          result=>result.run?.id===body.run && result.run.index===body.index && result.run.startsAt!=null,()=>false)};
+        const result=await saving;
         if (token !== generation) return;
         if(run.answered || locallyStopped)return;
         useRun(result.run);
@@ -2026,12 +1991,6 @@ export function createQuizUI({
       if (button.hasAttribute("data-quiz-mode")) {
         if (working) return true;
         const isCompetitive = button.dataset.quizMode === "competitive";
-        if (button.dataset.quizMode === "auto-advance") {
-          autoAdvance=!autoAdvance;
-          try {storage?.setItem("amqtours-quiz-auto-advance",autoAdvance?"1":"0");} catch {}
-          button.setAttribute("aria-pressed",String(autoAdvance));
-          return true;
-        }
         if (isCompetitive) competitive = !competitive;
         else suddenDeath = !suddenDeath;
         button.setAttribute("aria-pressed", String(isCompetitive ? competitive : suddenDeath));
@@ -2327,12 +2286,13 @@ export function createQuizUI({
           : autolockAnswer(event.target.value, options, highlight, answerAutolock(storage));
         event.target.value = draft;
         closeSuggestions();
-        if (draft.trim()) mutate("quiz-answer", draft).catch(showError);
+        if(draft.trim())mutate("quiz-answer", draft).catch(showError);
       }
     },
     submit: (form) => {
       const answer=form.elements.answer.value;
-      if (answer.trim()) return mutate("quiz-answer", answer);
+      if(answer.trim() || (pendingMove?.uncertain && pendingMove.body.run===run?.id && pendingMove.body.index===run.index))
+        return mutate("quiz-answer",answer);
     },
   };
 }

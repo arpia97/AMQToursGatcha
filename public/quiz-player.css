@@ -40,6 +40,8 @@
 .quiz-question #quiz-answer-form > [data-quiz-skip] {grid-column:3;justify-self:end;max-width:100%}
 .quiz-question .quiz-song-progress {margin-top:20px}
 .quiz-question .quiz-answer-result {border:0;border-left:3px solid var(--quiz-feedback);text-align:left;background:color-mix(in srgb,var(--quiz-feedback) 5%,var(--panel))}
+.quiz-question #quiz-pending-reveal {--quiz-feedback:var(--muted)}
+.quiz-question #quiz-pending-reveal[hidden], .quiz-question #quiz-time-progress[hidden] {display:none}
 @media(max-width:850px) {
   .quiz-play-layout {grid-template-columns:minmax(0,1fr)}
   .quiz-list-header h1 {font-size:25px;line-height:1.2;letter-spacing:-.6px}

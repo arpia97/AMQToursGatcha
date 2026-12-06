@@ -17,6 +17,7 @@ function fixture(
     blocked = false,
     firstAudio = "https://example.com/a.mp3",
     readyFailures = 0,
+    requireReady = false,
     saved = null,
     published = 0,
     gachaLayout = false,
@@ -26,7 +27,6 @@ function fixture(
     transitions = false,
     prefetch = false,
     fastSession = false,
-    instantWindow = false,
     lastSong = false,
     yearTab = false,
     history = [],
@@ -171,9 +171,6 @@ function fixture(
         ...(fastSession ? {transport:"session"} : {}),
         startedAt: now,
         index: lastSong ? 19 : 0,
-        ...(instantWindow ? {canAdvanceOnAnswer:true,bufferSample:0.25,
-          audioWindow:[firstAudio,"data:audio/mpeg;base64,AA=="]} : {}),
-        ...(lastSong ? {canAdvanceOnAnswer:true} : {}),
         score: 0,
         preview: !published,
         playbackLeadMs: 2000,
@@ -229,6 +226,8 @@ function fixture(
         startsAt: now,
         endsAt: now + 20000,
       };
+    if (path === "quiz-answer" && requireReady && run.startsAt==null)
+      throw Object.assign(Error("Wait for the audio to load."),{status:409});
     if (path === "quiz-answer")
       run = {
         ...run,
@@ -244,11 +243,6 @@ function fixture(
             }
           : {}),
       };
-    if(path==="quiz-answer" && b.advance && run.index<19) {
-      run={...run,previousReveal:{index:run.index,correct:run.correct,submittedAnswer:b.answer,anime:run.answer},
-        results:[run.correct],index:run.index+1,answered:false,startsAt:null,endsAt:null,
-        audio:run.audioWindow?.[1] || firstAudio,audioWindow:[],bufferSample:undefined,playbackLeadMs:0};
-    }
     if (path === "quiz-answer" && loseAnswerResponse) {
       loseAnswerResponse = false;
       throw Object.assign(Error("The response was lost"), { retryable: true });
@@ -534,10 +528,31 @@ test("an answer locked during a slow readiness acknowledgment is delivered once"
     await f.start();await f.advance(2000);
     assert.equal(f.node("quiz-answer").disabled,false);
     await f.ui.submit({elements:{answer:{value:"Original"}}});
+    assert.match(f.ui.render(),/Incorrect.*Original/s,"grade appears before the readiness reply");
     await f.ui.submit({elements:{answer:{value:"Changed"}}});
     gate.release();await flush();
     assert.deepEqual(f.calls.filter(c=>c.path==="quiz-answer").map(c=>c.b.answer),["Original"]);
   }finally{gate.release();}
+});
+
+test("a lock that reaches the server before readiness retries the same guess and key after readiness",async t=>{
+  const f=fixture(t,{requireReady:true});
+  const ready=f.hold("quiz-ready");
+  try{
+    await f.start();await f.advance(2000);
+    const saving=f.ui.submit({elements:{answer:{value:"Bocchi the Rock!"}}});
+    await flush();
+    assert.equal(f.calls.filter(c=>c.path==="quiz-answer").length,1);
+    assert.equal(f.node("quiz-pending-guess").textContent,"Bocchi the Rock!");
+    assert.equal(f.node("quiz-pending-reveal").hidden,false);
+    ready.release();
+    await saving;
+    const locks=f.calls.filter(c=>c.path==="quiz-answer");
+    assert.equal(locks.length,2);
+    assert.equal(locks[0].key,locks[1].key);
+    assert.deepEqual(locks[0].b,locks[1].b);
+    assert.match(f.ui.render(),/Correct!.*Next Song/s);
+  }finally{ready.release();}
 });
 
 test("the countdown panel drains with the clock, contains its numeric time, and hides routine playback text", async (t) => {
@@ -1114,9 +1129,15 @@ test("a delayed answer acknowledgement reveals the saved grade with one submissi
   await f.advance(2000);
   const gate=f.hold("quiz-answer-reply");
   try{
-    await f.ui.submit({elements:{answer:{value:"Bocchi the Rock!"}}});
+    const confirming=f.ui.submit({elements:{answer:{value:"Bocchi the Rock!"}}});
+    assert.equal(f.node("quiz-pending-reveal").hidden,false);
+    assert.equal(f.node("quiz-guess-controls").hidden,true);
+    assert.equal(f.node("quiz-pending-guess").textContent,"Bocchi the Rock!");
+    f.ui.key({key:"Enter",preventDefault(){}});
+    await confirming;
     assert.match(f.node("question").outerHTML,/Correct!/);
     assert.equal(f.calls.filter(c=>c.path==="quiz-answer").length,1);
+    assert.equal(f.calls.filter(c=>c.path==="quiz-next").length,0);
   }finally{gate.release();}
 });
 
@@ -1594,47 +1615,21 @@ test("delayed quiz responses and device clock changes do not make the countdown 
 });
 
 
-test("a buffered song plays while the previous lock is pending and a quick second answer stays on its round",async t=>{
-  const f=fixture(t,{transitions:true,instantWindow:true});
-  await f.start();
-  await f.advance(2000);
-  for(let i=0;f.audios.length<2 && i<50;i++) await new Promise(resolve=>setTimeout(resolve,5));
-  const next=f.audios[1];
-  assert.ok(next);
-  await next.emit("loadedmetadata");
-  await next.emit("canplay");
-  const gate=f.hold("quiz-answer-reply");
-  const submit=value=>f.ui.submit({elements:{answer:{value}}});
-  await submit("  ");
-  assert.equal(f.calls.filter(c=>c.path==="quiz-answer").length,0);
-  const saving=submit("First");
-  await flush();
-  assert.equal(next.plays,1);
-  assert.equal(f.calls.filter(c=>c.path==="quiz-ready").length,1,"wait for previous lock before saving readiness");
-  assert.equal(f.node("quiz-answer").disabled,false);
-  await submit("Second");
-  await submit("Ignored");
-  gate.release();
-  await saving;
-  await flush();
-  assert.deepEqual(f.calls.filter(c=>c.path==="quiz-answer").map(c=>[c.b.index,c.b.answer]),[[0,"First"],[1,"Second"]]);
-  assert.ok(f.calls.some(c=>c.path==="quiz-ready" && c.b.index===1 && c.b.continuous));
-  assert.equal(f.calls.some(c=>c.path==="quiz-next"),false);
-});
-
-test("the displayed finish clock freezes on the last lock while settlement waits for confirmation",async t=>{
+test("the final lock freezes the clock and waits on the result until Finish Quiz is pressed",async t=>{
   const f=fixture(t,{transitions:true,lastSong:true});
   await f.start();
   await f.advance(2000);
   f.finishNext();
   const gate=f.hold("quiz-answer-reply");
-  const saving=f.ui.submit({elements:{answer:{value:"Final"}}});
+  const saving=f.ui.submit({elements:{answer:{value:"Bocchi the Rock!"}}});
   const atLock=f.node("quiz-elapsed").textContent;
   await f.advance(4000);
   assert.equal(f.node("quiz-elapsed").textContent,atLock);
-  assert.equal(f.calls.some(c=>c.path==="quiz-next"),false);
   gate.release();
   await saving;
+  assert.match(f.ui.render(),/Correct!.*Finish Quiz/s);
+  assert.equal(f.calls.some(c=>c.path==="quiz-next"),false);
+  await f.ui.click(f.button("data-quiz-action","quiz-next"));
   assert.equal(f.calls.filter(c=>c.path==="quiz-next").length,1);
 });
 
