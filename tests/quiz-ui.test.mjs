@@ -1699,6 +1699,25 @@ test('published quiz gameplay shows an inline leaderboard and reuses it between 
   assert.equal(f.calls.filter(c=>c.path.startsWith('quiz-leaderboard?')).length,1);
 });
 
+test('finishing a published quiz refreshes the results sidebar once with the saved score',async t=>{
+  const rows=[];
+  const f=fixture(t,{published:1,leaderboardRows:rows});
+  await f.start();
+  f.ui.mount();
+  await flush();
+  const boardRequests=()=>f.calls.filter(c=>c.path.startsWith('quiz-leaderboard?')).length;
+  const before=boardRequests();
+  await f.ui.submit({elements:{answer:{value:'Bocchi the Rock!'}}});
+  rows.push({id:'p',name:'Updated finisher',best:1,rank:1,durationMs:30000});
+  f.finishNext();
+  await f.ui.click(f.button('data-quiz-action','quiz-next'));
+  f.ui.mount();
+  await flush();
+  f.ui.mount();
+  assert.match(f.ui.render(),/Quiz Results[\s\S]*quiz-with-sidebar quiz-results-layout[\s\S]*data-side-board[\s\S]*Updated finisher/);
+  assert.equal(boardRequests(),before+1);
+});
+
 test('published quiz lobby loads the sidebar before starting and keeps the mobile leaderboard button',async t=>{
   const f=fixture(t,{published:1,gachaLayout:true,leaderboardRows:[{id:'player',name:'Ranked Player',best:17,durationMs:35000}]});
   await f.ui.load();
