@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Song trade listing search
+
+Runtime `9fa9500` deployed on Worker `abdba240-e071-4adf-b945-9bcbc1656472`. My Songs now uses the Songbook’s existing live search, and source tabs retain the listing venue. All 35 focused tests passed. A browser fixture verified one-letter filtering across pages, clearing, keyboard focus and opening the trade listing form. The live Songbook module matched the tested build.
+
 ## Pick’em notification links
 
 Runtime `2078632` deployed on Worker `0129d871-0380-4ee6-8cf3-ebb2eff168c7`. New settlement notices carry the exact match ID. Older payouts resolve through the player’s predictions and settlement receipts when possible. The notification dialog shows the Pick’em title, earned credits, timestamp and results link.
