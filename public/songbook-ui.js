@@ -42,11 +42,11 @@ export function createSongbookUI({api,modal,itemModal=()=>modal,escape:e,execute
       version:data.version,
     })).join('');
     modal(`<section><header class="songbook-heading"><h2>${current.series?'Anime Songbook':'Songbook'}</h2>${notes(data.notes)}</header>
-      <div class="songbook-tools"><div class="songbook-tabs">${button('songbook-open','All Songs',`aria-pressed="${!current.owned&&!current.series}"`)}${button('songbook-owned','My Songs',`aria-pressed="${current.owned}"`)}</div>
-      ${current.owned?'':`<form id="songbook-search"><input class="search" name="q" maxlength="120" aria-label="Search songs" placeholder="Song, artist or anime" value="${e(current.q)}"><button class="button secondary">Search</button></form>`}</div>
+      <div class="songbook-tools"><div class="songbook-tabs">${button('songbook-open','All Songs',`data-venue="${e(current.venue||'shop')}" aria-pressed="${!current.owned&&!current.series}"`)}${button('songbook-owned','My Songs',`data-venue="${e(current.venue||'shop')}" aria-pressed="${current.owned}"`)}</div>
+      <form id="songbook-search" role="search"><input class="search" type="search" name="q" maxlength="120" aria-label="${current.owned?'Search my songs':'Search songs'}" placeholder="Song, artist or anime" value="${e(current.q)}"><button class="button secondary">Search</button></form></div>
       ${data.progress?songProgress(data.progress):''}
       ${data.rows.some(song=>song.audio)?volumeControl:''}
-      ${tiles?`<ul class="song-tiles">${tiles}</ul>`:'<p class="subtext">No songs to show.</p>'}
+      ${tiles?`<ul class="song-tiles">${tiles}</ul>`:current.q?'<p class="subtext">No songs match your search.</p>':'<p class="subtext">No songs to show.</p>'}
       ${pagination(current.page,{pages:data.maxPage,through:data.through,more:data.hasMore,action:'songbook-page'})}</section>`,true,'songbook-dialog');
     restore();
   }
@@ -109,7 +109,7 @@ export function createSongbookUI({api,modal,itemModal=()=>modal,escape:e,execute
       return;
     }
     if(action==='songbook-results'&&opening)return reveal(opening,Number(t.dataset.page));
-    if(action==='songbook-open')return browse({series:t.dataset.series||''});
+    if(action==='songbook-open')return browse({series:t.dataset.series||'',venue:t.dataset.venue||'shop'});
     if(action==='songbook-owned')return browse({owned:true,venue:t.dataset.venue||'shop'});
     if(action==='songbook-page')return browse({...current,page:Number(t.dataset.page)});
     if(action==='songbook-collection'){
