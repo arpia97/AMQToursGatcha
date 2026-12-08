@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Flash Shop songs, collection counts and mine sort
+
+Runtime `74e0b70` deployed on Worker `d7be398b-0910-4415-a6c8-237b6c4df551`. Flash Shop has up to six distinct songs per opening at 250 credits each, with one copy of each shared across players. Profile card completion excludes song escrow, including trade offers. The mine picker keeps its latest sort in the browser for each account.
+
+All 811 tests passed, including song stock, purchase and expiration. The Wrangler dry build passed. At 320px, 390px and 1280px, local Chromium verified purchase confirmation, stock updates and preserved Mood sorting through four assignments. Seven production assets matched the build, the live Shop loaded the new entry point, and the live API reported the current closed window and required sign-in for purchase.
+
 ## Song trading, playlists and pack sales
 
 Runtime `767910f` deployed on Worker `06b141f7-2254-4fea-bfc3-de3831e192a7`. Browse Trades skips recordings the viewer already owns before pagination. My Songs defaults to acquisition time, including purchases of recordings with older IDs. Collection, Favorites and Wishlist on profiles support song type and sorting, with private collections still enforced.
