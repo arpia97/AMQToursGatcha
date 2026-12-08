@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Jam Party badges and Song Auctions
+
+Runtime `bffe96b` deployed on Worker `f9b7b953-caf5-4086-973b-0691c9ce0b99`. Jam Party participant level badges are smaller. Song Auctions, My Auctions and Claims use marketplace tiles, with song-type colors, bids, countdowns and configured buyouts. All 807 tests and the dry build passed. Browser fixtures tested 320px and 1280px, including bid, buyout, withdrawal and claim. Both live routes responded and the four changed assets matched the build.
+
 ## Jam Party song search and skip voting
 
 Runtime `48601f2` deployed on Worker `ab8c2085-0709-47f5-adca-af853c78f90e`. The queue picker filters across the player’s Songbook, and Vote Skip sits in the room header. All 36 focused tests, syntax checks and the dry build passed. Browser fixtures covered queueing and voting at 320px, 360px and 1200px. The live route and all three changed assets were verified.
