@@ -447,7 +447,9 @@ test('song listings isolate card categories and transfer exactly once on purchas
   assert.equal((await profileSongPage(e,'p',params,library)).hidden,true);
   assert.equal((await profileSongPage(e,'r',params,library)).rows.length,1);
   act('r','list-card',{song:id,venue:'auction',price:100,buyout:200,hours:1});
-  const buyoutLot=songListingPage(e,'q','auction',1).rows[0].listing;
+  const buyoutListing=songListingPage(e,'q','auction',1).rows[0];
+  assert.equal(buyoutListing.buyout,200);
+  const buyoutLot=buyoutListing.listing;
   act('q','buyout',{auction:buyoutLot});
   for (const [owner,kind] of [['p','market-sale'],['p','outbid'],['r','auction-sale'],['q','auction-buyout']]) {
     const event=e.economy.notices.pending(owner).find(row=>row.kind===kind);

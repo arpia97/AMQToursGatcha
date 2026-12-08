@@ -2135,7 +2135,7 @@ function render() {
       previousSongs.dispatchEvent(new Event('refresh-song-page'));
     }else{
       songRoot.dataset.viewKey=viewKey;
-      mountSongPanel(songRoot,{api,modal,execute,escape,me:state.me?.id,playSong:musicUI.playSong});
+      mountSongPanel(songRoot,{api,modal,execute,escape,me:state.me?.id,playSong:musicUI.playSong,countdown});
     }
   }
   musicUI.attach(demo?'demo':route==='catalog'&&songCatalogueActive()?'song-catalogue':route,state.me?.id??null,!!state.me?.donator);

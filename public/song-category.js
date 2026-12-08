@@ -2,31 +2,60 @@ import { pagination } from './pagination.js';
 import {mountSongMarketplace} from './song-marketplace.js?v=market-types';
 import {songPoster} from './song-posters.js';
 import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js';
+import {musicSongTitle} from './music-titles.js';
 import {minimumBid} from './community-market-rules.js';
 
 export const itemKinds=[['character','Characters'],['seiyuu','Seiyuus'],['both','Both'],['song','Song']];
 export function songPanel(section,owner='',escape=String,toolbar=''){
   return `<section data-song-panel="${escape(section)}" data-owner="${escape(owner)}" aria-label="Songs">${toolbar ? toolbar + '<div data-song-page aria-live="polite"></div>' : ''}</section>`;
 }
-export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
+export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,countdown}){
   const section=root.dataset.songPanel,owner=root.dataset.owner;
   const profile=['collection','favorites','wishlist'].includes(section);
   const selling=section==='sell',shop=['listings','market'].includes(section);
   if(!me&&!profile){root.innerHTML='<p class="notice">Sign in to browse song listings.</p>';return;}
   if(shop)return mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSong});
+  const auction=!profile&&!selling;
   let page=1,query='',version=0,items=[],libraryVersion='';
   if (!root.querySelector('[data-song-page]')) {
     const search = profile || selling
       ? '<label class="song-category-search"><input class="search" type="search" placeholder="Search song, artist or anime…" aria-label="Search songs"></label>' : '';
-    root.innerHTML = search + '<div data-song-page aria-live="polite"></div>';
+    const heading=auction?'<h2 class="song-market-heading">'+(section==='claims'?'Songs Ready to Claim':section==='mine'?'Your Song Auctions':'Song Auctions')+'</h2>':'';
+    root.innerHTML = heading + search + '<div data-song-page aria-live="polite"></div>';
   }
   const input=root.querySelector('input[type=search]');
   const results=root.querySelector('[data-song-page]');
-  function action(op,label,index){
-    return `<button class="button secondary" type="button" data-song-op="${op}" data-index="${index}">${label}</button>`;
+  function action(op,label,index,primary=false){
+    return `<button class="button ${primary?'mint':'secondary'}" type="button" data-song-op="${op}" data-index="${index}">${label}</button>`;
+  }
+  function auctionTile(s,index){
+    const claim=section==='claims', own=s.seller===me;
+    const leading=s.winner===me;
+    const time = s.ends ? new Date(s.ends) : null;
+    const timing = time && !claim
+      ? `<span class="song-auction-time" title="Ends ${e(time.toLocaleString())}">${countdown?.(s.ends,'',true,'Ended',true)||e(time.toLocaleString())}</span>`
+      : '';
+    const buyout = s.buyout && !claim;
+    const bid = !buyout || minimumBid(s) < s.buyout
+      ? action('bid',leading?'Raise bid':'Bid',index,true)
+      : '';
+    const controls = claim? action('claim','Claim song',index,true) :
+      own?(s.winner?'':action('withdraw','Withdraw',index)):
+        (buyout?action('buyout','Buyout',index,!bid):'')+bid;
+    return `<li class="song-market-tile" ${s.created?`title="Listed ${e(new Date(s.created).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'long'}))}"`:''}>
+      ${songMarketTrack(s,e,{showTypes:true})}
+      <div class="song-auction-footer">
+        <div class="song-auction-meta"><span class="song-market-seller" title="${e(s.sellerName)}">${e(s.sellerName)}</span>${timing}</div>
+        <div class="song-auction-prices">
+          <div><small>${claim?'Winning bid':leading?'Your bid leads':s.bid?'Current bid':'Opening bid'}</small>
+            <strong>${Number(s.bid||s.reserve).toLocaleString()}</strong> <small>credits</small></div>
+          ${buyout?`<div><small>Buyout price</small><strong>${Number(s.buyout).toLocaleString()}</strong> <small>credits</small></div>`:''}
+        </div>
+        ${controls?`<div class="song-auction-actions">${controls}</div>`:''}
+      </div></li>`;
   }
   function row(s,index){
-    let controls='';
+    if(auction)return auctionTile(s,index);
     if(selling){
       const unprotect=`<button type="button" class="text-button" data-action="songbook-flag" data-flag="protected" data-id="${Number(s.id)}" aria-pressed="true" aria-label="Unprotect ${e(s.title)}">Unprotect</button>`;
       const actions=s.listed?'<span class="song-sale-status">Listed</span>':
@@ -44,15 +73,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
       }
       return '<li class="song-market-tile">'+songMarketTrack(s,e)+footer+'</li>';
     }
-    if(profile&&owner===me)controls=s.protected?'Protected':s.listed?'Listed':songListButton(s,e)+songSellButton(s,e);
-    else if(!profile){
-      const name=e(s.sellerName);
-      controls=`<small>${name} · ${Number(s.bid||s.reserve).toLocaleString()} credits</small>`;
-      if(section==='claims')controls+=action('claim','Claim song',index);
-      else if(s.seller===me){if(!s.winner)controls+=action('withdraw','Withdraw',index);}
-      else controls+=action('bid','Bid',index);
-      if(s.ends)controls+=`<small>${e(new Date(s.ends).toLocaleString())}</small>`;
-    }
+    const controls=owner===me?(s.protected?'Protected':s.listed?'Listed':songListButton(s,e)+songSellButton(s,e)):'';
     return `<li ${s.created?'title="Listed '+e(new Date(s.created).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"}))+'"':''}>${songPoster(s)}<div><strong>${e(s.title)}</strong><small>${e(s.artist)} · ${e(s.anime?.[0]?.name||'')}</small></div><div class="song-row-controls">${controls}</div></li>`;
   }
   async function draw(){
@@ -68,8 +89,8 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
       items=data.rows||[];
       libraryVersion=data.version||'';
       results.innerHTML=data.hidden?'<p class="notice">This collection is private.</p>':
-        `<ul class="${selling||section==='collection'||section==='wishlist'?'song-market-grid':'song-category-list'}">`+items.map(row).join('')+'</ul>'+
-        (items.length?'':'<p class="notice">No matching songs.</p>')+
+        `<ul class="${auction?'song-market-grid song-auction-grid':selling||section==='collection'||section==='wishlist'?'song-market-grid':'song-category-list'}">`+items.map(row).join('')+'</ul>'+
+        (items.length?'':'<p class="notice">'+(section==='claims'?'No songs to claim.':section==='mine'?'You have no active song auctions.':auction?'No active song auctions.':'No matching songs.')+'</p>')+
         (page>1||data.hasMore?pagination(page,{pages:data.maxPage,through:data.through,more:data.hasMore,relative:true}):'');
     }catch(err){if(root.isConnected&&seq===version)results.textContent=err.message;}
   }
@@ -85,13 +106,17 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong}){
     if(!s||!op)return;
     const listing=s.listing;
     const form=(title,fields,submit,commit)=>{
-      modal(`<h2>${title}</h2><p>${e(s.title)} · ${e(s.artist)}</p><form class="stack" data-song-transaction>${fields}<div class="form-error" role="alert"></div><button class="button mint" type="submit">${submit}</button></form>`);
+      modal(`<h2>${title}</h2><p>${e(musicSongTitle(s))} · ${e(s.artist)}</p><form class="stack" data-song-transaction>${fields}<div class="form-error" role="alert"></div><button class="button mint" type="submit">${submit}</button></form>`);
       const el=document.querySelector('[data-song-transaction]');
       el.onsubmit=event=>{event.preventDefault();event.stopPropagation();commit(new FormData(el),el);};
     };
     if(op==='bid'){
       const min=minimumBid(s);
-      form('Bid on song',`<label>Bid in credits<input type="number" min="${min}" value="${min}" required name="amount"></label>`,'Place bid',(f,el)=>execute('bid',{auction:listing,amount:Number(f.get('amount'))},null,el));
+      const max=s.buyout?` max="${s.buyout-1}"`:'';
+      form('Bid on song',`<label>Bid in credits<input type="number" min="${min}"${max} value="${min}" required name="amount"></label>`,'Place bid',(f,el)=>execute('bid',{auction:listing,amount:Number(f.get('amount'))},null,el));
+    }else if(op==='buyout'&&s.buyout){
+      const due=s.buyout-(s.winner===me?s.bid:0);
+      form('Buy out song',`<p>Pay ${due.toLocaleString()} credits to add this song to your collection immediately.</p>`,'Confirm buyout',(_,el)=>execute('buyout',{auction:listing},null,el));
     }else if(op==='claim')void execute('claim',{auction:listing});
     else if(op==='withdraw')void execute('cancel-listing',{listing,venue:'auction'});
   };

@@ -142,7 +142,7 @@ export function songListingPage(e,player,section,page,params=new URLSearchParams
   const args=section==='claims'?[e.now(),player]:[e.now()];
   const mine=section==='mine';
   if(mine)args.push(player);
-  const columns='m.bid,m.reserve,m.winner,m.ends,m.starts AS created';
+  const columns='m.bid,m.reserve,m.buyout,m.winner,m.ends,m.starts AS created';
   const rows=e.all(`SELECT m.id AS listing,m.seller,${columns},coalesce(p.display_name,p.name) AS sellerName,s.recording
     FROM ${table} m JOIN song_listed l ON l.token=m.card JOIN songbook_owned s ON s.id=l.owned JOIN players p ON p.id=m.seller
     WHERE m.kind='song' AND ${where} ${mine?' AND m.seller=?':''} ORDER BY m.id DESC LIMIT 81 OFFSET ?`,

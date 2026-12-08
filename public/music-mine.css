@@ -38,6 +38,14 @@
 .music-people li strong {overflow-wrap:anywhere;}
 .music-people li small {color:var(--music-accent);font-size:.72rem;}
 .music-people .profile-avatar {width:28px;height:28px;}
+.music-people .profile-avatar > b {
+  bottom:-2px;
+  padding:1px 2px;
+  border-width:1px;
+  border-radius:4px;
+  font-size:7px;
+  line-height:1;
+}
 @container (max-width:40rem) {
   .music-heading {gap:.4rem;flex-wrap:wrap;}
   .music-heading h1 {font-size:1.55rem;}
