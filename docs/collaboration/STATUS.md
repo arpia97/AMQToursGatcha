@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Jam Party song search and skip voting
+
+Runtime `48601f2` deployed on Worker `ab8c2085-0709-47f5-adca-af853c78f90e`. The queue picker filters across the player’s Songbook, and Vote Skip sits in the room header. All 36 focused tests, syntax checks and the dry build passed. Browser fixtures covered queueing and voting at 320px, 360px and 1200px. The live route and all three changed assets were verified.
+
 ## Song trade listing search
 
 Runtime `9fa9500` deployed on Worker `abdba240-e071-4adf-b945-9bcbc1656472`. My Songs now uses the Songbook’s existing live search, and source tabs retain the listing venue. All 35 focused tests passed. A browser fixture verified one-letter filtering across pages, clearing, keyboard focus and opening the trade listing form. The live Songbook module matched the tested build.
