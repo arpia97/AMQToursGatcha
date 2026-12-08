@@ -239,7 +239,7 @@ export class AliasSync {
       "quiz_runs",
       "profile_title_preferences",
       "profile_title_order",
-      "card_titles",
+      "card_titles","music_automatic_order",
       "card_title_awards","songbook_owned","songbook_alias","songbook_notes","songbook_wishlist","songbook_flags","songbook_featured","songbook_series","anime_completion_titles","anime_completion_pending","music_lists","mine_shifts","mine_wear",
       "card_upgrade_progress",
       "card_alchemy",

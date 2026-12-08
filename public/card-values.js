@@ -29,6 +29,11 @@ export function enhancementCost(level) {
   cardInvestment(level);
   return level >= MAX_CARD_LEVEL ? null : level;
 }
+export function enhancementMaterial(level, materialLevel) {
+  const cost = enhancementCost(level);
+  const value = materialLevel == null ? 0 : cardInvestment(materialLevel);
+  return { cost, loose: Math.max(0, cost - value), surplus: Math.max(0, value - cost) };
+}
 export function levelLabel(level = 1) {
   return level >= MAX_CARD_LEVEL ? "MAX" : "Lv. " + level;
 }

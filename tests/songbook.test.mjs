@@ -84,6 +84,13 @@ test('a listed song can be offered on, withdrawn and traded for a card and credi
   ({listing}=act('p','trade-list',{song:id}));
   const trades=e.economy.trades;
   assert.equal(trades.page('q',{kind:'song',query:'Singer'}).items[0].song.title,'Theme');
+  assert.deepEqual(trades.page('p',{kind:'song'}).items,[]);
+  const copied=e.one("INSERT INTO songbook_owned(player,recording,acquired) SELECT 'q',recording,0 FROM songbook_owned WHERE id=? RETURNING id",id).id;
+  e.run("INSERT INTO songbook_alias SELECT 'q',alias,? FROM songbook_alias WHERE player='p' AND owned=?",copied,id);
+  assert.deepEqual(trades.page('q',{kind:'song'}).items,[]);
+  assert.equal(trades.page('p',{kind:'song',view:'listings'}).items[0].id,listing);
+  e.run("DELETE FROM songbook_alias WHERE player='q' AND owned=?",copied);
+  e.run("DELETE FROM songbook_owned WHERE id=?",copied);
   assert.equal(trades.page('q',{kind:'both'}).items.length,0);
   act('q','trade-offer',{listing,card:'community-barter',variant:'card',expectedLevel:1,credits:20});
   const {id:offer}=trades.page('p',{kind:'song',view:'listings'}).items[0].offers[0];
@@ -116,7 +123,7 @@ test('songs on both sides of an offer stay locked or transfer together with cred
   assert.equal(e.player('q').balance,100);
   const send=()=>{
     act('q','trade-offer',body);
-    const offer=e.economy.trades.page('p',{kind:'song'}).items[0].offers[0];
+    const offer=e.economy.trades.page('p',{kind:'song',view:'listings'}).items[0].offers[0];
     assert.equal(offer.cards[0].song.title,'Second recording');
     return offer.id;
   };
@@ -167,6 +174,8 @@ test('trade picker sorts by acquisition time across pages, including one-letter 
     JSON.stringify({title:'X'+i,artist:'Singer',anime:[]}),(i+7)%24);
   const ascending=await call('songbook?owned=1&q=x&acquired=oldest');
   const descending=await call('songbook?owned=1&q=x&acquired=newest&page=2');
+  const newest=await call('songbook?owned=1');
+  assert.deepEqual(newest.rows.map(s=>s.acquired),Array.from({length:20},(_,i)=>23-i));
   assert.deepEqual(ascending.rows.map(s=>s.acquired),Array.from({length:20},(_,i)=>i));
   assert.deepEqual(descending.rows.map(s=>s.acquired),[3,2,1,0]);
 });
@@ -443,6 +452,11 @@ test('song listings isolate card categories and transfer exactly once on purchas
   const params=new URLSearchParams({id:'r',view:'collection'});
   const visible=await profileSongPage(e,'p',params,library);
   assert.equal(visible.rows[0].title,'Theme');assert.equal(visible.rows[0].audio,undefined);
+  params.set('type','ED');params.set('q','Singer');params.set('order','title');
+  assert.equal((await profileSongPage(e,'p',params,library)).rows[0].title,'Theme');
+  params.set('type','IN');
+  assert.equal((await profileSongPage(e,'p',params,library)).rows.length,0);
+  params.delete('type');
   e.run("UPDATE players SET private_collection=1 WHERE id='r'");
   assert.equal((await profileSongPage(e,'p',params,library)).hidden,true);
   assert.equal((await profileSongPage(e,'r',params,library)).rows.length,1);

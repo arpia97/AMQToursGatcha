@@ -349,10 +349,12 @@ export function spareWear(e,player,card,first,end) {
   return e.all('SELECT debt,at FROM mine_wear WHERE player=? AND card=? AND slot>=? AND slot<?',player,card,first,end)
     .reduce((sum,row)=>sum+restingWear(e,row),0);
 }
-export function enhanceMineCard(e,player,card,item,cost){
+export function returnMergeWear(e,player,card,copies,count,debt){
+  for(let i=0;i<count;i++)store(e,player,card,copies+i,debt/count);
+}
+export function enhanceMineCard(e,player,card,item,cost,materialWear=0){
   const row=active(e,player,card);
-  const spares=e.all('SELECT debt,at FROM mine_wear WHERE player=? AND card=? AND slot>=? AND slot<?',player,card,item.copies-cost,item.copies);
-  const debt=Math.min(fatigueCapacity(item.level+1),cardWear(e,player,card,'card',item.copies)+spares.reduce((sum,s)=>sum+recover(e,s.debt,s.at),0));
+  const debt=Math.min(fatigueCapacity(item.level+1),cardWear(e,player,card,'card',item.copies)+spareWear(e,player,card,item.copies-cost,item.copies)+materialWear);
   if(row){
     prepareShift(e,row,e.now());
     const level=item.level+1,chance=restedChance(rateWeight(e.catalogStore.card(card).rarity,level));

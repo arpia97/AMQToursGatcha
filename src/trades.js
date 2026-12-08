@@ -1,4 +1,4 @@
-import {matchingAnimeIds} from './songbook-identities.js';
+import {equivalentAliases,matchingAnimeIds} from './songbook-identities.js';
 import {lockSongListing,checkSongBuyer} from './song-market.js';
 import {findEnhancedCopy} from './enhanced-copies.js';
 import {transferCardState} from './transfer-card-state.js';
@@ -427,6 +427,30 @@ export class Trades {
     }
     fail("Unknown trade action.", 404);
   }
+  browseSongs(select,args,player,oldest,offset){
+    const order=oldest?'ASC':'DESC';
+    const owned=new Set(this.e.all('SELECT alias FROM songbook_alias WHERE player=?',player).map(row=>row.alias));
+    if(!owned.size)return this.e.all(`${select} ORDER BY l.id ${order} LIMIT 49 OFFSET ?`,...args,offset);
+    const visible=[];
+    let cursor=oldest?0:Number.MAX_SAFE_INTEGER, skipped=0;
+    while(visible.length<49){
+      const batch=this.e.all(`${select} AND l.id${oldest?'>':'<'}? ORDER BY l.id ${order} LIMIT 100`,...args,cursor);
+      if(!batch.length)break;
+      const aliases=new Map(this.e.all(`SELECT s.token,json_group_array(a.alias) AS aliases FROM song_listed s
+        JOIN songbook_alias a ON a.player=s.seller AND a.owned=s.owned
+        WHERE s.token IN (SELECT value FROM json_each(?)) GROUP BY s.token`,JSON.stringify(batch.map(row=>row.card)))
+        .map(row=>[row.token,equivalentAliases(JSON.parse(row.aliases))]));
+      for(const row of batch){
+        if(aliases.get(row.card)?.some(alias=>owned.has(alias)))continue;
+        if(skipped<offset)skipped++;
+        else visible.push(row);
+        if(visible.length===49)break;
+      }
+      if(batch.length<100)break;
+      cursor=batch.at(-1).id;
+    }
+    return visible;
+  }
   page(
     player,
     {
@@ -492,7 +516,8 @@ export class Trades {
     const hasFilter =
       !!query || activeKind !== "both" || !!activeRarity || !!activeRole;
     let rows;
-    if(songs)rows=this.e.all(`${select} ORDER BY ${activeSort==="oldest"?"l.id ASC":"l.id DESC"} LIMIT 49 OFFSET ?`,...args,(page-1)*12);
+    if(songs&&view==="browse"&&player)rows=this.browseSongs(select,args,player,activeSort==="oldest",(page-1)*12);
+    else if(songs)rows=this.e.all(`${select} ORDER BY ${activeSort==="oldest"?"l.id ASC":"l.id DESC"} LIMIT 49 OFFSET ?`,...args,(page-1)*12);
     else if (!hasFilter && activeSort === "newest")
       rows = this.e.all(
         `${select} ORDER BY l.id DESC LIMIT 49 OFFSET ?`,

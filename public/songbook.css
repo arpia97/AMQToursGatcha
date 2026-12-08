@@ -176,6 +176,14 @@
 @container music-bar (max-width:40rem){
   .music-player--bar {--dock-columns:2.35rem minmax(0,1fr) auto;--dock-areas:"art track controls" "progress progress volume";--dock-height:7.6rem}
 }
+@media(max-width:29rem){
+  .music-dock:not(.music-player--inline):has([data-control=repeat]:not([hidden])) {
+    --dock-columns:2.35rem minmax(0,1fr) 7rem;
+    --dock-areas:"art track track" "progress progress volume" "controls controls controls";
+    --dock-height:9.2rem;
+  }
+  .music-dock:not(.music-player--inline):has([data-control=repeat]:not([hidden])) .music-player-controls {justify-content:center}
+}
 .music-dock {display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;}
 .music-dock[hidden] {display:none;}
 .music-dock input {width:6rem;accent-color:#cec3f3;}
@@ -336,7 +344,8 @@ dialog.portrait-dialog{width:min(620px,94vw)}
 .song-market-track,.song-market-sale {display:grid;align-items:center;gap:.75rem;padding:.75rem}
 .song-sell-footer {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;min-height:3.4rem;padding:.5rem .75rem;border-top:1px solid var(--border)}
 .song-sell-footer button {white-space:nowrap}
-.profile-song-toolbar.collection-toolbar-main[data-filter-scope] {align-items:center}
+.profile-song-toolbar.collection-toolbar-main[data-filter-scope] {align-items:end}
+.profile-song-toolbar .card-filter-field {min-width:8rem}
 .song-wishlist-footer {display:flex;justify-content:flex-end;border-top:1px solid var(--border);padding:.4rem .75rem}
 .song-wishlist-footer .song-buy {min-height:2rem;padding:.25rem .65rem;white-space:nowrap;font-variant-numeric:tabular-nums}
 .song-sell-footer .song-list-button {min-height:2rem;padding:.3rem .7rem}

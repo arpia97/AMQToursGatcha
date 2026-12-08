@@ -493,6 +493,7 @@ export class Economy {
     if (expectedCompanion && replacement?.id !== expectedCompanion)
       fail('This copy is no longer in the same collection slot. Refresh and choose again.',409);
     if (replacement) {
+      if (item.level === 1) e.run('UPDATE pack_result_items SET remaining=remaining-1 WHERE player=? AND card=? AND remaining>0',player,id);
       takeMineBase(e,player,id,1);
       // Passing through level one clears artwork belonging to the outgoing base.
       e.run('UPDATE inventory SET level=1 WHERE player=? AND card=?',player,id);

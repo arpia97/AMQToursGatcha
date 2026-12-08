@@ -1,5 +1,5 @@
 import animeIdentities from './song-anime-labels.json' with {type:'json'};
-import {songAnimeNames,sharedRecordingId,matchingAnimeIds,equivalentAliases} from './songbook-identities.js';
+import {songAnimeNames,sharedRecordingId,equivalentAliases} from './songbook-identities.js';
 import {audioFilename} from './play-watched-selection.js';
 import {installSongMarket,marketSongAliases,sellSong} from './song-market.js';
 import {noteSongs} from './anime-completion.js';
@@ -168,25 +168,32 @@ export async function profileSongPage(e,viewer,params,library){
   const view=params.get('view'),page=integer(Number(params.get('page')||1),1,100000);
   if(!['collection','favorites','wishlist'].includes(view))fail('Unknown song collection.');
   if(view!=='wishlist'&&owner.private_collection&&viewer!==player)return {hidden:true,rows:[],page};
-  const q=String(params.get('q')||'').trim().slice(0,100);
+  const {q,type,order,exact}=songFilters(params);
+  const oldest=params.get('order')==='oldest';
   if(view==='wishlist'){
     const wishes=e.all('SELECT alias FROM songbook_wishlist WHERE player=?',player).map(r=>r.alias);
     if(!wishes.length)return {rows:[],page};
-    const filters=songFilters(new URLSearchParams({wishlist:'1',q}));
+    const filters={...songFilters(new URLSearchParams({wishlist:'1'})),q,type,order,exact};
     const result=await library({action:'browse',filters,wishlist:wishes,page});
     const counts=collectionCounts(e,result.rows);
     const rows=await Promise.all(result.rows.map(async (song,i)=>({...publicSong(song),index:song.index,key:await selectionKey(song),...counts.get(i)})));
     return {rows,page,version:result.version,maxPage:Math.max(1,Math.ceil(result.total/20)),hasMore:page*20<result.total};
   }
   const mine=viewer===player;
-  const fields=mine?`,s.id,s.acquired,EXISTS(SELECT 1 FROM song_listed WHERE owned=s.id) AS listed,
-    EXISTS(SELECT 1 FROM songbook_flags f WHERE f.player=s.player AND f.owned=s.id AND f.protected=1) AS protected`:'';
-  const query=`SELECT s.recording${fields} FROM songbook_owned s ${view==='favorites'?'JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id AND f.favorite=1':''}
-    WHERE s.player=? AND (?='' OR instr(lower(json_extract(s.recording,'$.title')||' '||json_extract(s.recording,'$.artist')||' '||json_extract(s.recording,'$.anime')),lower(?))>0 OR EXISTS (SELECT 1 FROM json_each(s.recording,'$.anime') a
-      WHERE json_extract(a.value,'$.mal') IN (SELECT value FROM json_each(?))))
-    ORDER BY s.acquired DESC,s.id DESC LIMIT 81 OFFSET ?`;
-  const rows=e.all(query,player,q,q,JSON.stringify(q?matchingAnimeIds(q):[]),(page-1)*20);
-  return {rows:rows.slice(0,20).map(({recording,...state})=>({...publicSong(storedSong(recording)),...state})),through:page-1+Math.ceil(rows.length/20),hasMore:rows.length>20,page};
+  const direction=oldest?'ASC':'DESC',offset=(page-1)*20;
+  const query=ownedSelect+(view==='favorites'?' AND f.favorite=1':'')+` ORDER BY s.acquired ${direction},s.id ${direction}`;
+  const filtered=q||type||order;
+  let rows=filtered?e.all(query,player).map(ownedRecording):
+    e.all(query+' LIMIT 81 OFFSET ?',player,offset).map(ownedRecording);
+  if(filtered){
+    rows=rows.filter(song=>matchesSong(song,{q,type,exact}));
+    if(['difficulty','popularity'].includes(order))await fillSongMetrics(e,player,rows,library);
+    if(order)rows.sort((a,b)=>compareSongs(a,b,order));
+    rows=rows.slice(offset,offset+81);
+  }
+  return {rows:rows.slice(0,20).map(song=>({...publicSong(song),
+    ...(mine?{id:song.id,acquired:song.acquired,listed:song.listed,protected:song.protected}:{})})),
+    through:page-1+Math.ceil(rows.length/20),hasMore:rows.length>20,page};
 }
 
 export async function songbookRequest(e,player,path,url,post,body,key,library,checkSession){
@@ -234,7 +241,7 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
       if(tail&&!filtered)page=Math.max(1,Math.ceil(e.one('SELECT count(*) AS n FROM songbook_owned WHERE player=?',player).n/20));
       let offset=(page-1)*20;
       const direction=url.searchParams.get('acquired')==='oldest'?'ASC':'DESC';
-      const ordering=url.searchParams.has('acquired')?' ORDER BY s.acquired '+direction+', s.id '+direction:' ORDER BY s.id DESC';
+      const ordering=' ORDER BY s.acquired '+direction+', s.id '+direction;
       let rows=filtered?e.all(ownedSelect+ordering,player).map(ownedRecording)
         :e.all(ownedSelect+ordering+' LIMIT 81 OFFSET ?',player,offset).map(ownedRecording);
       if(filtered){

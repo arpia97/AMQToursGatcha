@@ -7,6 +7,7 @@ const MAX_TRACKS=250;
 export function installMusic(e){
   e.run('CREATE TABLE IF NOT EXISTS music_lists(id TEXT PRIMARY KEY,player TEXT NOT NULL,name TEXT NOT NULL,tracks TEXT NOT NULL,rev INTEGER NOT NULL)');
   e.run('CREATE TABLE IF NOT EXISTS music_featured(player TEXT PRIMARY KEY,list TEXT NOT NULL)');
+  e.run('CREATE TABLE IF NOT EXISTS music_automatic_order(player TEXT NOT NULL,list TEXT NOT NULL,owned INTEGER NOT NULL,position INTEGER NOT NULL,PRIMARY KEY(player,list,owned))');
   e.run('CREATE INDEX IF NOT EXISTS music_owner ON music_lists(player,name)');
   e.run('CREATE TABLE IF NOT EXISTS music_rooms(id TEXT PRIMARY KEY,host TEXT NOT NULL,state TEXT NOT NULL,rev INTEGER NOT NULL,expires INTEGER NOT NULL)');
   e.run('CREATE TABLE IF NOT EXISTS music_chat(room TEXT NOT NULL,seq INTEGER NOT NULL,player TEXT NOT NULL,name TEXT NOT NULL,body TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(room,seq))');
@@ -26,8 +27,15 @@ export function clearPlayerMusic(e,id){
   e.run('DELETE FROM music_guests WHERE player=?',id);
   e.run('DELETE FROM music_featured WHERE player=?',id);
   e.run('DELETE FROM music_lists WHERE player=?',id);
+  e.run('DELETE FROM music_automatic_order WHERE player=?',id);
 }
 const automaticLists=new Map([['favorite','Favorites'],['protected','Protected']]);
+const automaticOrder='m.position NULLS LAST,s.acquired DESC,s.id DESC';
+function automaticTracks(id){
+  return `FROM songbook_flags f JOIN songbook_owned s ON s.id=f.owned AND s.player=f.player
+    LEFT JOIN music_automatic_order m ON m.player=f.player AND m.owned=s.id AND m.list=?
+    WHERE f.player=? AND f.${id}=1`;
+}
 function automaticSummaries(e,player){
   const counts=e.one(`SELECT sum(f.favorite) AS favorite,sum(f.protected) AS protected
     FROM songbook_flags f JOIN songbook_owned s ON s.id=f.owned AND s.player=f.player WHERE f.player=?`,player);
@@ -35,8 +43,7 @@ function automaticSummaries(e,player){
 }
 function playlist(e,player,id){
   if(automaticLists.has(id)){
-    const rows=e.all(`SELECT s.id FROM songbook_flags f JOIN songbook_owned s ON s.id=f.owned AND s.player=f.player
-      WHERE f.player=? AND f.${id}=1 ORDER BY s.acquired DESC,s.id DESC`,player);
+    const rows=e.all(`SELECT s.id ${automaticTracks(id)} ORDER BY ${automaticOrder}`,id,player);
     return {id,name:automaticLists.get(id),automatic:true,tracks:rows.map(row=>row.id)};
   }
   const r=e.one('SELECT * FROM music_lists WHERE id=? AND player=?',text(id,100),player);
@@ -55,14 +62,14 @@ export function featuredPlaylist(e,player,offset=0){
   const list=automatic?{name:automaticLists.get(id)}:e.one('SELECT name,tracks FROM music_lists WHERE player=? AND id=?',player,id);
   if(!list)return null;
   const from=automatic
-    ? 'FROM songbook_owned s JOIN songbook_flags f ON f.owned=s.id AND f.player=s.player WHERE s.player=? AND f.'+id+'=1'
+    ? automaticTracks(id)
     : 'FROM json_each(?) t JOIN songbook_owned s ON s.id=t.value AND s.player=?';
-  const order=automatic?'s.acquired DESC,s.id DESC':'t.key';
+  const order=automatic?automaticOrder:'t.key';
   // Page the ordered IDs before reading recordings, especially for large automatic playlists.
   const rows=e.all(`WITH page AS (
     SELECT s.id,count(*) OVER() AS total,row_number() OVER(ORDER BY ${order}) AS position ${from} ORDER BY ${order} LIMIT 20 OFFSET ?
   ) SELECT s.id,s.recording,page.total FROM page JOIN songbook_owned s ON s.id=page.id ORDER BY page.position`,
-    ...(automatic?[player]:[list.tracks,player]),offset);
+    ...(automatic?[id,player]:[list.tracks,player]),offset);
   return {id,name:list.name,offset,total:rows[0]?.total||0,tracks:rows.map(r=>({id:r.id,...publicRecording(r.recording)}))};
 }
 function lists(e,player){
@@ -175,8 +182,19 @@ export function musicAction(e,player,b){
     return {id};
   }
   if(['rename','delete-list','add','remove','reorder'].includes(op)){
-    if(automaticLists.has(b.list))fail('This playlist follows your song flags.');
     const l=playlist(e,player,b.list);
+    if(l.automatic){
+      if(op!=='reorder')fail('This playlist follows your song flags.');
+      const track=integer(b.track,1),target=integer(b.target,1);
+      const from=l.tracks.indexOf(track);
+      if(from<0||!l.tracks.includes(target))fail('Your playlist changed. Reopen it and try again.',409);
+      if(track===target)return {id:l.id};
+      l.tracks.splice(from,1);
+      l.tracks.splice(l.tracks.indexOf(target)+Number(b.after===true),0,track);
+      e.run('DELETE FROM music_automatic_order WHERE player=? AND list=?',player,l.id);
+      e.run('INSERT INTO music_automatic_order SELECT ?,?,value,key FROM json_each(?)',player,l.id,JSON.stringify(l.tracks));
+      return {id:l.id};
+    }
     if(op!=='add'&&l.rev!==b.rev)fail('Your playlist changed. Reopen it and try again.',409);
     if(op==='delete-list'){e.run('DELETE FROM music_featured WHERE player=? AND list=?',player,l.id);e.run('DELETE FROM music_lists WHERE id=?',l.id);return {};}
     if(op==='rename')l.name=text(b.name,80);

@@ -1,4 +1,4 @@
-import { rarityClass } from "./card-display.js";
+import { rarityClass, rarityRank } from "./card-display.js";
 import { levelLabel } from "./card-values.js";
 
 export function batchSaleReview(quote, mode, { cardBy, image, gradeBadge, escape, number }) {
@@ -14,7 +14,7 @@ export function batchSaleReview(quote, mode, { cardBy, image, gradeBadge, escape
     }
     const breakdown = [...levels].sort(([a],[b]) => b-a)
       .map(([level,count]) => count + " × " + levelLabel(level)).join(" · ");
-    return `<li class="batch-card enhancement-frame tier-${rarityClass(card.rarity)}"><div class="batch-portrait">${image(card)}${gradeBadge(card)}
+    return `<li class="batch-card enhancement-frame tier-${rarityClass(card.rarity)}" data-rarity-rank="${rarityRank(card)}"><div class="batch-portrait">${image(card)}${gradeBadge(card)}
       <span class="batch-count" aria-label="${item.count} copies">×${number(item.count)}</span></div>
       <div class="batch-caption"><strong>${escape(card.name)}</strong>
       ${breakdown ? `<small>${breakdown}</small>` : ""}
@@ -23,10 +23,25 @@ export function batchSaleReview(quote, mode, { cardBy, image, gradeBadge, escape
   const summary = mode === "extras" ? "Selling spare copies only. Your base cards stay in your collection."
     : "Selling all matching copies, including enhanced cards.";
   return `<form id="batch-sell-form" class="batch-review" aria-labelledby="batch-review-title">
-    <header><h2 id="batch-review-title">Review Batch Sale</h2><p>${summary} Protected cards are excluded.</p></header>
+    <header><h2 id="batch-review-title">Review Batch Sale</h2><p>${summary} Protected cards are excluded.</p>
+      <button type="button" class="button secondary" data-batch-sort>Sort by rarity</button></header>
     <div class="batch-scroll" role="region" aria-label="Cards included in sale" tabindex="0"><ul class="batch-grid">${tiles}</ul></div>
     <div class="batch-footer">${quote.hasMore ? "<p>This batch includes the first 200 matching card titles.</p>" : ""}
       <div class="form-error" role="alert"></div><div class="batch-actions"><div><small>Sale total · ${copies}</small><strong>✦ ${number(quote.total)} credits</strong></div>
       <button type="button" class="button secondary" data-close-dialog>Cancel</button><button class="button" type="submit">Sell ${copies}</button></div></div>
     </form>`;
+}
+
+export function sortBatchReview(form) {
+  const grid = form.querySelector(".batch-grid");
+  const button = form.querySelector("[data-batch-sort]");
+  let ascending = false;
+  button.addEventListener("click", () => {
+    const rank = item => Number(item.dataset.rarityRank);
+    const compare = (a, b) => Number(rank(a) === 9) - Number(rank(b) === 9) ||
+      (rank(a) - rank(b)) * (ascending ? -1 : 1);
+    grid.append(...[...grid.children].sort(compare));
+    button.textContent = ascending ? "Rarity · lowest first" : "Rarity · highest first";
+    ascending = !ascending;
+  });
 }

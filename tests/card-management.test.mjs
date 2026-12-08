@@ -4,6 +4,8 @@ import { DatabaseSync } from "node:sqlite";
 import { Engine } from "../src/engine.js";
 import { batchSaleQuote, canUpgrade } from "../public/card-management.js";
 import { collectionView } from "../public/card-display.js";
+import { ENHANCEMENT_REVISION, cardInvestment } from "../public/card-values.js";
+import { saveEnhancedCopy } from "../src/enhanced-copies.js";
 function fixture(t) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
@@ -100,6 +102,47 @@ test("pack result sales spend only surviving pulled copies and honor current pro
   assert.throws(() => act("pack-result-sell",{opening}), /no unprotected/i);
   act("protect-card", {card:"s",protected:false});
   assert.deepEqual(act("pack-result-sell",{opening}).sold,{s:1});
+});
+
+test("pack batch sale skips listed copies while leaving unrelated spares alone", t => {
+  const {e, act, map} = fixture(t);
+  const {opening}=e.tx(()=>e.grantPackPulls("p",["d","d","s","s"].map(id=>map.get(id))));
+  const list=(card,variant,expectedLevel)=>act("list-card",{card,variant,expectedLevel,venue:"shop",price:100});
+  list("d","card",3);
+  list("s","extra",1);
+  assert.deepEqual(act("pack-result-sell",{opening}).sold,{d:2,s:1});
+  assert.equal(e.one("SELECT copies FROM inventory WHERE player='p' AND card='d'").copies,3);
+  for(const {id} of e.all("SELECT id FROM market_listings WHERE seller='p'"))act("cancel-listing",{listing:id,venue:"shop"});
+  assert.throws(()=>act("pack-result-sell",{opening}),/no unprotected/i);
+});
+
+test("enhanced merge conserves investment, uses a specific donor and carries its wear", t => {
+  const {e, act} = fixture(t);
+  const card="d", material=saveEnhancedCopy(e,"p",card,3,JSON.stringify({wear:{debt:12,at:e.now()}}));
+  const balance=()=>{
+    const base=e.one("SELECT level,copies FROM inventory WHERE player='p' AND card=?",card);
+    return base.copies-1+cardInvestment(base.level)+e.all("SELECT level FROM enhanced_copies WHERE player='p' AND card=?",card)
+      .reduce((sum,row)=>sum+cardInvestment(row.level),0);
+  };
+  const before=balance();
+  const body={card,expectedLevel:3,enhancementRevision:ENHANCEMENT_REVISION,material:{id:material,level:3}};
+  assert.throws(()=>act("enhance",{...body,material:{id:material,level:2}}),/material copy changed/);
+  act("protect-card",{card,protected:true});
+  assert.throws(()=>act("enhance",body),/Unprotect/);
+  act("protect-card",{card,protected:false});
+  act("enhance",body);
+  assert.equal(balance(),before);
+  assert.equal(e.one("SELECT level FROM inventory WHERE player='p' AND card=?",card).level,4);
+  assert.deepEqual(e.all("SELECT debt FROM mine_wear WHERE player='p' AND card=? ORDER BY slot",card).map(r=>r.debt),[9,3]);
+  assert.equal(e.one("SELECT id FROM enhanced_copies WHERE id=?",material),undefined);
+
+  e.run("UPDATE inventory SET level=6 WHERE player='p' AND card=?",card);
+  const target=saveEnhancedCopy(e,"p",card,3,null),donor=saveEnhancedCopy(e,"p",card,2,null);
+  const started=balance();
+  act("enhance",{...body,copy:target,material:{id:donor,level:2}});
+  assert.equal(balance(),started);
+  assert.equal(e.one("SELECT level FROM inventory WHERE player='p' AND card=?",card).level,6);
+  assert.equal(e.one("SELECT level FROM enhanced_copies WHERE id=?",target).level,4);
 });
 
 test("protection persists across pulls and restart and blocks sales and listings for all copies", (t) => {

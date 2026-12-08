@@ -43,8 +43,9 @@ test('marketplace renders older listing responses and preserves navigation until
 test('an idle refresh keeps the search and page in owned songs and auction panels',async()=>{
   for(const section of ['sell','collection','favorites','wishlist','user']){
     const input={value:'Theme'},results=new EventTarget();
+    const type={value:'ED',dataset:{songFilter:'type'},hasAttribute:name=>name==='data-song-filter'};
     const root=Object.assign(new EventTarget(),{dataset:{songPanel:section,owner:'p'},isConnected:true,
-      querySelector:q=>q.includes('input')?input:results});
+      querySelector:q=>q.includes('input')?input:results,querySelectorAll:()=>[type]});
     const requests=[];
     mountSongPanel(root,{me:'p',escape:String,api:async path=>{requests.push(new URL(path,'https://test.invalid'));return {rows:[],hasMore:true};}});
     root.oninput({target:input});
@@ -53,5 +54,12 @@ test('an idle refresh keeps the search and page in owned songs and auction panel
     assert.deepEqual([...requests.at(-1).searchParams].slice(0,2),[['page','2'],['q','Theme']]);
     await new Promise(r=>setImmediate(r));
     assert.match(results.innerHTML,/Page 2/);
+    if(['collection','favorites','wishlist'].includes(section)){
+      assert.equal(requests.at(-1).searchParams.get('type'),'ED');
+      type.value='IN';
+      root.onchange({target:type});
+      assert.equal(requests.at(-1).searchParams.get('type'),'IN');
+      assert.equal(requests.at(-1).searchParams.get('page'),'1');
+    }
   }
 });

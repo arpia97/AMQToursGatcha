@@ -1,11 +1,19 @@
 import { pagination } from './pagination.js';
 import {mountSongMarketplace} from './song-marketplace.js?v=market-types';
-import {songPoster} from './song-posters.js';
 import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js';
 import {musicSongTitle} from './music-titles.js';
 import {minimumBid} from './community-market-rules.js';
 
 export const itemKinds=[['character','Characters'],['seiyuu','Seiyuus'],['both','Both'],['song','Song']];
+export function profileSongFilters(view){
+  const byDate=view==='wishlist'?'': '<option value="oldest">Oldest first</option>';
+  return `<label class="card-filter-field">Song Type<select data-song-filter="type">
+    <option value="">All songs</option><option value="OP">Openings</option><option value="ED">Endings</option><option value="IN">Inserts</option>
+    </select></label><label class="card-filter-field">Sort By<select data-song-filter="order">
+    <option value="">${view==='wishlist'?'Catalogue order':'Newest first'}</option>${byDate}
+    <option value="title">Song title</option><option value="artist">Artist</option><option value="anime">Anime title</option>
+    <option value="difficulty">AMQ difficulty</option><option value="popularity">MAL popularity</option></select></label>`;
+}
 export function songPanel(section,owner='',escape=String,toolbar=''){
   return `<section data-song-panel="${escape(section)}" data-owner="${escape(owner)}" aria-label="Songs">${toolbar ? toolbar + '<div data-song-page aria-live="polite"></div>' : ''}</section>`;
 }
@@ -62,25 +70,27 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
         (s.protected?unprotect:songSellButton(s,e))+songListButton(s,e,'shop',{allowUnprotect:true});
       return `<li class="song-market-tile">${songMarketTrack(s,e)}<div class="song-sell-footer">${actions}</div></li>`;
     }
-    if (section === 'collection' || section === 'wishlist') {
+    if (profile) {
       let footer = '';
       if (section === 'wishlist' && me) {
         footer = '<div class="song-wishlist-footer">'+songCollectionButton(s,e,libraryVersion)+'</div>';
-      } else if (section === 'collection' && owner === me) {
+      } else if (section !== 'wishlist' && owner === me) {
         const status = s.listed ? 'Listed' : s.protected ? 'Protected' : '';
         const actions = status ? '<span class="song-sale-status">'+status+'</span>' : songSellButton(s,e)+songListButton(s,e);
         footer = '<div class="song-sell-footer">'+actions+'</div>';
       }
-      return '<li class="song-market-tile">'+songMarketTrack(s,e)+footer+'</li>';
+      return '<li class="song-market-tile">'+songMarketTrack(s,e,{showTypes:true})+footer+'</li>';
     }
-    const controls=owner===me?(s.protected?'Protected':s.listed?'Listed':songListButton(s,e)+songSellButton(s,e)):'';
-    return `<li ${s.created?'title="Listed '+e(new Date(s.created).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"}))+'"':''}>${songPoster(s)}<div><strong>${e(s.title)}</strong><small>${e(s.artist)} · ${e(s.anime?.[0]?.name||'')}</small></div><div class="song-row-controls">${controls}</div></li>`;
   }
   async function draw(){
     const seq=++version;
     const params=new URLSearchParams({page,q:query});
     let path;
-    if(profile){params.set('id',owner);params.set('kind','song');params.set('view',section);path='player-cards';}
+    if(profile){
+      params.set('id',owner);params.set('kind','song');params.set('view',section);
+      for(const field of root.querySelectorAll('[data-song-filter]'))if(field.value)params.set(field.dataset.songFilter,field.value);
+      path='player-cards';
+    }
     else if(selling){params.set('owned','1');path='songbook';}
     else {params.set('section',section);path='song-market';}
     try{
@@ -89,7 +99,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
       items=data.rows||[];
       libraryVersion=data.version||'';
       results.innerHTML=data.hidden?'<p class="notice">This collection is private.</p>':
-        `<ul class="${auction?'song-market-grid song-auction-grid':selling||section==='collection'||section==='wishlist'?'song-market-grid':'song-category-list'}">`+items.map(row).join('')+'</ul>'+
+        `<ul class="song-market-grid${auction?' song-auction-grid':''}">`+items.map(row).join('')+'</ul>'+
         (items.length?'':'<p class="notice">'+(section==='claims'?'No songs to claim.':section==='mine'?'You have no active song auctions.':auction?'No active song auctions.':'No matching songs.')+'</p>')+
         (page>1||data.hasMore?pagination(page,{pages:data.maxPage,through:data.through,more:data.hasMore,relative:true}):'');
     }catch(err){if(root.isConnected&&seq===version)results.textContent=err.message;}
@@ -98,6 +108,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
   if(selling)results.addEventListener('song-preference-saved',()=>void draw());
   let timer;
   root.oninput=event=>{if(event.target!==input)return;query=input.value;page=1;++version;clearTimeout(timer);timer=setTimeout(draw,160);};
+  root.onchange=event=>{if(event.target.hasAttribute('data-song-filter')){page=1;clearTimeout(timer);void draw();}};
   root.onclick=event=>{
     const button=event.target.closest('button');
     if(!button)return;

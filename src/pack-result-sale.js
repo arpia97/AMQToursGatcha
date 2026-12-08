@@ -7,9 +7,11 @@ export function installPackResultSales(e) {
     slot TEXT NOT NULL, remaining INTEGER NOT NULL, restores TEXT NOT NULL,
     PRIMARY KEY(player,slot,card))`);
   // Consuming a copy in another tab also consumes its eligibility for Sell All.
-  e.run(`CREATE TRIGGER IF NOT EXISTS pack_result_spent AFTER UPDATE OF copies ON inventory
-    WHEN NEW.copies < OLD.copies BEGIN
-    UPDATE pack_result_items SET remaining=MAX(0,remaining-(OLD.copies-NEW.copies))
+  e.run('DROP TRIGGER IF EXISTS pack_result_spent');
+  e.run(`CREATE TRIGGER IF NOT EXISTS pack_result_loose_spent AFTER UPDATE OF copies ON inventory
+    WHEN NEW.copies < OLD.copies OR (OLD.level=1 AND NEW.level>1) BEGIN
+    UPDATE pack_result_items SET remaining=MAX(0,remaining-MAX(0,OLD.copies-NEW.copies)+
+      (OLD.level>1 AND NEW.level=1)-(OLD.level=1 AND NEW.level>1 AND remaining>=OLD.copies))
     WHERE player=OLD.player AND card=OLD.card AND remaining>0; END`);
   e.run(`CREATE TRIGGER IF NOT EXISTS pack_result_removed AFTER DELETE ON inventory BEGIN
     UPDATE pack_result_items SET remaining=0 WHERE player=OLD.player AND card=OLD.card AND remaining>0; END`);

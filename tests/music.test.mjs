@@ -216,8 +216,19 @@ test('automatic playlists follow only the current owner’s favorite and protect
   e.run("UPDATE songbook_flags SET favorite=0 WHERE owned=1");
   assert.deepEqual(tracks('a','favorite'),[]);
   assert.deepEqual(tracks('a','protected'),[2,1]);
-  for(const op of ['rename','remove','reorder','add','delete-list'])
+  for(const op of ['rename','remove','add','delete-list'])
     assert.throws(()=>act('a',op,{list:'protected'}),/song flags/);
+  assert.throws(()=>act('a','reorder',{list:'protected',track:1,target:3}),/changed/);
+  act('a','reorder',{list:'protected',track:1,target:2,after:false});
+  assert.deepEqual(tracks('a','protected'),[1,2]);
+  assert.deepEqual(tracks('b','favorite'),[3]);
+  act('a','feature-list',{list:'protected'});
+  assert.deepEqual(featuredPlaylist(e,'a').tracks.map(t=>t.id),[1,2]);
   act('a','start',{list:'protected'});
-  assert.deepEqual(view('a','view=room').room.queue.map(s=>s.title),['song2','song1']);
+  assert.deepEqual(view('a','view=room').room.queue.map(s=>s.title),['song1','song2']);
+  e.run("INSERT INTO songbook_owned SELECT 4,'a',recording,acquired+1 FROM songbook_owned WHERE id=1");
+  e.run("INSERT INTO songbook_flags VALUES('a',4,0,1)");
+  assert.deepEqual(tracks('a','protected'),[1,2,4]);
+  e.run("UPDATE songbook_flags SET protected=0 WHERE owned=1");
+  assert.deepEqual(tracks('a','protected'),[2,4]);
 });

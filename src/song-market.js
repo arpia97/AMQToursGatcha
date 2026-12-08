@@ -40,6 +40,7 @@ export function checkSongBuyer(e,player,token){
 function removeSongReferences(e,player,owned){
   for(const list of e.all('SELECT id,tracks FROM music_lists WHERE player=? AND EXISTS(SELECT 1 FROM json_each(tracks) WHERE value=?)',player,owned))
     e.run('UPDATE music_lists SET tracks=?,rev=rev+1 WHERE id=?',JSON.stringify(JSON.parse(list.tracks).filter(id=>id!==owned)),list.id);
+  e.run('DELETE FROM music_automatic_order WHERE player=? AND owned=?',player,owned);
   for(const table of ['songbook_flags','songbook_featured','songbook_alias'])
     e.run('DELETE FROM '+table+' WHERE player=? AND owned=?',player,owned);
 }

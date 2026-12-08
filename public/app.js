@@ -7,9 +7,9 @@ import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=featured-playlist';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js';
-import {itemKinds,songPanel,mountSongPanel} from './song-category.js?v=market-types';
+import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=profile-filters';
 import {mountCreditMine} from './credit-mine-ui.js?v=current-chance';
-import {createMusicUI} from './music-ui.js?v=songbook-types';
+import {createMusicUI} from './music-ui.js?v=playlist-controls';
 import {installSongPreviews} from './song-tiles.js';
 import { applyMarketNotice } from "./market-notice-link.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
@@ -42,6 +42,7 @@ import {
   MAX_CARD_LEVEL,
   ENHANCEMENT_REVISION,
   AUTOSELL_TIERS,
+  cardInvestment,
   enhancementCost,
   levelLabel,
 } from "./card-values.js";
@@ -262,8 +263,8 @@ let state,
   profileViewer = null,
   profileResults = [],
   searchTimer;
-import { batchSaleQuote, enhancementTarget } from "./card-management.js";
-import { batchSaleReview } from "./batch-sale-review.js";
+import { batchSaleQuote, enhancementTarget, mergeMaterials } from "./card-management.js";
+import { batchSaleReview, sortBatchReview } from "./batch-sale-review.js";
 const batchQuotes = new WeakMap();
 const ui = {
   profileView: "overview",
@@ -737,13 +738,14 @@ function ownedCardActions(c, item) {
   const next = target && levelLabel(target.level + 1);
   const copies = item.enhancedCopies || [];
   const maxCount = Number(item.level === MAX_CARD_LEVEL) + copies.filter(copy => copy.level === MAX_CARD_LEVEL).length;
+  const canEnhance = target && (target.available >= cost || mergeMaterials(item,target).length > 0);
   const copyInfo = target?.copy ? `Copy ${target.number} · ${levelLabel(target.level)}` : '';
   const info = [maxCount ? `${maxCount} MAX` : '',copyInfo].filter(Boolean).join(' · ');
   const label = !target ? 'MAX' : (target.copy ? 'Enhance copy ' + target.number : 'Enhance') + ' → ' + next;
   const showcased = state.showcase?.includes(c.id) ?? false;
   return `<div class="card-copy-info"><span>${target?.available ?? (item.copies-1)} Extra Copies</span><span>${info || cost + " to Enhance"}</span></div>
     <div class="card-action-grid owned-card-grid">
-      <button class="bid-button" data-action="enhance" data-id="${id}" data-level="${target?.level ?? item.level}" ${target?.copy ? `data-copy="${escape(target.copy)}"` : ""} ${!target || target.available < cost ? "disabled" : ""}>${label}</button>
+      <button class="bid-button" data-action="enhance" data-id="${id}" data-level="${target?.level ?? item.level}" ${target?.copy ? `data-copy="${escape(target.copy)}"` : ""} ${canEnhance ? "" : "disabled"}>${label}</button>
       <button class="text-button" data-action="set-avatar" data-id="${id}" aria-pressed="${state.me?.avatar_card === c.id}">Profile Pic</button>
       <button type="button" class="text-button" data-action="showcase-toggle" data-id="${id}" aria-pressed="${showcased}">Showcase</button>
       <button class="text-button" data-action="sell-card" data-id="${id}" ${item.protected ? "disabled" : ""}>List Card ↗</button>
@@ -1578,7 +1580,7 @@ function collection() {
   const searchBox = songs
     ? `<input class="search" type="search" aria-label="Search songs" placeholder="Search song, artist or anime…"${state.me ? "" : " disabled"}>`
     : `<input class="search" id="search" aria-label="Search your collection" placeholder="Search your collection…" value="${escape(search)}">`;
-  const toolbar = `<section class="collection-toolbar my-collection-controls" aria-label="Collection controls"><div class="filters collection-toolbar-main"${songs ? ' data-filter-scope="collection-songs"' : ''}>${tabs()}${searchBox}${songs ? "" : features.filters("collection")}</div></section>`;
+  const toolbar = `<section class="collection-toolbar my-collection-controls" aria-label="Collection controls"><div class="filters collection-toolbar-main"${songs ? ' data-filter-scope="collection-songs"' : ''}>${tabs()}${searchBox}${songs ? profileSongFilters("collection") : features.filters("collection")}</div></section>`;
   if (songs) {
     return header + (state.me ? songPanel("collection", state.me.id, escape, toolbar)
       : toolbar + empty("Sign in to view your songs.",""));
@@ -1735,7 +1737,7 @@ function profile() {
     const kindTabs=itemKinds.map(([id,label])=>`<button class="tab ${id==='song'?'active':''}" data-action="profile-${view}-kind" data-kind="${id}" aria-pressed="${id==='song'}">${label}</button>`).join('');
     const toolbar=`<div class="filters collection-toolbar-main profile-song-toolbar" data-filter-scope="profile-songs">
       <div class="tabs" role="group" aria-label="Collection type">${kindTabs}</div>
-      <input class="search" type="search" aria-label="Search songs" placeholder="Search song, artist or anime…">
+      <input class="search" type="search" aria-label="Search songs" placeholder="Search song, artist or anime…">${profileSongFilters(view)}
     </div>`;
     return heading+`<section class="profile-card-panel">${songPanel(view,p.id,escape,toolbar)}</section>`;
   }
@@ -2637,19 +2639,41 @@ document.addEventListener("click", async (ev) => {
     );
     return;
   }
-  if (a === "daily" || a === "enhance" || a === "claim") {
+  if (a === "enhance") {
+    const card=t.dataset.id, item=state.inventory.find(item=>item.card===card);
+    const target=item && enhancementTarget(item);
+    if(!target || target.level!==Number(t.dataset.level) || target.copy!==t.dataset.copy)
+      return toast("This card changed. Refresh and choose again.",true);
+    const body={card,expectedLevel:target.level,enhancementRevision:ENHANCEMENT_REVISION,
+      ...(target.copy?{copy:target.copy}:{})};
+    const materials=mergeMaterials(item,target);
+    if(!materials.length){await execute(a,body);return;}
+    const cost=enhancementCost(target.level);
+    const options=materials.map(copy=>`<option value="${escape(copy.id)}">Copy ${copy.number} · ${levelLabel(copy.level)} · worth ${cardInvestment(copy.level)}
+      ${copy.loose?` · use ${copy.loose} more spare${copy.loose===1?'':'s'}`:''}${copy.surplus?` · return ${copy.surplus} spare${copy.surplus===1?'':'s'}`:''}</option>`).join('');
+    modal(`<h2>Enhance ${escape(cardBy(card).name)}</h2><form id="enhance-material-form" class="stack">
+      <p>Upgrade ${target.copy?`copy ${target.number}`:'your primary copy'} to ${levelLabel(target.level+1)}.</p>
+      <label>Material<select name="material" required>${target.available>=cost?`<option value="loose">Use ${cost} spare cop${cost===1?'y':'ies'}</option>`:
+        '<option value="">Choose an enhanced copy</option>'}${options}</select></label>
+      <p class="form-hint">Merging consumes the selected material copy and its unlocked images. Unused value returns as level 1 spares.</p>
+      <div class="form-error" role="alert"></div><button class="button full" type="submit">Confirm upgrade</button>
+      </form>`);
+    const form=$("#enhance-material-form");
+    form.onsubmit=async event=>{
+      event.preventDefault();event.stopPropagation();
+      const choice=form.elements.material.value;
+      const selected=materials.find(copy=>copy.id===choice);
+      if(choice!=="loose"&&!selected)return;
+      await execute(a,{...body,...(selected?{material:{id:selected.id,level:selected.level}}:{})},null,form);
+    };
+    return;
+  }
+  if (a === "daily" || a === "claim") {
     await execute(
       a,
       a === "daily"
         ? {}
-        : a === "enhance"
-          ? {
-              card: t.dataset.id,
-              expectedLevel: Number(t.dataset.level),
-              ...(t.dataset.copy ? {copy:t.dataset.copy} : {}),
-              enhancementRevision: ENHANCEMENT_REVISION,
-            }
-          : { auction: Number(t.dataset.id) },
+        : { auction: Number(t.dataset.id) },
       a === "claim"
         ? (r) => revealAcquired(r, "Your Auction Prize Is Here.")
         : undefined,
@@ -4250,7 +4274,9 @@ async function handleFeatureClick(a, t) {
         return true;
       }
       modal(batchSaleReview(quote, filters.mode, {cardBy, image, gradeBadge, escape, number}), false, "batch-dialog");
-      batchQuotes.set($("#batch-sell-form"), { filters, expectedItems: quote.items });
+      const form = $("#batch-sell-form");
+      sortBatchReview(form);
+      batchQuotes.set(form, { filters, expectedItems: quote.items });
       return true;
     }
     if (a === "showcase-buy-slots") {

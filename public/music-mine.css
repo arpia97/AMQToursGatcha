@@ -181,6 +181,7 @@
 .music-dock svg,.music-start-play svg {width:1.15rem;height:1.15rem;display:block;pointer-events:none}
 .music-dock .music-player-controls button,.music-start-play {display:grid;place-items:center;width:2.2rem;height:2.2rem;min-height:0;padding:0;border-radius:50%;border:0;background:transparent;color:inherit}
 .music-dock .music-player-controls [hidden] {display:none}
+.music-dock .music-player-controls :is([data-control=shuffle],[data-control=repeat])[aria-pressed=true] {background:#493f5c;color:#e6d9ff}
 .music-dock .music-player-controls [data-control=listen],.music-dock .music-player-controls [data-control=party],.music-start-play {background:#dbcef3;color:#201d29}
 .music-player-slot .music-dock.music-player--inline,.music-player-slot .music-player-idle {width:100%;display:grid;grid-template-columns:1fr;grid-template-areas:"art" "track" "progress" "controls" "volume";justify-items:center;gap:.7rem;text-align:center}
 .music-player-slot .music-dock[hidden],.music-player-slot:has(>.music-player--inline:not([hidden])) .music-player-idle {display:none}
@@ -201,6 +202,13 @@
   .music-player-slot .music-dock .music-player-volume {justify-self:end}
   .music-player-slot .music-player-controls {gap:0}
   .music-player-slot .music-player-controls button {width:1.8rem;height:1.8rem}
+}
+@container(max-width:24rem){
+  .music-player-slot .music-dock.music-player--inline:has([data-control=repeat]:not([hidden])) {
+    grid-template-columns:3.4rem minmax(0,1fr);
+    grid-template-areas:"art track" "progress progress" "controls controls" "volume volume";
+  }
+  .music-player-slot .music-dock.music-player--inline .music-player-controls {justify-self:center}
 }
 
 .mine-shift-rules {display:grid;gap:.65rem;margin:.85rem 0 .25rem}

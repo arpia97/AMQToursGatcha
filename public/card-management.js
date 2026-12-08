@@ -4,6 +4,7 @@ import {
   instantSalePrice,
   MAX_CARD_LEVEL,
   enhancementCost,
+  enhancementMaterial,
 } from "./card-values.js";
 // The first spare becomes the new base. Only the remaining level-one spares are material.
 export function enhancementTarget(item) {
@@ -17,8 +18,16 @@ export function enhancementTarget(item) {
 }
 export const canUpgrade = item => {
   const target = enhancementTarget(item);
-  return !!target && target.available >= enhancementCost(target.level);
+  return !!target && (target.available >= enhancementCost(target.level) || mergeMaterials(item,target).length>0);
 };
+export function mergeMaterials(item,target) {
+  if(item.protected || !target)return [];
+  return (item.enhancedCopies || []).flatMap((copy,index)=>{
+    if(copy.id===target.copy)return [];
+    const {loose,surplus}=enhancementMaterial(target.level,copy.level);
+    return loose<=target.available ? [{...copy,number:index+2,loose,surplus}] : [];
+  });
+}
 export function batchSaleQuote(inventory, cardBy, filters) {
   const {
     kind,

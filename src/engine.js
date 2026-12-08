@@ -1,4 +1,4 @@
-import { installEnhancedCopies, withEnhancedCopies, enhanceSpare } from './enhanced-copies.js';
+import { installEnhancedCopies, withEnhancedCopies, enhanceSpare, takeEnhancementMaterial } from './enhanced-copies.js';
 import {galleryCounts,installCardGallery,refundPortraitOverpayments} from './card-gallery.js';
 import { importedPortrait } from "./community-cards.js";
 import { installInbox, inboxSummary, saveNoticePreferences } from "./inbox.js";
@@ -13,7 +13,6 @@ import {
   AUTOSELL_TIERS,
   MAX_CARD_LEVEL,
   MIN_TITLE_UPGRADE_CARDS,
-  enhancementCost,
   ENHANCEMENT_REVISION,
   instantSalePrice,
   shouldAutosellRarity,
@@ -23,7 +22,7 @@ import { CardTitles } from "./card-titles.js";
 import { Quiz } from "./quiz.js";
 import { installAnimeCompletion,noteCharacter } from './anime-completion.js';
 import { featuredSong,installSongbook } from "./songbook.js";
-import {addCollectionMineStatus,addListingMineStatus,enhanceMineCard,installMine} from './credit-mine.js';
+import {addCollectionMineStatus,addListingMineStatus,enhanceMineCard,installMine,returnMergeWear} from './credit-mine.js';
 import {checkSongBuyer,listedSongNotice} from './song-market.js';
 import {installMusic,clearPlayerMusic,featuredPlaylist} from './music.js';
 import { Friends } from "./friends.js";
@@ -642,16 +641,15 @@ export class Engine {
           409,
         );
       if (item.level >= MAX_CARD_LEVEL) fail("Maximum level reached.");
-      const cost = enhancementCost(item.level);
-      if (item.copies - 1 < cost)
-        fail(`You need ${cost} extra copies to reach level ${item.level + 1}.`);
-      enhanceMineCard(this,player,b.card,item,cost);
+      const {cost,used,surplus,surplusWear,materialWear}=takeEnhancementMaterial(this,player,item,b,item.level);
+      enhanceMineCard(this,player,b.card,item,used,materialWear);
       this.run(
         "UPDATE inventory SET copies=copies-?,level=level+1 WHERE player=? AND card=?",
-        cost,
+        used-surplus,
         player,
         b.card,
       );
+      returnMergeWear(this,player,b.card,item.copies-used,surplus,surplusWear);
       const nextLevel = item.level + 1,
         { title, spent } = this.cardTitles.completeEnhance(
           player,
@@ -1283,7 +1281,7 @@ export class Engine {
         "mine_shifts", "mine_wear", "songbook_alias", "songbook_owned", "songbook_notes",
         "songbook_wishlist", "songbook_flags", "songbook_featured", "portrait_choice", "player_portraits",
         "host_credit_issues",
-        "music_lists","music_rooms","music_guests","music_chat","song_listed",
+        "music_lists","music_featured","music_automatic_order","music_rooms","music_guests","music_chat","song_listed",
         "pack_result_items",
         "pack_auto_sales",
         "ledger",

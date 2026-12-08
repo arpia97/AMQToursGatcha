@@ -5,7 +5,7 @@ import {cardActionIcon} from './card-quick-actions.js';
 import {jamPollDelay} from './jam-polling.js';
 import {openMatchChat} from './play-match-chat.js?v=party';
 import {songPoster} from './song-posters.js';
-import {createMusicPlayer,playerIcon} from './music-player.js';
+import {createMusicPlayer,playerIcon} from './music-player.js?v=playlist-controls';
 import {songAddButton,songCollectionButton,songQuickActions,songListButton,songSellButton,songTile,songTypeBadges} from './song-tiles.js?v=songbook-types';
 import {compareSongs,matchesSong,matchesSongFlags,songFilters,songFilterBar,songFilterParams,SONG_FILTER_DEFAULTS} from './song-filters.js';
 import {DUPLICATE_NOTES,SONG_EXCHANGE_COST} from './song-pack-rules.js';
@@ -194,7 +194,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     const prefs=scope().filters;
     const tracks=list.tracks.map((song,index)=>({song,index})).filter(({song})=>matchesSong(song,prefs)&&matchesSongFlags(song,prefs));
     if(prefs.order)tracks.sort((a,b)=>compareSongs(a.song,b.song,prefs.order)||a.index-b.index);
-    const canReorder=!list.automatic&&!prefs.order&&tracks.length===list.tracks.length;
+    const canReorder=!prefs.order&&tracks.length===list.tracks.length;
     if(!canReorder)rearranging=false;
     const first=list.tracks[0];
     const idle=first?`${songPoster(first)}<div class="music-track"><strong>${e(musicSongTitle(first))}</strong><small>${e(first.artist)}</small></div>
@@ -209,8 +209,8 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     <div class="music-session">
       <aside class="music-session-player" aria-label="Playlist player">${playerSlot(list.id,idle)}</aside>
       <section class="music-session-tracks" aria-label="Playlist tracks">
-        <div class="music-track-tools"><h3>Tracks</h3><div class="music-order-tools">${list.automatic?'':btn('rearrange',rearranging?'Done':'Rearrange',`aria-pressed="${rearranging}" ${canReorder&&tracks.length>1?'':'disabled'}`)}
-        ${!canReorder&&!list.automatic?'<small>Use playlist order and clear filters to rearrange.</small>':''}</div></div>
+        <div class="music-track-tools"><h3>Tracks</h3><div class="music-order-tools">${btn('rearrange',rearranging?'Done':'Rearrange',`aria-pressed="${rearranging}" ${canReorder&&tracks.length>1?'':'disabled'}`)}
+        ${!canReorder?'<small>Use playlist order and clear filters to rearrange.</small>':''}</div></div>
         ${filters('Playlist order')}
         <ol class="music-rows music-playlist-rows">${tracks.map(({song,index:i})=>`<li data-row="${i}">
           ${rearranging?`<button class="music-handle" type="button" aria-label="Move ${e(musicSongTitle(song))}. Use up or down arrow keys." data-handle="${i}">⠿</button>`:''}
@@ -324,7 +324,8 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     }
   }
   async function move(from,to){
-    await change({op:'reorder',list:list.id,rev:list.rev,from,to});await refresh();
+    const positions=list.automatic?{track:list.tracks[from].id,target:list.tracks[to].id,after:to>from}:{rev:list.rev,from,to};
+    await change({op:'reorder',list:list.id,...positions});await refresh();
   }
   function markDrop(row){
     root.querySelector('.music-drop-target')?.classList.remove('music-drop-target');
