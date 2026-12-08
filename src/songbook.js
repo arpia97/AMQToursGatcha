@@ -52,10 +52,10 @@ export function installSongbook(e){
 function notes(e,player){
   return e.one('SELECT balance FROM songbook_notes WHERE player=?',player)?.balance||0;
 }
-function ownership(e,player,aliases){
+export function ownership(e,player,aliases){
   return new Map(e.all('SELECT alias,owned FROM songbook_alias WHERE player=? AND alias IN (SELECT value FROM json_each(?))',player,JSON.stringify(aliases)).map(r=>[r.alias,r.owned]));
 }
-function publicSong({title,titleEnglish,titleRomaji,artist,anime,difficulty,popularity}){return {title,...(titleEnglish?{titleEnglish}:{}),...(titleRomaji?{titleRomaji}:{}),artist,anime,difficulty:difficulty??null,popularity:popularity??null};}
+export function publicSong({title,titleEnglish,titleRomaji,artist,anime,difficulty,popularity}){return {title,...(titleEnglish?{titleEnglish}:{}),...(titleRomaji?{titleRomaji}:{}),artist,anime,difficulty:difficulty??null,popularity:popularity??null};}
 export function publicRecording(recording){
   const song=storedSong(recording);
   return {...publicSong(song),audio:song.audio};
@@ -127,6 +127,14 @@ async function selectionKey(song){
   return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
 }
 
+export function addSongToBook(e,player,song,id){
+  if(!id){
+    id=e.one('INSERT INTO songbook_owned(player,recording,acquired) VALUES(?,?,?) RETURNING id',player,JSON.stringify({...publicSong(song),audio:song.audio}),e.now()).id;
+  }
+  e.run('INSERT OR IGNORE INTO songbook_alias(player,alias,owned) SELECT ?,value,? FROM json_each(?)',player,id,JSON.stringify(song.aliases));
+  return id;
+}
+
 export function acquireSongs(e,player,songs,exchange,count=1){
   e.assertAccountUnlocked(player);
   if(songs.length!==(exchange?1:SONG_PACK_SIZE*count)||songs.some(s=>!s.aliases?.length||!s.audio||!s.anime?.length))
@@ -139,12 +147,7 @@ export function acquireSongs(e,player,songs,exchange,count=1){
     let id=ownership(e,player,song.aliases).values().next().value;
     const duplicate=!!id;
     if(duplicate)change+=DUPLICATE_NOTES;
-    else{
-      const row=e.one('INSERT INTO songbook_owned(player,recording,acquired) VALUES(?,?,?) RETURNING id',player,JSON.stringify({...publicSong(song),audio:song.audio}),e.now());
-      id=row.id;
-    }
-    e.run('INSERT OR IGNORE INTO songbook_alias(player,alias,owned) SELECT ?,value,? FROM json_each(?)',player,id,JSON.stringify(song.aliases));
-    const recording=ownedSongs(e,player,[id])[0];
+    const recording=ownedSongs(e,player,[addSongToBook(e,player,song,id)])[0];
     pulls.push({...recording,...publicSong(song),audio:song.audio,duplicate});
   }
   noteSongs(e,player,pulls.filter(song=>!song.duplicate));

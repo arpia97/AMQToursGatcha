@@ -78,6 +78,12 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
             <label>Sort by<select name="sort"><option value="rarity">Highest rarity</option><option value="rarity-low">Lowest rarity</option><option value="mood">Mood · highest to lowest</option><option value="level">Highest level</option><option value="name">Name</option></select></label>
             <label><input type="checkbox" name="favorite"> Favorites only</label></div><div data-mine-results></div>`,true);
           const dialog=document.querySelector('#modal'),filters=dialog.querySelector('[data-mine-filters]'),results=dialog.querySelector('[data-mine-results]');
+          const sortSelect=filters.querySelector('[name="sort"]'),sortKey='amqtours-mine-sort:'+state.me.id;
+          try{
+            const saved=localStorage.getItem(sortKey);
+            if([...sortSelect.options].some(option=>option.value===saved))sortSelect.value=saved;
+          }catch{}
+          sortSelect.onchange=()=>{try{localStorage.setItem(sortKey,sortSelect.value);}catch{}};
           let page=1;
           function show(){
             const value=name=>filters.querySelector('[name="'+name+'"]').value;

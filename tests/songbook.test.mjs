@@ -11,6 +11,7 @@ import {musicAnimeTitle,musicSongTitle} from '../public/music-titles.js';
 import {songAnimeNames} from '../src/songbook-identities.js';
 import {musicAction,musicRead} from '../src/music.js';
 import {SONG_PACK_PRICE,SONG_EXCHANGE_COST} from '../public/song-pack-rules.js';
+import {FLASH_SONG_PRICE,FLASH_SHOP_MS} from '../public/community-market-rules.js';
 
 test('Music uses verified language labels for shows and recordings independently',()=>{
   const [show]=songAnimeNames([{mal:80,name:'Mobile Suit Gundam',types:['OP']}]);
@@ -65,7 +66,51 @@ test('unprotect and list is atomic for each venue and preserves other song flags
     assert.equal(flags().protected,0);
     assert.equal(flags().favorite,1);
     assert.equal(e.one('SELECT count(*) AS n FROM song_listed').n,1);
+    assert.equal(e.profile('p').completion.character.owned,0);
   }
+});
+
+test('Flash Shop song stock is shared, distinct, expiry-bound and safe to buy once',async()=>{
+  const {e,call,data}=fixture();
+  const catalogue=new SongbookCatalog(data);
+  const start=Date.UTC(2026,11,9,0);
+  let now=start;
+  e.now=()=>now;
+  e.run("UPDATE settings SET value=? WHERE key='community_reform_at'",start);
+  e.run("INSERT OR REPLACE INTO settings VALUES('flash_shop_cycle_anchor',?)",start);
+  e.host('players',{players:[{id:'q',name:'Buyer'},{id:'r',name:'Other'}]});
+  e.wallet('r',300,'Fixture');
+  await call('songbook-pack',{},'owned');
+  let lookups=0;
+  const library=async query=>{lookups++;return catalogue.request(query,()=>0);};
+  const [owner,guest]=await Promise.all([e.flashSongs.read('p',library),e.flashSongs.read(null,library)]);
+  assert.equal(lookups,1);
+  assert.equal(guest.open,true);
+  assert.deepEqual(guest.rows.map(song=>song.id),owner.rows.map(song=>song.id));
+  assert.deepEqual(guest.rows.map(song=>song.title).sort(),['Insert','Theme']);
+  assert.ok(guest.rows.every(song=>song.price===FLASH_SONG_PRICE&&!song.audio&&!song.aliases));
+  assert.equal(owner.rows.find(song=>song.title==='Theme').owned,true);
+  const buy=(player,slot,key=crypto.randomUUID())=>e.mutate(player+':flash-songs',key,{slot},()=>e.flashSongs.buy(player,slot));
+  const theme=owner.rows.find(song=>song.title==='Theme');
+  const insert=owner.rows.find(song=>song.title==='Insert');
+  assert.throws(()=>buy('p',theme.id),/already own/);
+  assert.throws(()=>buy('q',insert.id),/credits/);
+  assert.equal((await e.flashSongs.read(null,library)).rows.find(song=>song.id===insert.id).sold,false);
+  const before=e.player('p').balance;
+  assert.deepEqual(buy('p',insert.id,'receipt'),buy('p',insert.id,'receipt'));
+  assert.equal(e.player('p').balance,before-FLASH_SONG_PRICE);
+  assert.throws(()=>buy('r',insert.id),/sold out/);
+  assert.equal((await e.flashSongs.read('r',library)).rows.find(song=>song.id===insert.id).sold,true);
+  assert.equal((await call('songbook?owned=1')).rows[0].title,'Insert');
+  assert.equal(lookups,1);
+  now=start+FLASH_SHOP_MS;
+  assert.deepEqual(await e.flashSongs.read('r',library),{open:false,rows:[]});
+  assert.throws(()=>buy('r',theme.id),/closed/);
+  now=start+2*FLASH_SHOP_MS;
+  const next=await e.flashSongs.read('r',library);
+  assert.equal(lookups,2);
+  assert.ok(next.rows.every(song=>song.id>Math.max(theme.id,insert.id)&&!song.sold));
+  assert.throws(()=>buy('r',theme.id),/sold out/);
 });
 
 test('a listed song can be offered on, withdrawn and traded for a card and credits',async()=>{
@@ -123,6 +168,7 @@ test('songs on both sides of an offer stay locked or transfer together with cred
   assert.equal(e.player('q').balance,100);
   const send=()=>{
     act('q','trade-offer',body);
+    assert.equal(e.profile('q').completion.character.owned,1);
     const offer=e.economy.trades.page('p',{kind:'song',view:'listings'}).items[0].offers[0];
     assert.equal(offer.cards[0].song.title,'Second recording');
     return offer.id;

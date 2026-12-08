@@ -7,8 +7,8 @@ import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=featured-playlist';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js';
-import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=profile-filters';
-import {mountCreditMine} from './credit-mine-ui.js?v=current-chance';
+import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=flash-songs';
+import {mountCreditMine} from './credit-mine-ui.js?v=remember-sort';
 import {createMusicUI} from './music-ui.js?v=playlist-controls';
 import {installSongPreviews} from './song-tiles.js';
 import { applyMarketNotice } from "./market-notice-link.js";
@@ -104,7 +104,7 @@ import { applyAlchemyPatch } from "./alchemy-rules.js";
 import { listingModalHTML } from "./listing-form.js";
 import { createPackDialog } from "./pack-dialog.js";
 import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from "./pack-reveal.js?v=pack-trade";
-import { createFeatures } from "./features.js?v=profile-loading";
+import { createFeatures } from "./features.js?v=flash-songs";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
 import { installNotificationSound } from "./notification-sound.js?v=mute";
 import { createInbox, settingTabs, inboxSettings } from "./inbox-ui.js";
@@ -2145,7 +2145,7 @@ function render() {
       previousSongs.dispatchEvent(new Event('refresh-song-page'));
     }else{
       songRoot.dataset.viewKey=viewKey;
-      mountSongPanel(songRoot,{api,modal,execute,escape,me:state.me?.id,playSong:musicUI.playSong,countdown});
+      mountSongPanel(songRoot,{api,modal,execute,escape,me:state.me?.id,playSong:musicUI.playSong,countdown,demo});
     }
   }
   musicUI.attach(demo?'demo':route==='catalog'&&songCatalogueActive()?'song-catalogue':route,state.me?.id??null,!!state.me?.donator);

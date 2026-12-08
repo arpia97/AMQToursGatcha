@@ -340,6 +340,8 @@ dialog.portrait-dialog{width:min(620px,94vw)}
 
 .song-market-heading {margin:1rem 0 .75rem}
 .song-market-grid {list-style:none;margin:.9rem 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16.5rem),1fr));gap:.65rem}
+[data-song-panel=flash] {margin-bottom:1.5rem}
+[data-song-panel=flash] h3 {margin-bottom:.35rem}
 .song-market-tile {min-width:0;display:flex;flex-direction:column;background:var(--panel,#191c24);border:1px solid var(--line,#353a46);border-radius:.65rem;overflow:hidden}
 .song-market-track,.song-market-sale {display:grid;align-items:center;gap:.75rem;padding:.75rem}
 .song-sell-footer {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;min-height:3.4rem;padding:.5rem .75rem;border-top:1px solid var(--border)}

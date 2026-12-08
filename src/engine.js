@@ -22,6 +22,7 @@ import { CardTitles } from "./card-titles.js";
 import { Quiz } from "./quiz.js";
 import { installAnimeCompletion,noteCharacter } from './anime-completion.js';
 import { featuredSong,installSongbook } from "./songbook.js";
+import { FlashSongs } from "./flash-songs.js";
 import {addCollectionMineStatus,addListingMineStatus,enhanceMineCard,installMine,returnMergeWear} from './credit-mine.js';
 import {checkSongBuyer,listedSongNotice} from './song-market.js';
 import {installMusic,clearPlayerMusic,featuredPlaylist} from './music.js';
@@ -160,6 +161,7 @@ export class Engine {
     installFavoriteOwnership(this);
     installPackResultSales(this);
     installSongbook(this);
+    this.flashSongs = new FlashSongs(this);
     installCardGallery(this);
     refundPortraitOverpayments(this);
     installAnimeCompletion(this);
@@ -1293,6 +1295,7 @@ export class Engine {
         "pickem_byes",
         "auctions",
         "weekly_shop",
+        "flash_song_stock",
         "market_listings",
         "login_packs",
         "trade_offer_cards",

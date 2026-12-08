@@ -1222,7 +1222,8 @@ export class Economy {
       UNION SELECT COALESCE(c.card,o.card) FROM trade_offers o LEFT JOIN trade_offer_cards c ON c.offer=o.id WHERE o.proposer=? AND o.status='open'
     )
     SELECT COALESCE(c.kind, CASE WHEN h.card GLOB 'mal-person-*' THEN 'seiyuu' ELSE 'character' END) AS item_kind, count(*) AS n
-    FROM holdings h LEFT JOIN catalog c ON c.id=h.card WHERE h.card IS NOT NULL GROUP BY item_kind`,
+    FROM holdings h LEFT JOIN catalog c ON c.id=h.card
+    WHERE h.card IS NOT NULL AND h.card NOT GLOB 'song-listing:*' GROUP BY item_kind`,
       player, player, player, player, player);
     const counts = { character: 0, seiyuu: 0 };
     for (const row of rows) counts[row.item_kind] = row.n;

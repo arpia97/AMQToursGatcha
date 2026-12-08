@@ -133,6 +133,16 @@ export class SongbookCatalog {
       })};
     }
     if(action==='collection-series')return {series:this.collectionSongs(series)};
+    if(action==='flash'){
+      const slots=Math.min(integer(count,1,20),this.groups.length);
+      const picked=new Set(),songs=[];
+      for(let i=this.groups.length-slots;i<this.groups.length;i++){
+        const roll=rand(i+1),index=picked.has(roll)?i:roll;
+        picked.add(index);
+        songs.push(this.recording(this.groups[index]));
+      }
+      return {songs};
+    }
     if(action==='pack'){
       if(!this.groups.length)throw Object.assign(Error('No eligible songs are available.'),{status:503});
       return {songs:Array.from({length:SONG_PACK_SIZE*integer(count,1,100)},()=>this.recording(this.groups[rand(this.groups.length)]))};

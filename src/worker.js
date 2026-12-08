@@ -2138,6 +2138,10 @@ export class Game extends DurableObject {
         openRegistration: true,
       });
     }
+    if(path==='flash-songs'&&!post){
+      this.bursts.take('flash-songs:'+(session?.player||ip),30,5);
+      return json(await e.flashSongs.read(session?.player,input=>this.animeSongLibrary(input)));
+    }
     if (!session) fail("Sign in to use credits and collect cards.", 401);
     if (
       !e.one(
@@ -2147,6 +2151,12 @@ export class Game extends DurableObject {
       )
     )
       fail("Your session ended. Please sign in again.", 401);
+    if(path==='flash-songs'&&post){
+      this.bursts.take('play:'+session.player);
+      const result=e.mutate(session.player+':flash-songs',request.headers.get('Idempotency-Key'),b,()=>e.flashSongs.buy(session.player,b.slot));
+      await this.scheduleAlarm();
+      return json(result);
+    }
     if(path==="login-check-in" && post){
       if(b.player!==session.player)fail("Account changed.",409);
       const reward=e.economy.checkIn(session.player);

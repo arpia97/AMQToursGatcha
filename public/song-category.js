@@ -3,6 +3,7 @@ import {mountSongMarketplace} from './song-marketplace.js?v=market-types';
 import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js';
 import {musicSongTitle} from './music-titles.js';
 import {minimumBid} from './community-market-rules.js';
+import {mountFlashSongs} from './flash-song-ui.js';
 
 export const itemKinds=[['character','Characters'],['seiyuu','Seiyuus'],['both','Both'],['song','Song']];
 export function profileSongFilters(view){
@@ -17,8 +18,9 @@ export function profileSongFilters(view){
 export function songPanel(section,owner='',escape=String,toolbar=''){
   return `<section data-song-panel="${escape(section)}" data-owner="${escape(owner)}" aria-label="Songs">${toolbar ? toolbar + '<div data-song-page aria-live="polite"></div>' : ''}</section>`;
 }
-export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,countdown}){
+export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,countdown,demo}){
   const section=root.dataset.songPanel,owner=root.dataset.owner;
+  if(section==='flash')return mountFlashSongs(root,{api,modal,execute,escape:e,me,demo});
   const profile=['collection','favorites','wishlist'].includes(section);
   const selling=section==='sell',shop=['listings','market'].includes(section);
   if(!me&&!profile){root.innerHTML='<p class="notice">Sign in to browse song listings.</p>';return;}
