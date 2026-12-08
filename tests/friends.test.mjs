@@ -13,6 +13,19 @@ function fixture(t) {
   const act=(p,a,b,key=crypto.randomUUID())=>e.mutate(p+':'+a,key,b,()=>e.action(p,a,b));
   return {e,act};
 }
+test('the Players directory keeps a minute-level last-online value after friend presence expires',t=>{
+  const {e,act}=fixture(t);
+  let now=9000000;
+  e.now=()=>now;
+  act('a','friend-set',{player:'b',added:true});
+  e.friends.recordActivity('b');
+  assert.equal(e.friends.page('a','added',1,true).rows[0].online,1);
+  now+=360000;
+  e.friends.recordActivity('a');
+  assert.equal(e.friends.page('a','added',1,true).rows[0].online,0);
+  assert.equal(e.profilesPage('b').profiles[0].last_online_minute,150);
+  assert.equal(e.profilesPage('c').profiles[0].last_online_minute,undefined);
+});
 test('directed friends persist, count followers, distinguish mutual adds and migrate both edges without touching gameplay',t=>{
   const {e,act}=fixture(t),before=e.player('a');
   const add={player:'b',added:true};act('a','friend-set',add,'once');act('a','friend-set',add,'once');

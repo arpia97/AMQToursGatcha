@@ -1676,13 +1676,21 @@ const avatarEditor = createAvatarEditor({
   escape,
 });
 
+function lastOnline(minute) {
+  if (!Number.isSafeInteger(minute)) return "";
+  const elapsed = Math.max(0, Math.floor((Date.now() + clockOffset) / 60000) - minute);
+  if (!elapsed) return ' <span class="player-last-online">Last online just now</span>';
+  const [amount, unit] = elapsed < 60 ? [elapsed, "minute"]
+    : elapsed < 1440 ? [Math.floor(elapsed / 60), "hour"] : [Math.floor(elapsed / 1440), "day"];
+  return ` <span class="player-last-online">Last online ${number(amount)} ${unit}${amount===1?"":"s"} ago</span>`;
+}
 function players() {
   return (
     intro(
       "Meet the Collectors.",
       "Find a player by their AMQ Tours ID, alias, or any of their usernames.",
     ) +
-    `<form id="player-search" class="player-search"><input id="profile-search" name="q" class="search" placeholder="Search players, aliases, past usernames…" aria-label="Search players" value="${escape(search)}"><button class="button secondary" type="submit">Search ↗</button></form><p class="form-hint">${number(ui.playerData?.total ?? profileResults.length)} collectors · 50 per page</p><div class="profile-grid space-top">${profileResults.map((p) => `<article class="profile-tile"><a class="profile-tile-link" href="${profileURL(p.id)}">${avatarHTML(p)}<div><h3>${escape(p.name)} ${roleBadge(state.roles?.[p.id])}</h3><p>${escape(p.id)}</p>${p.private_balance || p.earned == null ? '<span class="muted">Private balance</span>' : `<span class="money">✦ ${number(p.earned)} earned</span>`}</div></a>${friendButton(p,state.me?.id,escape,true)}</article>`).join("") || empty("No Player Found.", "Try another alias, username, or AMQ Tours ID.")}</div>${features.catalogPager(ui.playerData, ui.playerPage, "players", 50)}`
+    `<form id="player-search" class="player-search"><input id="profile-search" name="q" class="search" placeholder="Search players, aliases, past usernames…" aria-label="Search players" value="${escape(search)}"><button class="button secondary" type="submit">Search ↗</button></form><p class="form-hint">${number(ui.playerData?.total ?? profileResults.length)} collectors · 50 per page</p><div class="profile-grid space-top">${profileResults.map((p) => `<article class="profile-tile"><a class="profile-tile-link" href="${profileURL(p.id)}">${avatarHTML(p)}<div><h3>${escape(p.name)} ${roleBadge(state.roles?.[p.id])}</h3><p class="player-directory-meta">${escape(p.id)}${lastOnline(p.last_online_minute)}</p>${p.private_balance || p.earned == null ? '<span class="muted">Private balance</span>' : `<span class="money">✦ ${number(p.earned)} earned</span>`}</div></a>${friendButton(p,state.me?.id,escape,true)}</article>`).join("") || empty("No Player Found.", "Try another alias, username, or AMQ Tours ID.")}</div>${features.catalogPager(ui.playerData, ui.playerPage, "players", 50)}`
   );
 }
 function profileTabs(active) {
@@ -4326,7 +4334,7 @@ async function handleFeatureClick(a, t) {
       return true;
     }
     if (a === "sell-card") {
-      listingForm(t.dataset.id, "shop");
+      listingForm(t.dataset.id, "shop", undefined, packDialog.forItem(t));
       return true;
     }
     if (a === "pin-anime") {
@@ -4366,7 +4374,7 @@ async function handleFeatureClick(a, t) {
   }
   return false;
 }
-function listingForm(id, venue = "shop", variant) {
+function listingForm(id, venue = "shop", variant, show = modal) {
   const c = cardBy(id),
     item = state.inventory.find((i) => i.card === id);
   if (!item) {
@@ -4380,7 +4388,7 @@ function listingForm(id, venue = "shop", variant) {
     );
     return;
   }
-  modal(
+  show(
     listingModalHTML({
       card: c,
       item,

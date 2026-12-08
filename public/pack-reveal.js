@@ -22,7 +22,7 @@ export function packCardActions(card, state, escape, options = {}) {
     protect: !isAutoSold && !!state.inventory?.find(i => i.card === id)?.protected,
     showcase: !isAutoSold && !!state.showcase?.includes(id),
     favorite: favorite ?? false,
-  }, escape, [...(!owned ? ["trade"] : []), ...(isAutoSold || !state.inventory?.some(i => i.card === id) ? ["protect", "showcase"] : []), ...(favorite === undefined ? ["favorite"] : [])]) : ""}</div>`;
+  }, escape, [...(!owned ? ["trade"] : []), ...(isAutoSold || !state.inventory?.some(i => i.card === id) ? ["protect", "showcase"] : []), ...(favorite === undefined ? ["favorite"] : [])]) : ""}${state.me&&!state.me.unverified&&!card.packSold?`<button type="button" class="text-button" data-action="sell-card" data-id="${escape(id)}" ${!owned||owned.protected?'disabled':''}>List card</button>`:''}</div>`;
 }
 
 // Refresh preferences in purchase receipts and on every copy in a pack opening.
@@ -31,6 +31,8 @@ export function syncPackCardActions(root, state) {
     const isAutoSold = group.dataset.autoSold === "1";
     const id = group.dataset.packCard ?? group.dataset.acquiredCard;
     const owned = !isAutoSold && state.inventory?.find(item => item.card === id && item.copies > 0);
+    const list = group.querySelector('[data-action="sell-card"]');
+    if(list)list.disabled=!owned||!!owned.protected||group.dataset.packSold==="1";
     for (const [action, pressed] of Object.entries({
       protect: !!owned?.protected,
       trade: !!owned?.for_trade,

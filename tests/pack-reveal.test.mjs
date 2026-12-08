@@ -39,6 +39,8 @@ test("pack reveals keep highest-rarity effects, duplicate controls, paid-pack id
   assert.equal((views.at(-1).match(/data-action="protect-toggle" data-id="duplicate" aria-pressed="true"/g) || []).length, 2);
   assert.equal((views.at(-1).match(/data-action="showcase-toggle" data-id="duplicate" aria-pressed="true"/g) || []).length, 2);
   assert.equal((views.at(-1).match(/data-action="trade-toggle" data-id="duplicate" aria-pressed="true"/g)||[]).length,2);
+  assert.match(views.at(-1),/data-action="sell-card" data-id="duplicate" disabled/);
+  assert.match(views.at(-1),/data-action="sell-card" data-id="card-2"\s*>List card/);
   assert.match(
     views.at(-1),
     /data-kind="seiyuu" data-premium="true" data-count="5"/,

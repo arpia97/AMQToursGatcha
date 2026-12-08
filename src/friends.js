@@ -1,5 +1,7 @@
 import { fail, integer, text } from "./engine.js";
 
+const onlineWindow = 150000;
+
 // Directed adds: A adding B is enough to use B in A's friends filters.
 export class Friends {
   constructor(e) {
@@ -13,13 +15,19 @@ export class Friends {
   recordActivity(player) {
     const now=this.e.now();
     if(!this.nextPresenceCleanup||now>=this.nextPresenceCleanup){
-      this.e.run('DELETE FROM friend_presence WHERE expires<=?',now);
       for(const [id,next] of this.presenceWrites)if(next<=now)this.presenceWrites.delete(id);
       this.nextPresenceCleanup=now+300000;
     }
     if(now<(this.presenceWrites.get(player)||0))return;
-    this.e.run('INSERT INTO friend_presence(player,expires) VALUES(?,?) ON CONFLICT(player) DO UPDATE SET expires=excluded.expires',player,now+150000);
+    this.e.run('INSERT INTO friend_presence(player,expires) VALUES(?,?) ON CONFLICT(player) DO UPDATE SET expires=excluded.expires',player,now+onlineWindow);
     this.presenceWrites.set(player,now+60000);
+  }
+  withLastOnline(rows) {
+    if (!rows.length) return rows;
+    const seen = new Map(this.e.all(`SELECT player,CAST((expires-?)/60000 AS INTEGER) AS minute
+      FROM friend_presence WHERE player IN (SELECT value FROM json_each(?))`, onlineWindow, JSON.stringify(rows.map(row => row.id)))
+      .map(row => [row.player,row.minute]));
+    return rows.map(row => seen.has(row.id) ? {...row,last_online_minute:seen.get(row.id)} : row);
   }
   filter(column, viewer, enabled, includeSelf = false) {
     if (!enabled) return { sql: "", args: [] };

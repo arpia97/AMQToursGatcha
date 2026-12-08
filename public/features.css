@@ -5895,7 +5895,7 @@ html[data-title-motion][data-title-hidden] .quiz-premium-title::after { animatio
 }
 .detail-popover.song-progress-popover {
   --song-progress-color:var(--mint);
-  position:absolute; width:min(273px,calc(100vw - 24px)); max-height:none;
+  position:fixed; inset:auto; margin:0; width:min(273px,calc(100vw - 24px)); max-height:none;
   padding:0; overflow:visible;
   color:var(--text); background:#1b1e27; border:1px solid #414751; border-radius:9px;
   box-shadow:0 9px 32px #0008; text-align:left; white-space:normal; line-height:1.35;
@@ -5906,13 +5906,16 @@ html[data-title-motion][data-title-hidden] .quiz-premium-title::after { animatio
   top:-5px; background:#1b1e27; border-top:1px solid #414751; border-left:1px solid #414751;
   transform:rotate(45deg);
 }
-.song-progress-content { max-height:min(320px,65dvh); overflow:auto; }
+.song-progress-content { max-height:min(320px,65dvh,var(--song-progress-height,100dvh)); overflow:auto; border-radius:inherit; }
 .song-progress-head {
   display:flex; justify-content:space-between; align-items:center; gap:8px; padding:9px 12px;
   color:#adb6ca; font:700 11px/1.2 Consolas,monospace; letter-spacing:.06em; text-transform:uppercase;
 }
 .song-progress-popover[data-lobby] { --song-progress-header:#242936; }
 .song-progress-popover[data-lobby]::after { background:var(--song-progress-header); }
+.song-progress-popover[data-placement=above]::after {
+  top:auto; bottom:-5px; background:#1b1e27; transform:rotate(225deg);
+}
 .song-progress-popover[data-lobby] .song-progress-head {
   padding:10px 12px;
   background:var(--song-progress-header); border-bottom:1px solid #373d49;

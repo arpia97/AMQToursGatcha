@@ -1762,6 +1762,12 @@ dialog.account-modal {
   font-size: 10px;
   margin: 6px 0;
 }
+.player-directory-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.player-last-online { color: var(--muted); }
 .profile-tile .money {
   font-size: 10px;
 }

@@ -1573,7 +1573,7 @@ export class Engine {
       total = this.one(`SELECT count(*) AS n FROM players p WHERE ${search.where}`, ...search.args).n;
     }
     return {
-      profiles: this.friends.decorate(rows.slice(0, 50), viewer),
+      profiles: this.friends.decorate(this.friends.withLastOnline(rows.slice(0, 50)), viewer),
       page,
       total,
       limit: 50,
