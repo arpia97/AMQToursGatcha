@@ -1,5 +1,19 @@
 # Shared Status and Handoff
 
+## Song trading, playlists and pack sales
+
+Runtime `767910f` deployed on Worker `06b141f7-2254-4fea-bfc3-de3831e192a7`. Browse Trades skips recordings the viewer already owns before pagination. My Songs defaults to acquisition time, including purchases of recordings with older IDs. Collection, Favorites and Wishlist on profiles support song type and sorting, with private collections still enforced.
+
+Playlist playback has Shuffle and Repeat. Favorites and Protected now keep an independent manual order while tracking the current flags. Review Batch Sale sorts visually by rarity without modifying the reviewed sale, and pack sales preserve eligible pulls when an older enhanced copy is listed. An optional enhanced material copy counts for its invested copies and returns any unused value as level-one spares.
+
+All 810 tests passed. Chromium verified automatic playlist reordering, playback controls, profile filters and batch rarity sorting at 320px, 390px and 1280px. Both live routes returned 200 and eight deployed assets matched the build byte for byte.
+
+## Player presence, in-game song details and Tour Platform controls
+
+Gacha runtime `108b122` deployed on Worker `78249bd1-8c55-4f87-a2aa-ee661e16954a`. The Players directory reports last-online time at minute precision where activity exists. Pack reveals can open a listing and return to the reveal. The song detail popup flips above the round tile near the lower edge and scrolls long content inside the viewport. All 808 tests passed. Live directory responses contained last-online timestamps across multiple pages.
+
+Tours runtime `8fd2c97` deployed on Worker `35882836-8418-45ef-a8f8-a9244ed92768`. Tour hosts can allow or disable player captain preferences, using a compact selector. Host activity has six time periods and reports unattributed tours separately. All 130 tests passed. The live archive returned 651 completed historical tours without recorded hosts. Newly created tours record their host and count once completed.
+
 ## Jam Party badges and Song Auctions
 
 Runtime `bffe96b` deployed on Worker `f9b7b953-caf5-4086-973b-0691c9ce0b99`. Jam Party participant level badges are smaller. Song Auctions, My Auctions and Claims use marketplace tiles, with song-type colors, bids, countdowns and configured buyouts. All 807 tests and the dry build passed. Browser fixtures tested 320px and 1280px, including bid, buyout, withdrawal and claim. Both live routes responded and the four changed assets matched the build.
