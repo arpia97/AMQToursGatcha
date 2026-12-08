@@ -234,7 +234,8 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     }
     const song=room.queue[0],host=room.host===account;
     return `<header class="section-head music-room-heading"><h2>${e(room.name)}</h2>
-      <div class="music-playlist-tools">${host?btn('invite','Invite friends'):''}<details class="music-options"><summary aria-label="Party options">•••</summary><div>${btn('leave','Leave party')}</div></details></div>
+      <div class="music-playlist-tools">${song?btn('vote','Vote skip · '+room.votes.length+'/'+(Math.floor(room.members.length/2)+1),room.votes.includes(account)?'disabled':''):''}
+        ${host?btn('invite','Invite friends'):''}<details class="music-options"><summary aria-label="Party options">•••</summary><div>${btn('leave','Leave party')}</div></details></div>
     </header>
     <section class="music-people"><h3>Participants <small>${room.members.length}</small></h3><ul>
       ${[...room.members].sort((a,b)=>Number(b.id===room.host)-Number(a.id===room.host)).map(m=>`<li>${avatar(m)}<strong>${e(m.name)}</strong>${m.id===room.host?'<small>Host</small>':''}</li>`).join('')}
@@ -244,13 +245,12 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
         ${playerSlot('jam','<p class="subtext">The queue is empty.</p>')}
         ${song?`<div class="music-room-controls">
           <small>Queued by ${e(song.name)}</small>
+          <small>${room.since===null?'Paused':'Synced'}</small>
         </div>`:''}
       </aside>
       <section class="music-session-tracks music-party-queue" aria-label="Jam Party queue">
         <header class="section-head"><h3>Up Next</h3>${btn('queue-picker','Add a song')}</header>
         <ol class="music-rows">${room.queue.slice(1).map(s=>`<li>${trackText(s)}<small>${e(s.name)}</small></li>`).join('')||'<li>No upcoming songs.</li>'}</ol>
-        ${song?`<footer class="music-party-vote"><span class="subtext">${room.since===null?'Paused':'Synced'}</span>
-          ${btn('vote','Vote skip · '+room.votes.length+'/'+(Math.floor(room.members.length/2)+1),room.votes.includes(account)?'disabled':'')}</footer>`:''}
       </section>
     </div>`;
   }
@@ -285,14 +285,43 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
   function nameForm(label,value='',track=''){
     return `<form data-music-form="${value?'rename':'create'}" data-track="${track}"><label>Playlist name<input name="name" required maxlength="80" value="${e(value)}"></label><button class="button">${label}</button></form>`;
   }
-  async function picker(friends,n=1){
+  async function invitePicker(n=1){
     const who=account,roomId=room?.id;
-    const data=await api(friends?'friends?view=added&presence=1&page='+n:'songbook?owned=1&page='+n);
+    const data=await api('friends?view=added&presence=1&page='+n);
     if(account!==who||roomId!==room?.id)return;
-    if(friends)rememberCards(data.cards);
+    rememberCards(data.cards);
     const friendRow=r=>btn('send',avatar({...r,inventory:[]})+'<strong>'+e(r.name)+'</strong><small class="jam-invite-status">'+(r.online?'Online':'Offline')+'</small>',
       `data-id="${e(r.id)}" data-invite-friend data-online="${r.online?'yes':'no'}"`);
-    modal(`<h2>${friends?'Invite friends':'Add a song'}</h2><div class="music-picker">${data.rows.map(r=>friends?friendRow(r):btn('enqueue',e(musicSongTitle(r)+' · '+r.artist),`data-id="${e(r.id)}"`)).join('')||'<p>No entries available.</p>'}</div>${pagination(n,{pages:data.maxPage,through:data.through,more:data.hasMore,field:'data-id',attrs:`data-music="picker-page" data-kind="${friends?'friends':'songs'}"`})}`);
+    modal(`<h2>Invite friends</h2><div class="music-picker">${data.rows.map(friendRow).join('')||'<p>No entries available.</p>'}</div>${pagination(n,{pages:data.maxPage,through:data.through,more:data.hasMore,field:'data-id',attrs:'data-music="picker-page"'})}`);
+  }
+  let queueSongRequest=0;
+  function queuePicker(){
+    if(!room)return;
+    modal(`<section data-jam-song-picker data-room="${e(room.id)}"><h2>Add a song</h2>
+      ${songFilterBar(SONG_FILTER_DEFAULTS,{escape:e,expanded:false,defaultOrder:'Newest first',optionsId:'jam-filter-options'})}
+      <div data-jam-song-results></div></section>`,true,'jam-song-dialog');
+    void loadQueueSongs(document.querySelector('[data-jam-song-picker]'));
+  }
+  async function loadQueueSongs(picker,page=1){
+    if(!picker?.closest('dialog')?.open||picker.dataset.room!==room?.id)return;
+    const form=picker.querySelector('[data-song-filters]');
+    const results=picker.querySelector('[data-jam-song-results]');
+    const params=songFilterParams(songFilters(new URLSearchParams(new FormData(form))));
+    params.set('owned','1');
+    params.set('page',page);
+    const request=++queueSongRequest,who=account;
+    const current=()=>request===queueSongRequest&&account===who&&picker.dataset.room===room?.id&&results.isConnected&&picker.closest('dialog')?.open;
+    results.innerHTML='<p class="subtext" role="status">Loading songs…</p>';
+    try{
+      const data=await api('songbook?'+params);
+      if(!current())return;
+      const songs=data.rows.map(s=>btn('enqueue',`<span><strong>${e(musicSongTitle(s))}</strong><small>${e([s.artist,musicAnimeTitle(s.anime?.[0])].filter(Boolean).join(' · '))}</small></span>
+        <span class="music-track-types">${songTypeBadges(s)}</span>`,`data-id="${e(s.id)}"`)).join('');
+      results.innerHTML=songs?`<div class="music-picker jam-song-results">${songs}</div>${pagination(page,{pages:data.maxPage,through:data.through,more:data.hasMore,field:'data-id',attrs:'data-music="queue-page"'})}`:
+        '<p class="subtext" role="status">No songs match your filters.</p>';
+    }catch(err){
+      if(current())results.innerHTML=`<p role="alert">${e(err.message||'Could not load songs.')} ${btn('queue-page','Retry',`data-id="${page}"`)}</p>`;
+    }
   }
   async function move(from,to){
     await change({op:'reorder',list:list.id,rev:list.rev,from,to});await refresh();
@@ -345,6 +374,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
   };
   async function act(t){
     const op=t.dataset.music,id=t.dataset.id,i=Number(t.dataset.i);
+    const picker=t.closest('[data-jam-song-picker]');
     if(op==='retry-progress'){loadProgress();return;}
     if(op==='rearrange'){rearranging=!rearranging;draw();root.querySelector('[data-music="rearrange"]')?.focus();return;}
     if(op==='tab'||['to-book','from-list','back','playlist-return'].includes(op)){
@@ -355,12 +385,23 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
       await change({op:'add',list:list.id,track:Number(id)});
       toast('Song added to playlist.');
     }else if(op==='filters'){
+      if(picker){
+        const options=picker.querySelector('#jam-filter-options');
+        options.hidden=!options.hidden;
+        t.setAttribute('aria-expanded',String(!options.hidden));
+        return;
+      }
       const prefs=scope();
       prefs.expanded=!prefs.expanded;
       t.setAttribute('aria-expanded',String(prefs.expanded));
       root.querySelector('#song-filter-options').hidden=!prefs.expanded;
       return;
     }else if(op==='clear-filters'){
+      if(picker){
+        t.form.reset();
+        void loadQueueSongs(picker);
+        return;
+      }
       Object.assign(scope(),{filters:{...SONG_FILTER_DEFAULTS},page:1});
     }else if(op==='page')scope().page=Number(t.dataset.page);
     else if(op==='select'){
@@ -389,17 +430,21 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     else if(op==='start'){await change({op,list:list.id});tab='jam';}
     else if(op==='join'||op==='decline'){await change({op,room:id});tab='jam';}
     else if(op==='leave')await change({op,room:room.id});
-    else if(op==='invite'||op==='queue-picker'){await picker(op==='invite');return;}
-    else if(op==='picker-page'){await picker(t.dataset.kind==='friends',Number(id));return;}
+    else if(op==='invite'||op==='picker-page'){await invitePicker(Number(id)||1);return;}
+    else if(op==='queue-picker'){queuePicker();return;}
+    else if(op==='queue-page'){void loadQueueSongs(picker,Number(id));return;}
     else if(op==='send'||op==='enqueue'){
+      if(op==='enqueue'&&(!room||picker?.dataset.room!==room.id))return;
       await change(op==='send'?{op:'invite',room:room.id,friend:id}:{op:'queue',room:room.id,track:Number(id)});
-      close();toast(op==='send'?'Invitation sent.':'Song queued.');
+      close(picker||t);toast(op==='send'?'Invitation sent.':'Song queued.');
     }else if(['vote','play','pause'].includes(op)){await hostCommand(op);return;}
     await refresh();
   }
   async function run(fn){if(working)return;working=true;try{await fn();}catch(err){report(err);if(err.status===409)await refresh();}finally{working=false;}}
   document.addEventListener('click',ev=>{const t=ev.target.closest('[data-music]');if(t)void run(()=>act(t));});
   function applyFilters(form){
+    const picker=form.closest('[data-jam-song-picker]');
+    if(picker){void loadQueueSongs(picker);return;}
     const prefs=scope();
     if(!prefs)return;
     prefs.filters=songFilters(new URLSearchParams(new FormData(form)));
@@ -408,7 +453,12 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     else void refresh();
   }
   liveSearch(root,'[data-song-filters] input[name=q]',input=>applyFilters(input.form));
-  root.addEventListener('change',ev=>{if(ev.target.matches('select, input[type="checkbox"]')&&ev.target.form?.matches('[data-song-filters]'))applyFilters(ev.target.form);});
+  liveSearch(document,'[data-jam-song-picker] input[name=q]',input=>applyFilters(input.form));
+  document.addEventListener('change',ev=>{
+    const form=ev.target.form;
+    if(ev.target.matches('select, input[type="checkbox"]')&&form?.matches('[data-song-filters]')&&
+      (root.contains(form)||form.closest('[data-jam-song-picker]')))applyFilters(form);
+  });
   document.addEventListener('songbook-changed',()=>{progressRequest=null;if(view==='song-catalogue'||view==='music'&&tab!=='jam')void refresh();});
   document.addEventListener('submit',ev=>{
     if(ev.target.matches('[data-song-filters]')){ev.preventDefault();applyFilters(ev.target);return;}

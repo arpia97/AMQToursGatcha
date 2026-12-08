@@ -43,7 +43,7 @@ export function songFilterParams(filters){
   return new URLSearchParams(Object.entries(filters).filter(([,value])=>value).map(([key,value])=>[key,value===true?'1':value]));
 }
 
-export function songFilterBar(filters, {escape, expanded, defaultOrder, catalogue=false, marketplace=false}){
+export function songFilterBar(filters, {escape, expanded, defaultOrder, catalogue=false, marketplace=false, optionsId='song-filter-options'}){
   const field=(key,label,values)=>`<label class="card-filter-field">${label}<select name="${key}">${values.map(([value,name])=>`<option value="${value}" ${filters[key]===value?'selected':''}>${name}</option>`).join('')}</select></label>`;
   const check=(key,label)=>`<label><input type="checkbox" name="${key}" value="1" ${filters[key]?'checked':''}>${label}</label>`;
   return `<form class="collection-toolbar-main song-filter-bar" data-song-filters data-filter-scope="songs">
@@ -51,8 +51,8 @@ export function songFilterBar(filters, {escape, expanded, defaultOrder, catalogu
     <input class="search" name="q" type="search" maxlength="120" aria-label="Search songs" placeholder="${marketplace?'Search song, artist, anime or seller…':'Search song, artist or anime…'}" value="${escape(filters.q)}">
     ${field('order','Sort By',[['',defaultOrder],...(marketplace?[['price-low','Price · low to high'],['price-high','Price · high to low']]:[]),['title','Song title'],['artist','Artist'],['anime','Anime title'],['difficulty','AMQ difficulty · low to high'],['popularity','MAL popularity · most popular']])}
     <button type="submit" class="card-filter-toggle">Search</button>
-    <button type="button" class="card-filter-toggle" data-music="filters" aria-expanded="${expanded}" aria-controls="song-filter-options">Filters</button>
-    <div class="card-filter-options" id="song-filter-options" ${expanded?'':'hidden'}>
+    <button type="button" class="card-filter-toggle" data-music="filters" aria-expanded="${expanded}" aria-controls="${escape(optionsId)}">Filters</button>
+    <div class="card-filter-options" id="${escape(optionsId)}" ${expanded?'':'hidden'}>
       <div class="card-filter-checks">${check('exact','Strict (exact title match)')}${check('wishlist','Wishlist Only')}${check('favorite','Favorites Only')}${check('protected','Protected Only')}${check('hideProtected','Hide Protected')}</div>
       ${catalogue?field('ownership','Ownership',[['','All songs'],['owned','Owned only'],['missing','Exclude owned']]):''}
       <button type="button" class="text-button" data-music="clear-filters">Clear Filters</button>

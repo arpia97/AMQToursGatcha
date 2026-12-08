@@ -93,6 +93,8 @@
 .songbook-checklist-summary .songbook-progress {margin:0;}
 .music-view {max-width:1100px;margin:auto;container-type:inline-size;--music-accent:#cec3f3;}
 .music-heading h1,.music-room-heading h2 {margin:0;}
+.music-room-heading,.music-room-heading .music-playlist-tools {flex-wrap:wrap;}
+.music-room-heading h2 {overflow-wrap:anywhere;min-width:0;}
 .music-heading .toolbar,.music-room-heading .toolbar {margin:0;}
 .music-tabs {display:flex;flex-flow:row wrap;align-items:center;justify-content:flex-start;height:auto;gap:.45rem;margin:1rem 0 1.35rem;border-bottom:1px solid var(--border);}
 .music-tabs button {padding:.7rem .8rem;border:0;border-radius:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font:inherit;cursor:pointer;}
@@ -135,12 +137,17 @@
 .music-session-tracks .song-filter-bar>.search {flex:1 1 11rem;}
 .music-party-queue .section-head {margin:0;}
 .music-party-queue .section-head h3 {margin:0;}
-.music-party-vote,.music-room-controls {display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap;}
+.music-room-controls {display:flex;align-items:center;justify-content:space-between;gap:.55rem;flex-wrap:wrap;}
 .music-room-controls {margin-top:.75rem;color:var(--muted);}
 .music-room-controls .button {min-height:2rem;padding:.35rem .5rem;}
 .music-player-idle {display:grid;justify-items:center;gap:.85rem;text-align:center;}
 .music-player-slot:has(>.music-player--inline) .music-player-idle {display:none;}
 .music-picker {margin:.75rem 0;}
+.jam-song-dialog .song-filter-bar {flex-wrap:wrap;}
+.jam-song-dialog .song-filter-bar > .search {flex:1 1 13rem;min-width:0;}
+.jam-song-results [data-music="enqueue"] {display:flex;align-items:center;justify-content:space-between;gap:.75rem;text-align:left;white-space:normal;}
+.jam-song-results [data-music="enqueue"] small {display:block;color:var(--muted);font-weight:400;}
+.jam-song-results .music-track-types {flex:none;flex-wrap:wrap;max-width:6.5rem;}
 .music-picker [data-invite-friend] {display:grid;grid-template-columns:2rem minmax(0,1fr) auto;align-items:center;gap:.65rem;padding:.45rem .75rem;text-align:left;}
 .music-picker [data-invite-friend] .profile-avatar {width:2rem;height:2rem;}
 .music-picker [data-invite-friend] strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
