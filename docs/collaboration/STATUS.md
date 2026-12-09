@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Local dates on quiz leaderboards
+
+Runtime `b74ca1e` is live on Gacha Worker `1d28fd47-8d00-4a9d-b6f5-3dc2da3df290`. Timed quiz boards show Date Achieved from the stored best-score timestamp. Leaderboards and profile #1 records format dates in the viewer’s browser time zone. Missing dates display a dash.
+
+All 97 focused tests, syntax checks and the Wrangler dry run passed. Chromium covered 320, 390 and 1440 pixel layouts, including the desktop lobby sidebar and the local midnight boundary. Refreshed the six release asset cache entries and verified the live EGOIST pop-up on Gacha and Play in two time zones. All six published scripts and stylesheets matched the build.
+
 ## Separate card copies in My Collection
 
 My Collection shows one tile per owned character or seiyuu copy. Each duplicate tile shows the total owned for that title. Enhanced copies display their own level, portrait and mine condition. Listing from an enhanced tile preselects that copy. Spare tiles use the existing shared level 1 inventory.
