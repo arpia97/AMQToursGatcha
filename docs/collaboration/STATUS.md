@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Random draws and quiz record dates
+
+Runtime `9df2ead` deployed on Worker `fc110958-48a1-4726-bd80-9f08cecaa571`. Production song selection, quiz draws and roulette use shared Web Crypto helpers for unbiased bounded picks. Mode-specific weighting, filters and limits still determine which songs are eligible. Profile Quiz shows sortable KST achievement dates for current #1 scores. Public API verification returned stored achievement times after the actor update. Chromium checks covered sorting and narrow layouts. The full suite, syntax check, Worker dry run and live asset comparisons passed.
+
 ## Credit Mine auto-collection when a card leaves
 
 Runtime `6e81e2b` deployed on Worker `02814e22-3ddb-4231-bba7-349ecb648c87`. Sales, listings and Alchemy that remove an assigned copy settle its remaining mining credits and free the slot in the same transaction. Spare-only actions keep the active shift. Listings retain the existing card fatigue snapshot, and older completed shifts remain available for manual collection.
