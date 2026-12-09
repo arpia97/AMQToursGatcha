@@ -38,7 +38,7 @@ import {
   localDeadline,
 } from "./pickem-management.js?v=pickem-vote-visibility";
 import { updateRewardDefaults } from "./host-defaults.js";
-import { accessPanel, participationPanel, rewardWorkspace, organizeHostTools } from "./host-panels.js";
+import { accessPanel, participationPanel, rewardWorkspace, organizeHostTools } from "./host-panels.js?v=account-unlock";
 let deductionDraft = null,
   quizSelection = null,
   quizSearch = "",
@@ -198,7 +198,6 @@ function render() {
       )
       .join("")}</tbody></table></div>`;
   if (tab === "players") {
-    if(state.canManageHosts) html += `<section class="host-panel"><h2>Account Lock</h2><p>Locked accounts cannot register, sign in, earn rewards or perform economic actions. Locking closes open listings and returns held cards and bids. Unlocking does not restore revoked access.</p><form id="account-lock" class="stack"><label>Player<select name="player" required><option value="">Choose a player</option>${players(p=>p.id!=="368")}</select></label><label>Action<select name="locked"><option value="true">Lock Account</option><option value="false">Unlock Account</option></select></label><button class="button secondary" type="submit">Apply Account Lock →</button></form></section>`;
     const a = state.aliasSync || {};
     const available=state.availableTours || [];
     const namesById=new Map(available.map(tour=>[tour.id,new Set([tour.name.toLowerCase()])]));
@@ -659,7 +658,15 @@ document.addEventListener("submit", async (ev) => {
     if (formIdentifier(form) === "verify-account") result = await api("verify-account", {player:b.player},key);
     if (formIdentifier(form) === "link-alias") result = await api("link-alias", {player:b.player,tourId:b.tourId},key);
     if (formIdentifier(form) === "registration-code") result = await api("invite", {player:b.player});
-    if (formIdentifier(form) === "account-lock") result = await api("account-lock", {player:b.player,locked:b.locked === "true"},key);
+    if (["account-lock", "account-unlock"].includes(formIdentifier(form))) {
+      const locked = formIdentifier(form) === "account-lock";
+      const player = state.players.find(p => p.id === b.player && p.id !== "368");
+      if (!state.canManageHosts || !player || !!player.account_locked === locked)
+        throw Error(locked ? "Choose a player whose account can be locked." : "Choose a locked player.");
+      const label = `${player.name} (${player.tourId || player.id})`;
+      if (!confirm(locked ? `Lock ${label}? This signs them out and closes their listings.` : `Unlock ${label} to restore account access?`)) return;
+      result = await api("account-lock", {player:player.id,locked},key);
+    }
     if (formIdentifier(form) === "access") {
       if (
         !confirm(

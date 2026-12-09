@@ -473,6 +473,12 @@ test("live Worker routes protect credit previews/deductions, preserve earned cre
   assert.equal((await post("login",{player:"3",password:"local-test-password"})).status,403);
   assert.equal((await post("daily",{},{Cookie:joined.headers.get("set-cookie").split(";")[0]})).status,401);
   assert.equal((await post("host/grant",{player:"3",amount:100,reason:"other"},host)).status,403);
+  assert.equal((await post("host/account-lock",{player:"3",locked:false},{Cookie:hostCookie})).status,403);
+  const unlocked=await post("host/account-lock",{player:"3",locked:false},host);
+  assert.equal(unlocked.status,200,await unlocked.clone().text());
+  assert.equal((await unlocked.json()).locked,false);
+  assert.equal((await post("daily",{},{Cookie:joined.headers.get("set-cookie").split(";")[0]})).status,401);
+  assert.equal((await post("login",{player:"3",password:"local-test-password"})).status,200);
   await t.test("self-created account can play, but only a host can unlock exchanges", async () => {
     const credentials={player:"New Collector",password:"local-self-signup",signupType:"self"};
     const signup=await post("register",credentials);

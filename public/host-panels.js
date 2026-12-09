@@ -1,3 +1,18 @@
+function accountLockPanels(players, e) {
+  const accounts = players.filter(p => p.id !== "368");
+  const locked = accounts.filter(p => p.account_locked);
+  const available = accounts.filter(p => !p.account_locked);
+  const picker = (label, options) => `<label>${label}<select name="player" required>
+    <option value="">Choose a player</option>${options.map(p => `<option value="${e(p.id)}">${e(p.name)} (${e(p.tourId || p.id)})</option>`).join("")}</select></label>`;
+  return `<section class="host-panel"><h2>Unlock Account</h2>${locked.length
+    ? `<p>Registered players can sign in again with their existing password after an unlock.</p>
+      <form id="account-unlock" class="stack">${picker("Locked player", locked)}<button class="button" type="submit">Unlock Account</button></form>`
+    : '<p>No locked accounts.</p>'}</section>
+    <section class="host-panel"><h2>Lock Account</h2><p>Locking blocks access and rewards, closes open listings, and returns held items and bids.</p>${available.length
+    ? `<form id="account-lock" class="stack">${picker("Player", available)}<button class="button secondary" type="submit">Lock Account</button></form>`
+    : '<p>No accounts available to lock.</p>'}</section>`;
+}
+
 export function accessPanel(state, e) {
   const hosts = state.players.filter((p) => p.is_admin);
   const eligible = state.players.filter(p => !p.is_admin && p.id !== "368" && (p.registered || p.is_quiz_maker));
@@ -13,7 +28,7 @@ export function accessPanel(state, e) {
       pending.map(p => '<option value="'+e(p.id)+'">'+e(p.name)+'</option>').join('') +
       '</select></label><button class="button" type="submit">Approve account</button></form>'
     : '<p>No accounts awaiting review.</p>') + '</section>';
-  return review + quizAccess + `<section class="host-panel"><h2>Host Permissions</h2><p>Hosts can award credits, manage pick’ems and use the host console. Only arpia97 can grant or revoke host access, recover privileged accounts, or delete the player registry.</p><p>Current hosts: ${hosts.map((p) => `${e(p.name)} (${e(p.id)})${p.id === "368" ? " · owner" : ""}`).join(", ") || "None"}</p>${
+  return (state.canManageHosts ? accountLockPanels(state.players, e) : "") + review + quizAccess + `<section class="host-panel"><h2>Host Permissions</h2><p>Hosts can award credits, manage pick’ems and use the host console. Only arpia97 can grant or revoke host access, recover privileged accounts, or delete the player registry.</p><p>Current hosts: ${hosts.map((p) => `${e(p.name)} (${e(p.id)})${p.id === "368" ? " · owner" : ""}`).join(", ") || "None"}</p>${
     state.canManageHosts
       ? `<form id="host-permissions" class="stack"><label>Registered player<select name="player" required><option value="">Choose a player</option>${state.players
           .filter((p) => (p.registered || p.is_admin) && p.id !== "368")
@@ -60,7 +75,7 @@ export function organizeHostTools(tab) {
     const group = document.createElement("details");
     const summary = document.createElement("summary");
     group.className = "host-tool-disclosure";
-    group.open = expandedTools.get(key) ?? (title === "Account Review" && !!panel.querySelector("form") || ["New Account Codes", "Rarity & Portrait Scan"].includes(title));
+    group.open = expandedTools.get(key) ?? (["Account Review", "Unlock Account"].includes(title) && !!panel.querySelector("form") || ["New Account Codes", "Rarity & Portrait Scan"].includes(title));
     panel.before(group);
     if (heading) summary.append(heading);
     else summary.textContent = title;
