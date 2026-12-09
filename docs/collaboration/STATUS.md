@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Square song listing controls
+
+Runtime `aade31a` is live on Gacha Worker `dee91c89-64c9-4fdd-a510-878c9d164e71`. The left quick actions are 1.8 rem square. Collection uses the same height with room to wrap owner and wishlist counts.
+
+All 31 focused tests, syntax checks and the Wrangler dry build passed. Chromium checked both listing views across nine viewport widths from 320 to 2560 pixels. The live Shop and health returned 200, the stylesheet matched the build, and the Worker version serves 100% of traffic.
+
 ## Song listing control sizes
 
 Runtime `f149ef5` is live on Gacha Worker `76b3833a-c7db-4fa6-8dae-8416811a3686`. Player Listings and My Listings use a shared button height for Collection and all quick actions, with room for wrapped owner and wishlist counts.
