@@ -2,7 +2,8 @@ import { pagination } from './pagination.js';
 import {liveSearch} from './live-search.js';
 import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js';
 
-import {songQuickActions,songCollectionButton,songAddButton,songMarketTrack} from './song-tiles.js?v=market-types';
+import {songQuickActions,songCollectionButton,songAddButton,songMarketTrack} from './song-tiles.js?v=listing-controls';
+import {musicSongTitle} from './music-titles.js';
 
 // Buying refreshes the wallet and remounts the shop. Retain each listing tab's
 // applied filters and page for this signed-in viewer across those renders.
@@ -22,14 +23,22 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
   }
   function listingTile(s){
     const own=s.seller===me;
+    const price=Number(s.price).toLocaleString();
+    const play=s.id&&s.audio? `<button type="button" class="song-play song-market-preview" data-market-play="${Number(s.listing)}" aria-label="Play ${e(musicSongTitle(s))}" title="Play song"><span aria-hidden="true"></span></button>` : '';
     return `<li class="song-market-tile" ${s.created?`title="Listed ${e(new Date(s.created).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'long'}))}"`: ''}>
-      ${songMarketTrack(s,e,{showTypes:true})}
-      <div class="song-tile-options">${songQuickActions(s,e)}${songCollectionButton(s,e)}</div>
-      ${s.id?`<div class="song-market-playback">${s.audio?`<button type="button" class="song-dock-play" data-market-play="${Number(s.listing)}">▶ Play</button>`:''}${songAddButton(s,e)}</div>`:''}
-      <div class="song-market-sale"><div><span class="song-market-seller" title="${e(s.sellerName)}">${e(s.sellerName)}</span>
-      <strong>${Number(s.price).toLocaleString()} <small>credits</small></strong></div>
-      ${own?`<button class="button secondary" data-action="reprice-listing" data-id="${s.listing}" data-price="${s.price}">Change price</button>`:''}
-      <button type="button" class="button ${own?'secondary':'mint'}" data-market-listing="${Number(s.listing)}" ${!own&&s.owned?'disabled':''}>${own?'Withdraw':s.owned?'Owned':'Buy'}</button></div></li>`;
+      ${songMarketTrack(s,e,{showTypes:true,coverAction:play})}
+      <div class="song-tile-options">
+        <div class="song-market-quick-actions">${songQuickActions(s,e)}${s.id?songAddButton(s,e):''}</div>
+        ${songCollectionButton(s,e)}
+      </div>
+      <div class="song-market-sale">
+        <div><span class="song-market-seller" title="${e(s.sellerName)}">${e(s.sellerName)}</span>
+          <strong class="song-market-price" aria-label="${price} credits" title="${price} credits"><span class="coin" aria-hidden="true">✦</span> ${price}</strong></div>
+        <div class="song-market-listing-actions">
+          ${own?`<button type="button" class="button secondary" data-action="reprice-listing" data-id="${s.listing}" data-price="${s.price}">Change price</button>`:''}
+          <button type="button" class="button ${own?'secondary':'mint'}" data-market-listing="${Number(s.listing)}" ${!own&&s.owned?'disabled':''}>${own?'Withdraw':s.owned?'Owned':'Buy'}</button>
+        </div>
+      </div></li>`;
   }
   function pager(total){
     return pagination(view.page,{pages:maxPage,more:hasNext,field:'data-market-step',relative:true,summary:total==null?'':total.toLocaleString()+(total===1?' listing':' listings')});
@@ -56,7 +65,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
       hasNext=maxPage===null?data.hasMore===true:view.page<maxPage;
       if(data.rows.length)lastPopulatedPage=view.page;
       listings=new Map(data.rows.map(s=>[s.listing,s]));
-      results.innerHTML=(data.rows.length?`<ul class="song-market-grid">${data.rows.map(listingTile).join('')}</ul>`:'<p class="notice">No matching song listings.</p>')+pager(total);
+      results.innerHTML=(data.rows.length?`<ul class="song-market-grid song-market-listings">${data.rows.map(listingTile).join('')}</ul>`:'<p class="notice">No matching song listings.</p>')+pager(total);
     }catch(error){
       if(root.isConnected&&request===revision)results.textContent=error.message;
     }finally{

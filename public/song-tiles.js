@@ -12,10 +12,10 @@ export function songTypeBadges(song){
     .map(([type,label]) => `<span class="song-tile-type song-tile--${label.toLowerCase()}" title="${label}">${type}</span>`).join('');
 }
 
-export function songMarketTrack(song,e,{showTypes=false}={}){
+export function songMarketTrack(song,e,{showTypes=false,coverAction=''}={}){
   const anime=musicAnimeTitle(song.anime?.[0]);
   const badges = showTypes ? songTypeBadges(song) : '';
-  return `<div class="song-market-track"><div class="song-market-cover"><span aria-hidden="true">♫</span>${songPoster(song)}</div>
+  return `<div class="song-market-track"><div class="song-market-cover"><span aria-hidden="true">♫</span>${songPoster(song)}${coverAction}</div>
     <div class="song-market-info">${badges ? `<div class="song-market-types">${badges}</div>` : ''}<strong title="${e(musicSongTitle(song))}">${e(musicSongTitle(song))}</strong>
     <span title="${e(song.artist)}">${e(song.artist)}</span><small title="${e(anime)}">${e(anime)}</small></div></div>`;
 }

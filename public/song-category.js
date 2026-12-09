@@ -1,5 +1,5 @@
 import { pagination } from './pagination.js';
-import {mountSongMarketplace} from './song-marketplace.js?v=market-types';
+import {mountSongMarketplace} from './song-marketplace.js?v=listing-controls';
 import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js';
 import {musicSongTitle} from './music-titles.js';
 import {minimumBid} from './community-market-rules.js';
