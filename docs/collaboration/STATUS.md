@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Dedicated account unlock in Players & Access
+
+Runtime `c073791` is live on Gacha Worker `883375e9-761d-4837-b8df-f5aa0701601f`. The owner sees a dedicated Unlock Account section with locked accounts only and confirms the named player. Lock Account has its own selector for eligible unlocked accounts. Both controls use the existing account-lock endpoint and authorization.
+
+All 16 focused tests, syntax checks and the Wrangler dry build passed. Local Chromium verified cancel and confirm on mobile and desktop, plus delegated-host visibility. Workers runtime coverage confirmed the player can sign in with the same password, revoked sessions stay invalid and delegated hosts cannot unlock. The live host pages and health responded, both scripts matched the build and the signed-out Players & Access API returned 401.
+
 ## Song marketplace tile alignment
 
 Runtime `7e0f8f0` is live on Gacha Worker `738b530f-d286-4c9b-b0dc-3930b320298e`. Player Listings and My Listings reserve an aligned row for the preference controls and Collection button. At narrower tile widths the seller and full price sit above the action buttons.
