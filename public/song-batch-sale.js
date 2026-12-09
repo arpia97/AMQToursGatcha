@@ -3,20 +3,21 @@ import {SONG_SELL_PRICE} from './song-pack-rules.js';
 import {songMarketTrack} from './song-tiles.js?v=song-pack-batch';
 
 const collator=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});
-export function compareSongsByAnime(a,b){
-  return collator.compare(musicAnimeTitle(a.anime?.[0]),musicAnimeTitle(b.anime?.[0])) ||
+export function compareSongsForSale(a,b,order){
+  const name=song=>order==='artist'?song.artist:musicAnimeTitle(song.anime?.[0]);
+  return collator.compare(name(a)||'',name(b)||'') ||
     collator.compare(musicSongTitle(a),musicSongTitle(b));
 }
 
-export function songAnimeSortControl(initial,attrs='',order=''){
-  return `<label class="song-batch-sort">Sort By<select ${attrs}><option value="">${initial}</option><option value="anime" ${order==='anime'?'selected':''}>Anime title</option></select></label>`;
+export function songSaleSortControl(initial,attrs='',order=''){
+  return `<label class="song-batch-sort">Sort By<select ${attrs}><option value="">${initial}</option><option value="anime" ${order==='anime'?'selected':''}>Anime title</option><option value="artist" ${order==='artist'?'selected':''}>Artist</option></select></label>`;
 }
 
 function songBatchReview({rows,hasMore},e,pack){
   return `<form class="batch-review" data-song-batch-form aria-labelledby="song-batch-review-title">
     <header><h2 id="song-batch-review-title">Review Song Batch Sale</h2>
       <p>Each song sells for ${SONG_SELL_PRICE} credits. Uncheck any you want to keep. Sold songs are removed from your playlists.</p>
-      ${songAnimeSortControl('Current order','data-song-batch-sort')}</header>
+      ${songSaleSortControl('Current order','data-song-batch-sort')}</header>
     <div class="batch-scroll" role="region" aria-label="Songs included in sale" tabindex="0">
       <ul class="batch-grid song-batch-grid">${rows.map((song,index)=>`
         <li class="song-market-tile"><label class="song-batch-item"><input type="checkbox" name="song" value="${index}" checked aria-label="Sell ${e(musicSongTitle(song))}">
@@ -62,8 +63,9 @@ export async function reviewSongBatch({api,modal,execute,escape:e,params,active,
   }
   form.querySelector('[data-song-batch-cancel]')?.addEventListener('click',cancel);
   form.querySelector('[data-song-batch-sort]').addEventListener('change',event=>{
-    const order=event.target.value==='anime'?[...tiles].sort((a,b)=>compareSongsByAnime(a.song,b.song)):tiles;
-    grid.append(...order.map(({tile})=>tile));
+    const order=event.target.value;
+    const ordered=order?[...tiles].sort((a,b)=>compareSongsForSale(a.song,b.song,order)):tiles;
+    grid.append(...ordered.map(({tile})=>tile));
   });
   form.addEventListener('change',update);
   form.addEventListener('submit',async event=>{

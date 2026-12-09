@@ -45,6 +45,27 @@ test('profile playlists follow ownership, order, paging and automatic flags',()=
   act('a','feature-list',{list:null});
   assert.equal(featuredPlaylist(e,'a'),null);
 });
+test('floating player loads only playable owned songs in playlist order',()=>{
+  const {e,act,view}=fixture();
+  const {id}=act('a','create-list',{name:'Mix',track:1});
+  act('a','add',{list:id,track:2});
+  e.run("INSERT INTO songbook_flags(player,owned,favorite,protected) VALUES('a',1,1,0),('a',2,0,1)");
+  const lists=view('a','view=playlists');
+  assert.deepEqual(lists.lists.map(list=>list.name),['Mix']);
+  assert.deepEqual(lists.automaticLists.map(list=>list.id),['favorite','protected']);
+  const tracks=list=>view('a','view=playback&id='+list).tracks;
+  assert.deepEqual(tracks('all').map(track=>track.id),[2,1]);
+  assert.deepEqual(tracks(id).map(track=>track.id),[1,2]);
+  assert.deepEqual(tracks('favorite').map(track=>track.id),[1]);
+  assert.deepEqual(tracks('protected').map(track=>track.id),[2]);
+  assert.equal(tracks('all')[0].audio,'https://eudist.animemusicquiz.com/2.mp3');
+  assert.equal(tracks('all')[0].protected,undefined);
+  assert.throws(()=>view('b','view=playback&id='+id),/not found/);
+  assert.deepEqual(view('c','view=playback&id=all').tracks,[]);
+  e.run("UPDATE songbook_owned SET player='b' WHERE id=2");
+  assert.deepEqual(tracks(id).map(track=>track.id),[1]);
+  assert.deepEqual(tracks('protected'),[]);
+});
 test('playlist ownership, retry, rename and concurrent reordering',()=>{
   const {act,view}=fixture();
   const {id}=act('a','create-list',{name:'Mix',track:1},'retry');

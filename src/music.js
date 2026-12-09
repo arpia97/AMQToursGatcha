@@ -139,6 +139,18 @@ function roomView(e,player,row,revision){
 export function musicRead(e,player,params){
   e.assertAccountUnlocked(player);
   const view=params.get('view');
+  if(view==='playlists')return {lists:lists(e,player),automaticLists:[...automaticLists].map(([id,name])=>({id,name}))};
+  if(view==='playback'){
+    const id=params.get('id');
+    const rows=id==='all'
+      ?e.all('SELECT id,recording FROM songbook_owned WHERE player=? ORDER BY acquired DESC,id DESC',player)
+      :e.all('SELECT s.id,s.recording FROM json_each(?) t JOIN songbook_owned s ON s.id=t.value AND s.player=? ORDER BY t.key',
+        JSON.stringify(playlist(e,player,id).tracks),player);
+    return {tracks:rows.flatMap(({id,recording})=>{
+      const {title,titleEnglish,titleRomaji,artist,audio,anime}=JSON.parse(recording);
+      return audio?[{id,title,titleEnglish,titleRomaji,artist,audio,posterIds:anime?.map(entry=>entry.mal)}]:[];
+    })};
+  }
   if(view==='playlist'){
     const list=playlist(e,player,params.get('id'));
     return {...list,tracks:recordings(e,player,list.tracks)};

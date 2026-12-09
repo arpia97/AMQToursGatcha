@@ -229,7 +229,7 @@ function songOpeningPulls(e,player,opening){
 const sameSongCopy=(a,b)=>a&&b&&a.acquired===b.acquired&&a.title===b.title;
 
 function songBatchQuote(e,player,params){
-  const filters=songFilters(params),animeOrder=filters.order==='anime';
+  const filters=songFilters(params),sortOrder=['anime','artist'].includes(filters.order)?filters.order:'';
   const opening=params.get('opening');
   const pulls=opening===null?null:songOpeningPulls(e,player,opening);
   const rows=[];
@@ -238,9 +238,9 @@ function songBatchQuote(e,player,params){
     if(pulls&&!sameSongCopy(pulls.get(row.id),{acquired:row.acquired,title:song.title}))continue;
     if(!matchesSong(song,filters))continue;
     rows.push({...publicSong(song),id:row.id,acquired:row.acquired});
-    if(!animeOrder&&rows.length>SONG_BATCH_LIMIT)break;
+    if(!sortOrder&&rows.length>SONG_BATCH_LIMIT)break;
   }
-  if(animeOrder)rows.sort((a,b)=>compareSongs(a,b,'anime'));
+  if(sortOrder)rows.sort((a,b)=>compareSongs(a,b,sortOrder));
   return {rows:rows.slice(0,SONG_BATCH_LIMIT),hasMore:rows.length>SONG_BATCH_LIMIT};
 }
 

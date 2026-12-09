@@ -593,6 +593,8 @@ test('song batch review spans pages and a sale revalidates the chosen recordings
   assert.deepEqual(new Set(rows.map(s=>s.id)),new Set(ids.slice(1,-4)));
   assert.equal((await call('songbook?view=batch-sale&q=Alpha')).rows.length,21);
   assert.equal((await call('songbook?view=batch-sale&q=Side')).rows[0].id,ids[0]);
+  const byArtist=await call('songbook?view=batch-sale&order=artist');
+  assert.equal(byArtist.rows.at(-1).id,ids[0]);
   assert.ok(rows.every(song=>!('audio' in song)));
   const choices=rows.slice(-2).map(({id,title,acquired})=>({id,title,acquired}));
   const [first,second]=choices;

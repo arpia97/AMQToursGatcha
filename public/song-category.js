@@ -1,7 +1,7 @@
 import { pagination } from './pagination.js';
 import {mountSongMarketplace} from './song-marketplace.js?v=song-pack-batch';
 import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js?v=song-pack-batch';
-import {reviewSongBatch} from './song-batch-sale.js';
+import {reviewSongBatch} from './song-batch-sale.js?v=artist';
 import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js?v=song-sell-filters';
 import {musicSongTitle} from './music-titles.js';
 import {minimumBid} from './community-market-rules.js';
@@ -35,7 +35,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
     const heading=auction?'<h2 class="song-market-heading">'+(section==='claims'?'Songs Ready to Claim':section==='mine'?'Your Song Auctions':'Song Auctions')+'</h2>':'';
     const toolbar=selling&&!demo?`<div class="song-sell-toolbar">${songFilterBar(SONG_FILTER_DEFAULTS,{
       escape:e,expanded:false,defaultOrder:'Newest first',optionsId:'song-sale-filter-options',
-      sortOptions:[['anime','Anime title']],
+      sortOptions:[['anime','Anime title'],['artist','Artist']],
       actions:'<button type="button" class="card-filter-toggle" data-review-song-batch>Review Batch Sale →</button>',
     })}</div>`:search;
     root.innerHTML = heading + toolbar + '<div data-song-page aria-live="polite"></div>';
@@ -132,18 +132,21 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
   root.onsubmit=event=>{
     if(!sellForm||event.target!==sellForm)return;
     event.preventDefault();
+    event.stopPropagation();
     applyFilters();
   };
   root.onclick=event=>{
     const button=event.target.closest('button');
     if(!button)return;
     if(sellForm&&button.form===sellForm&&button.dataset.music==='filters'){
+      event.stopPropagation();
       const options=sellForm.querySelector('#song-sale-filter-options');
       options.hidden=!options.hidden;
       button.setAttribute('aria-expanded',String(!options.hidden));
       return;
     }
     if(sellForm&&button.form===sellForm&&button.dataset.music==='clear-filters'){
+      event.stopPropagation();
       sellForm.reset();query='';applyFilters();input?.focus();return;
     }
     if(button.dataset.reviewSongBatch!==undefined){

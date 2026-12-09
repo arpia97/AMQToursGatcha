@@ -4,7 +4,7 @@ import {collectionPeoplePanel} from './card-collectors.js';
 import {songListingForm} from './song-listing-form.js';
 import {DUPLICATE_NOTES,SONG_SELL_PRICE,SONG_EXCHANGE_COST,SONG_PACK_PRICE,SONG_PACK_SIZE} from './song-pack-rules.js';
 import {songTile,songListButton,songSellButton} from './song-tiles.js?v=song-pack-batch';
-import {reviewSongBatch,songAnimeSortControl,compareSongsByAnime} from './song-batch-sale.js';
+import {reviewSongBatch,songSaleSortControl,compareSongsForSale} from './song-batch-sale.js?v=artist';
 
 import {quantityInput} from './quantity-input.js';
 
@@ -83,13 +83,13 @@ export function createSongbookUI({api,modal,itemModal=()=>modal,dismiss,escape:e
     if(opening!==result)pullOrder='';
     opening=result;
     const pages=Math.ceil(result.pulls.length/20);
-    const ordered=pullOrder==='anime'?[...result.pulls].sort(compareSongsByAnime):result.pulls;
+    const ordered=pullOrder?[...result.pulls].sort((a,b)=>compareSongsForSale(a,b,pullOrder)):result.pulls;
     const tiles=ordered.slice((page-1)*20,page*20).map(pullTile).join('');
     const pack = result.pulls.length > 1;
     const quantity=result.pulls.length/SONG_PACK_SIZE;
     const heading=pack?(quantity>1?`Your ${quantity} Song Packs`:'Your Song Pack'):result.pulls[0].duplicate?'Duplicate Song':'Song Collected';
     modal(`<header class="songbook-heading" data-pack-opening><h2>${heading}</h2>${notes(result.notes)}</header>
-      ${pack?`<div class="song-pack-result-tools">${result.opening?button('songbook-pack-batch-sale','Review Batch Sale →',result.pulls.some(canSellPull)?'':'disabled'):''}${songAnimeSortControl('Pull order','data-song-pull-sort',pullOrder)}</div>`:''}
+      ${pack?`<div class="song-pack-result-tools">${result.opening?button('songbook-pack-batch-sale','Review Batch Sale →',result.pulls.some(canSellPull)?'':'disabled'):''}${songSaleSortControl('Pull order','data-song-pull-sort',pullOrder)}</div>`:''}
       <ul class="song-tiles song-tiles--reveal song-tiles--catalogue">${tiles}</ul>
       ${pages>1?pagination(page,{pages,action:'songbook-results'}):''}
       <div class="songbook-footer">${volumeControl}${pack?button('songbook-review',quantity===1?'Open another pack':`Open ${quantity} more packs`,`data-count="${quantity}" ${balance()<quantity*SONG_PACK_PRICE?'disabled':''}`):''}${button('songbook-owned','My Songs')}</div>`,pack,'songbook-dialog');

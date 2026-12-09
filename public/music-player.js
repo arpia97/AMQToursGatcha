@@ -2,6 +2,7 @@ import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle} from './music-titles.js';
 import {musicVolume,audibleMusicVolume,setMusicVolume} from './music-volume.js';
 import {posterIds} from './song-posters.js';
+import {createMusicMini} from './music-mini.js';
 import {shuffleRandom,createRandomSource} from './random.js';
 
 function timestamp(seconds){
@@ -17,7 +18,7 @@ const paths={
   repeat:'M17 2l4 4-4 4m4-4H7a4 4 0 0 0-4 4v2m4 10-4-4 4-4m-4 4h14a4 4 0 0 0 4-4v-2'
 };
 export const playerIcon=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="${['play','next','previous','stop'].includes(id)?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[id]}"/></svg>`;
-export function createMusicPlayer({hostCommand,refreshRoom,toast}){
+export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadTracks}){
   const audio=new Audio();
   audio.preload='metadata';
   const dock=document.createElement('aside');
@@ -54,6 +55,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
   let bookQueue=null;
   let slot=null,listId=null,scrubbing=false;
   let playlistTracks=[],shuffling=false,repeating=false;
+  const mini=createMusicMini({loadLists,loadTracks,start:(id,songs)=>start(songs,false,id),layout:paint});
   setSongVolume(audio,musicVolume());
   window.addEventListener('music-volume-change',()=>{
     setSongVolume(audio,musicVolume());
@@ -72,14 +74,15 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
   function paint(){
     const s=track();
     const placement=slot?.isConnected?slot.dataset.musicPlayer:null;
-    const inline=!!s&&placement!==null&&placement===(room?'jam':listId);
-    const bar=!!s&&placement==='book';
-    const parent=inline||bar?slot:document.body;
+    const inline=!mini.open&&!!s&&placement!==null&&placement===(room?'jam':listId);
+    const bar=!mini.open&&!!s&&placement==='book';
+    const parent=inline||bar?slot:mini.slot;
     if(dock.parentNode!==parent)parent.append(dock);
     dock.classList.toggle('music-player--inline',!!inline);
     dock.classList.toggle('music-player--bar',bar);
+    dock.classList.toggle('music-player--mini',parent===mini.slot);
     dock.hidden=!s;
-    document.body.classList.toggle('music-playing',!!s&&!inline&&!bar);
+    mini.sync({hasTrack:!!s,listId,inParty:!!room,playing:!!s&&!audio.paused});
     if(!s)return;
     const poster=dock.querySelector('song-poster'),ids=posterIds(s).join(',');
     if(poster.dataset.mal!==ids)poster.dataset.mal=ids;
@@ -93,7 +96,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
       artist.textContent=s.artist||'';
       artist.title=s.artist||'';
     }
-    dock.querySelector('small').textContent=inline?'Now Playing':room?'Jam Party · '+room.name:listId?'Playlist':'Songbook';
+    dock.querySelector('small').textContent=inline?'Now Playing':room?'Jam Party · '+room.name:listId&&listId!=='all'?'Playlist':'Songbook';
     control('listen').hidden=!!room;
     if(!room)setButton('listen',audio.paused?'play':'pause',audio.paused?'Play':'Pause');
     const silent=audio.muted||musicVolume()===0||!!room&&!enabled;
@@ -260,17 +263,18 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
   window.addEventListener('storage',ev=>{if(ev.key==='amqtours-gameplay-audio')suspend();});
   // A preview in the Song Pack reveal also takes precedence over the mini player.
   document.addEventListener('play',ev=>{if(ev.target instanceof HTMLMediaElement&&ev.target!==audio)suspend();},true);
-  return {stop,suspend,place(next,focused){
-    slot=next;
-    paint();
-    if(focused&&dock.contains(focused)&&!dock.hidden&&!focused.hidden)focused.focus({preventScroll:true});
-  },start(tracks,shuffle,id=null,cursor=null){
+  function start(tracks,shuffle,id=null,cursor=null){
     if(room){toast('Leave your Jam Party to play a personal playlist.',true);return;}
     stop();queue=[...tracks];listId=id;bookQueue=cursor;
     if(cursor){at=queue.findIndex(s=>s.id===cursor.id);if(at<0){stop();return;}}
     if(id){playlistTracks=[...tracks];shuffling=!!shuffle;}
     if(shuffle)queue=shuffled(queue);
     enabled=true;align();
+  }
+  return {stop,suspend,start,attachAccount:mini.attachAccount,updateLists:mini.updateLists,place(next,focused){
+    slot=next;
+    paint();
+    if(focused&&dock.contains(focused)&&!dock.hidden&&!focused.hidden)focused.focus({preventScroll:true});
   },room(state,id,clockOffset){
     if(!state&&!room)return;
     if(state&&room?.id!==state.id){bookQueue=null;queue=[];at=0;listId=null;playlistTracks=[];shuffling=false;repeating=false;enabled=false;}

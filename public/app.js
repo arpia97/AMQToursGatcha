@@ -6,10 +6,10 @@ import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=featured-playlist';
-import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-pack-batch';
-import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-sell-filters';
+import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=artist';
+import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=artist';
 import {mountCreditMine} from './credit-mine-ui.js?v=auto-collect-removal';
-import {createMusicUI} from './music-ui.js?v=song-pack-batch';
+import {createMusicUI} from './music-ui.js?v=floating-player';
 import {installSongPreviews} from './song-tiles.js';
 import { applyMarketNotice } from "./market-notice-link.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";

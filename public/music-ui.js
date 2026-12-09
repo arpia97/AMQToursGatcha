@@ -5,7 +5,7 @@ import {cardActionIcon} from './card-quick-actions.js';
 import {jamPollDelay} from './jam-polling.js';
 import {openMatchChat} from './play-match-chat.js?v=party';
 import {songPoster} from './song-posters.js';
-import {createMusicPlayer,playerIcon} from './music-player.js?v=secure-shuffle';
+import {createMusicPlayer,playerIcon} from './music-player.js?v=floating-player';
 import {songAddButton,songCollectionButton,songQuickActions,songListButton,songSellButton,songTile,songTypeBadges} from './song-tiles.js?v=song-pack-batch';
 import {compareSongs,matchesSong,matchesSongFlags,songFilters,songFilterBar,songFilterParams,SONG_FILTER_DEFAULTS} from './song-filters.js';
 import {DUPLICATE_NOTES,SONG_EXCHANGE_COST} from './song-pack-rules.js';
@@ -33,7 +33,11 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     for(const row of rows||[]){partyChat.receive(row,!history);chatSeq=Math.max(chatSeq,row.seq);}
   }
   let error='',drag=null,rearranging=false;
-  const player=createMusicPlayer({hostCommand,refreshRoom:()=>poll().catch(report),toast});
+  const player=createMusicPlayer({
+    hostCommand,refreshRoom:()=>poll().catch(report),toast,
+    loadLists:()=>api('music?view=playlists'),
+    loadTracks:id=>api('music?view=playback&id='+encodeURIComponent(id)),
+  });
   const btn=(op,label,attrs='')=>`<button type="button" class="button secondary" data-music="${op}" ${attrs}>${label}</button>`;
   const trackText=s=>`<div class="music-track-summary">${songPoster(s)}<div class="music-track"><strong>${e(musicSongTitle(s))}</strong><small>${e(s.artist)}</small></div></div>`;
   function report(err){toast(err.message||'Music is temporarily unavailable.',true);}
@@ -107,6 +111,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
       error='';
       if(inCatalogue){catalogue=songs;draw();return;}
       home=next;
+      player.updateLists(next);
       if(songs)book=songs;
       if(selected)list=selected;
       if(home.room)await poll(true);
@@ -484,6 +489,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
       scopes={book:createFilterState(),catalogue:createFilterState(),lists:createFilterState()};
     }
     view=route;
+    player.attachAccount(route==='demo'?null:id);
     if(route!=='music')closePartyChat();
     const visible=route==='music'||route==='song-catalogue';
     if(visible){
