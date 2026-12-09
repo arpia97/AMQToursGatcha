@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Song pack batch sales and collection buttons
+
+Runtime `8b7ba99` is live on Gacha Worker `9565fdb5-e1a8-4326-8461-20d20c8b0362`. Song pack results can review a batch sale of newly pulled recordings from that receipt. Protected songs, songs in escrow and duplicate Notes are excluded. Cancel and successful sale return to the pack. Sell Cards → Song groups search and review more tightly and offers Anime title sorting, also available in the pack results and batch review. The listing action reads Unprotect & List. Song Collection buttons use the card-style public owner/wishlist counts, resolved in batches for recordings without counts already present.
+
+All 819 tests, syntax checks and the Wrangler dry run passed. Chromium verified both widths, Anime sort, counts, pack cancellation and confirmation. Live Shop, Card Packs and health returned 200, nine built assets matched, and guest preview/count requests were rejected. Sale tests used disposable state.
+
 ## Song batch sales
 
 Runtime `be37710` is live on Gacha Worker `9668dff5-1da7-41d3-bb21-fa0083c2314e`. Sell Cards → Song previews up to 200 eligible songs across matching search pages, with an option to uncheck any recording. Every selected song earns 100 credits. Protected songs and songs held in marketplace listings, auctions or trades are excluded. Confirmation revalidates every selection, removes playlist references and pays in a single retry-safe transaction.
