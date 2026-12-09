@@ -1,7 +1,8 @@
 import { pagination } from './pagination.js';
 import {mountSongMarketplace} from './song-marketplace.js?v=song-pack-batch';
 import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js?v=song-pack-batch';
-import {reviewSongBatch,songAnimeSortControl} from './song-batch-sale.js';
+import {reviewSongBatch} from './song-batch-sale.js';
+import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js?v=song-sell-filters';
 import {musicSongTitle} from './music-titles.js';
 import {minimumBid} from './community-market-rules.js';
 import {mountFlashSongs} from './flash-song-ui.js?v=flash-song-grid';
@@ -32,11 +33,16 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
     const search = profile || selling
       ? '<label class="song-category-search"><input class="search" type="search" placeholder="Search song, artist or anime…" aria-label="Search songs"></label>' : '';
     const heading=auction?'<h2 class="song-market-heading">'+(section==='claims'?'Songs Ready to Claim':section==='mine'?'Your Song Auctions':'Song Auctions')+'</h2>':'';
-    const toolbar=selling&&!demo?`<div class="song-batch-toolbar">${search}<button type="button" class="button secondary" data-review-song-batch>Review Batch Sale →</button>${songAnimeSortControl('Newest first','data-song-filter="order"')}</div>`:search;
+    const toolbar=selling&&!demo?`<div class="song-sell-toolbar">${songFilterBar(SONG_FILTER_DEFAULTS,{
+      escape:e,expanded:false,defaultOrder:'Newest first',optionsId:'song-sale-filter-options',
+      sortOptions:[['anime','Anime title']],
+      actions:'<button type="button" class="card-filter-toggle" data-review-song-batch>Review Batch Sale →</button>',
+    })}</div>`:search;
     root.innerHTML = heading + toolbar + '<div data-song-page aria-live="polite"></div>';
   }
   const input=root.querySelector('input[type=search]');
-  const saleFilters=()=>new URLSearchParams({q:input?.value||'',order:root.querySelector('[data-song-filter="order"]')?.value||''});
+  const sellForm=selling&&root.querySelector('form[data-song-filters]');
+  const saleFilters=()=>sellForm?.elements?songFilterParams(songFilters(new URLSearchParams(new FormData(sellForm)))):new URLSearchParams({q:query});
   const results=root.querySelector('[data-song-page]');
   function action(op,label,index,primary=false){
     return `<button class="button ${primary?'mint':'secondary'}" type="button" data-song-op="${op}" data-index="${index}">${label}</button>`;
@@ -73,7 +79,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
       const unprotect=`<button type="button" class="text-button" data-action="songbook-flag" data-flag="protected" data-id="${Number(s.id)}" aria-pressed="true" aria-label="Unprotect ${e(s.title)}">Unprotect</button>`;
       const actions=s.listed?'<span class="song-sale-status">Listed</span>':
         (s.protected?unprotect:songSellButton(s,e))+songListButton(s,e,'shop',{allowUnprotect:true});
-      return `<li class="song-market-tile">${songMarketTrack(s,e)}<div class="song-sell-footer">${actions}</div></li>`;
+      return `<li class="song-market-tile">${songMarketTrack(s,e,{showTypes:true})}<div class="song-sell-footer">${actions}</div></li>`;
     }
     if (profile) {
       let footer = '';
@@ -96,7 +102,11 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
       for(const field of root.querySelectorAll('[data-song-filter]'))if(field.value)params.set(field.dataset.songFilter,field.value);
       path='player-cards';
     }
-    else if(selling){params.set('owned','1');params.set('order',saleFilters().get('order'));path='songbook';}
+    else if(selling){
+      params.set('owned','1');
+      for(const [key,value] of saleFilters())params.set(key,value);
+      path='songbook';
+    }
     else {params.set('section',section);path='song-market';}
     try{
       const data=await api(path+'?'+params);
@@ -114,10 +124,28 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
   if(selling)results.addEventListener('song-preference-saved',()=>void draw());
   let timer;
   root.oninput=event=>{if(event.target!==input)return;query=input.value;page=1;++version;clearTimeout(timer);timer=setTimeout(draw,160);};
-  root.onchange=event=>{if(event.target.hasAttribute('data-song-filter')){page=1;clearTimeout(timer);void draw();}};
+  function applyFilters(){page=1;clearTimeout(timer);void draw();}
+  root.onchange=event=>{
+    const field=event.target;
+    if(field.hasAttribute('data-song-filter')||sellForm&&field.form===sellForm&&field.matches('select,input[type=checkbox]'))applyFilters();
+  };
+  root.onsubmit=event=>{
+    if(!sellForm||event.target!==sellForm)return;
+    event.preventDefault();
+    applyFilters();
+  };
   root.onclick=event=>{
     const button=event.target.closest('button');
     if(!button)return;
+    if(sellForm&&button.form===sellForm&&button.dataset.music==='filters'){
+      const options=sellForm.querySelector('#song-sale-filter-options');
+      options.hidden=!options.hidden;
+      button.setAttribute('aria-expanded',String(!options.hidden));
+      return;
+    }
+    if(sellForm&&button.form===sellForm&&button.dataset.music==='clear-filters'){
+      sellForm.reset();query='';applyFilters();input?.focus();return;
+    }
     if(button.dataset.reviewSongBatch!==undefined){
       void reviewSongBatch({api,modal,execute,escape:e,params:saleFilters(),active:()=>root.isConnected});return;
     }

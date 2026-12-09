@@ -756,7 +756,7 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
   assert.equal(quizStats.averageScore, 20);
   response = await mf.dispatchFetch("http://game/api/player?id=1");
   const profile = await response.json();
-  assert.deepEqual(profile.titles, []);
+  assert.deepEqual(profile.titles.map(t=>t.title),["Perfect"]);
   assert.equal(profile.balance, 7900);
   response = await mf.dispatchFetch("http://game/api/my-titles");
   assert.equal(response.status, 401);
@@ -766,7 +766,7 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
   assert.equal(response.status, 200);
   const earnedTitle = (await response.json()).titles[0];
   assert.equal(earnedTitle.title, "Perfect");
-  assert.equal(earnedTitle.equipped, false);
+  assert.equal(earnedTitle.equipped, true);
   response = await post("equip-titles", { quizzes: ["not-earned"] }, auth);
   assert.equal(response.status, 400);
   response = await post("equip-titles", { quizzes: [] }, auth);

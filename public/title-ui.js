@@ -34,7 +34,7 @@ export function titleBadges(profile, escape) {
     "</div></div>"
   );
 }
-export function titleSettingsPanel(data, e, category='All') {
+export function titleSettingsPanel(data, e, category='All', showTurnedOff=false) {
   if (!data) return '<div class="loading">Loading Your Titles…</div>';
   const role = roleBadge(data.role) + donatorBadge(data.donator);
   const titles = data.titles || [],
@@ -69,16 +69,18 @@ export function titleSettingsPanel(data, e, category='All') {
   }
   const group=t=>t.category==='anime-collection'?'Anime Collection':isCard(t)?'MAX Cards':'Quiz';
   const categories=['All','Anime Collection','MAX Cards','Quiz'];
-  const visible=titles.filter(t=>category==='All'||group(t)===category);
+  const matching=titles.filter(t=>category==='All'||group(t)===category);
+  const visible=showTurnedOff?matching:matching.filter(t=>t.equipped);
   const filters='<nav class="tabs title-category-tabs" aria-label="Title categories">'+categories.map(name=>
     '<button type="button" class="tab '+(category===name?'active':'')+'" data-title-category="'+name+'" aria-pressed="'+(category===name)+'">'+name+' <small>'+(name==='All'?titles.length:titles.filter(t=>group(t)===name).length)+'</small></button>').join('')+'</nav>';
+  const toggle='<button type="button" class="button secondary" data-title-visibility aria-pressed="'+showTurnedOff+'">'+(showTurnedOff?'Hide Turned-Off Titles':'Show Turned-Off Titles')+'</button>';
   return (
     '<div class="title-settings-heading"><div><h1>My Titles</h1><p>Choose the titles displayed on your profile.</p></div>' +
     (role
       ? '<div class="host-title-option" role="group" aria-label="' + e(data.role || 'Donator') + ' Is Always Equipped"><small>Always Equipped</small>' + role + '</div>'
       : "") + '</div>' +
     (titles.length
-      ? '<form id="titles-form" class="stack title-arrange-panel">' + filters + '<p class="form-hint" id="title-drag-help">'+(category==='All'?'Drag titles to change their order, or use arrow keys on a handle.':'Open All to arrange your titles.')+'</p><div class="title-options title-sort-grid" role="list" aria-label="Title Display Order">' +
+      ? '<form id="titles-form" class="stack title-arrange-panel"><div class="title-settings-controls">' + filters + toggle + '</div><p class="form-hint" id="title-drag-help">'+(category==='All'?'Drag titles to change their order, or use arrow keys on a handle.':'Open All to arrange your titles.')+'</p><div class="title-options title-sort-grid" role="list" aria-label="Title Display Order">' +
         visible
           .map(
             (t, index) =>
@@ -106,7 +108,7 @@ export function titleSettingsPanel(data, e, category='All') {
               (t.equipped ? "checked" : "") +
               "></div>",
           )
-          .join("") + (!visible.length?'<p class="form-hint">No titles earned in this category yet.</p>':'') +
+          .join("") + (!visible.length?'<p class="form-hint title-empty">'+(matching.length?'No titles are turned on in this category.':'No titles earned in this category yet.')+'</p>':'') +
         "</div>" +
         (data.orderRevision === 1
           ? ""

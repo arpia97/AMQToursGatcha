@@ -385,9 +385,9 @@ dialog.portrait-dialog{width:min(620px,94vw)}
 }
 .song-market-tile {min-width:0;display:flex;flex-direction:column;background:var(--panel,#191c24);border:1px solid var(--line,#353a46);border-radius:.65rem;overflow:hidden}
 .song-market-track,.song-market-sale {display:grid;align-items:center;gap:.75rem;padding:.75rem}
-.song-batch-toolbar {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-top:.75rem}
-.song-batch-toolbar .song-category-search {flex:0 1 16.25rem;min-width:0;margin:0}
-.song-batch-toolbar .search {width:100%;max-width:none;margin:0}
+.song-sell-toolbar {margin-top:.75rem;padding:.7rem;border:1px solid var(--border);border-radius:.65rem;background:var(--panel)}
+.song-sell-toolbar .song-filter-bar {margin:0;gap:.5rem}
+.song-sell-toolbar .search {flex:0 1 16.25rem}
 .song-pack-result-tools {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin-bottom:.85rem}
 .song-batch-sort {display:inline-flex;align-items:center;gap:.45rem;color:var(--muted);font-size:.8rem}
 .song-batch-sort select {width:auto}

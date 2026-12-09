@@ -596,6 +596,15 @@ test('song batch review spans pages and a sale revalidates the chosen recordings
   assert.ok(rows.every(song=>!('audio' in song)));
   const choices=rows.slice(-2).map(({id,title,acquired})=>({id,title,acquired}));
   const [first,second]=choices;
+  await call('songbook-flag',{id:first.id,flag:'favorite',enabled:true},'favorite-for-batch');
+  await call('songbook-flag',{id:first.id,flag:'wishlist',enabled:true},'wishlist-for-batch');
+  const combined='&q=Band&exact=1&type=OP&favorite=1&wishlist=1&hideProtected=1';
+  const filteredOwned=await call('songbook?owned=1'+combined);
+  const filteredBatch=await call('songbook?view=batch-sale'+combined);
+  assert.deepEqual(filteredOwned.rows.map(song=>song.id),[first.id]);
+  assert.deepEqual(filteredBatch.rows.map(song=>song.id),[first.id]);
+  assert.deepEqual((await call('songbook?view=batch-sale&type=ED&favorite=1')).rows,[]);
+  assert.deepEqual((await call('songbook?view=batch-sale&protected=1')).rows,[]);
   const list=e.tx(()=>musicAction(e,'p',{op:'create-list',name:'Sale fixture',track:first.id}));
   e.run('UPDATE music_lists SET tracks=? WHERE id=?',JSON.stringify([first.id,protectedId,second.id]),list.id);
   const rev=e.one('SELECT rev FROM music_lists WHERE id=?',list.id).rev;

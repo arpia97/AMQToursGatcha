@@ -229,14 +229,14 @@ function songOpeningPulls(e,player,opening){
 const sameSongCopy=(a,b)=>a&&b&&a.acquired===b.acquired&&a.title===b.title;
 
 function songBatchQuote(e,player,params){
-  const {q,order}=songFilters(params),animeOrder=order==='anime';
+  const filters=songFilters(params),animeOrder=filters.order==='anime';
   const opening=params.get('opening');
   const pulls=opening===null?null:songOpeningPulls(e,player,opening);
   const rows=[];
-  for(const row of songBatchCandidates(e,player,{ids:pulls&&[...pulls.keys()],scanAll:!!q||animeOrder})){
+  for(const row of songBatchCandidates(e,player,{ids:pulls&&[...pulls.keys()],filters})){
     const song=storedSong(row.recording);
     if(pulls&&!sameSongCopy(pulls.get(row.id),{acquired:row.acquired,title:song.title}))continue;
-    if(q&&!matchesSong(song,{q}))continue;
+    if(!matchesSong(song,filters))continue;
     rows.push({...publicSong(song),id:row.id,acquired:row.acquired});
     if(!animeOrder&&rows.length>SONG_BATCH_LIMIT)break;
   }

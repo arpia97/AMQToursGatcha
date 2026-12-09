@@ -20,6 +20,7 @@ import {
 } from "../public/card-values.js";
 import { validFavorites } from "./popularity.js";
 import { CardTitles } from "./card-titles.js";
+import { restoreTitleVisibilityDefaults } from "./title-visibility.js";
 import { Quiz } from "./quiz.js";
 import { installAnimeCompletion,noteCharacter } from './anime-completion.js';
 import { featuredSong,installSongbook } from "./songbook.js";
@@ -164,6 +165,7 @@ export class Engine {
     installMusic(this);
     installMine(this);
     this.cardTitles.backfill();
+    restoreTitleVisibilityDefaults(this);
     migrateTradeDefaults(this);
     installInbox(this);
     this.run(

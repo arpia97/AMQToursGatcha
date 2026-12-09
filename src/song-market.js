@@ -67,11 +67,21 @@ export function sellSong(e,player,body){
   e.wallet(player,SONG_SELL_PRICE,'Song sell-back · '+song.title);
   return {credits:SONG_SELL_PRICE,message:'Song sold for '+SONG_SELL_PRICE+' credits.'};
 }
-export function songBatchCandidates(e,player,{ids,scanAll}){
-  const fields='SELECT s.id,s.acquired,s.recording '+sellableSongs;
-  const order=' ORDER BY s.acquired DESC,s.id DESC';
-  if(ids)return ids.length?e.all(fields+' AND s.id IN (SELECT value FROM json_each(?))'+order,player,JSON.stringify(ids)):[];
-  return scanAll?e.all(fields+order,player):e.all(fields+order+' LIMIT ?',player,SONG_BATCH_LIMIT+1);
+export function songBatchCandidates(e,player,{ids,filters}){
+  if(filters.protected||filters.ownership==='missing'||ids?.length===0)return [];
+  const conditions=[];
+  const args=[player];
+  if(ids){
+    conditions.push('s.id IN (SELECT value FROM json_each(?))');
+    args.push(JSON.stringify(ids));
+  }
+  if(filters.favorite)conditions.push('f.favorite=1');
+  if(filters.wishlist)conditions.push(`EXISTS(SELECT 1 FROM songbook_alias a
+    JOIN songbook_wishlist w ON a.player=w.player AND a.alias=w.alias
+    WHERE a.player=s.player AND a.owned=s.id)`);
+  const clause=conditions.map(condition=>' AND '+condition).join('');
+  const sql='SELECT s.id,s.acquired,s.recording '+sellableSongs+clause+' ORDER BY s.acquired DESC,s.id DESC';
+  return filters.q||filters.type||filters.order?e.all(sql,...args):e.all(sql+' LIMIT ?',...args,SONG_BATCH_LIMIT+1);
 }
 export function sellSongBatch(e,player,{items}){
   if(!Array.isArray(items)||items.length<1||items.length>SONG_BATCH_LIMIT)fail('Review a batch of up to '+SONG_BATCH_LIMIT+' songs.');

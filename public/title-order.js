@@ -4,7 +4,7 @@ export function titleOrderKey(title) {
     : "quiz:" + title.quiz;
 }
 
-export function createTitleOrderEditor() {
+export function createTitleOrderEditor({ include=()=>true }={}) {
   let owner = null,
     source = null,
     original = [],
@@ -21,23 +21,28 @@ export function createTitleOrderEditor() {
       (data.titles || []).map((t) => [titleOrderKey(t), { ...t }]),
     );
   }
+  const cards=()=>order.filter(id=>include(titles.get(id)));
   function move(id, position) {
-    const from = order.indexOf(id);
+    const shown=cards();
+    const from = shown.indexOf(id);
     if (
       from < 0 ||
       !Number.isInteger(position) ||
       position < 0 ||
-      position >= order.length
+      position >= shown.length
     )
       return false;
-    order.splice(from, 1);
-    order.splice(position, 0, id);
+    shown.splice(from,1);
+    shown.splice(position,0,id);
+    const visible=new Set(shown);
+    let index=0;
+    order=order.map(key=>visible.has(key)?shown[index++]:key);
     return true;
   }
   return {
     open,
     move,
-    cards: () => [...order],
+    cards,
     activeFor: (player) => owner === player && !!source,
     close: () => {
       owner = null;
@@ -56,7 +61,7 @@ export function createTitleOrderEditor() {
       if (titles.has(id)) titles.get(id).equipped = !!value;
     },
     drop(id, target, after = false) {
-      const remaining = order.filter((key) => key !== id),
+      const remaining = cards().filter((key) => key !== id),
         at = remaining.indexOf(target);
       return at >= 0 && move(id, at + (after ? 1 : 0));
     },

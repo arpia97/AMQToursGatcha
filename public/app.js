@@ -7,7 +7,7 @@ import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=featured-playlist';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-pack-batch';
-import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-pack-batch';
+import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-sell-filters';
 import {mountCreditMine} from './credit-mine-ui.js?v=auto-collect-removal';
 import {createMusicUI} from './music-ui.js?v=song-pack-batch';
 import {installSongPreviews} from './song-tiles.js';
@@ -51,11 +51,11 @@ import {
   profileCardTabs,
   profileCardPanel,
 } from "./profile-cards-ui.js";
-import { titleBadges, titleSettingsPanel } from "./title-ui.js?v=membership-title";
+import { titleBadges, titleSettingsPanel } from "./title-ui.js?v=title-visibility";
 import {profileQuizPanel} from './profile-quiz-ui.js?v=date-achieved';
 import {mountRankedHistory} from './ranked-profile-history.js?v=match-change';
 import {friendButton,friendsPanel} from './friends-ui.js';
-import { createTitleOrderEditor } from "./title-order.js";
+import { createTitleOrderEditor } from "./title-order.js?v=title-visibility";
 import { loadOnce, loadStylesheet } from "./route-resources.js";
 import { loadQuizTitleDisplay, quizAnimeTitle } from "./quiz-title-display.js";
 import { pageErrorHTML } from "./page-error.js";
@@ -983,12 +983,19 @@ document.addEventListener("input", (event) => {
       Number(event.target.value) * 100,
     );
 });
-let titleCategory='All';
+let titleCategory='All',showTurnedOffTitles=false;
 document.addEventListener('click',event=>{
+  if(busy)return;
   const choice=event.target.closest('[data-title-category]');
-  if(choice){titleCategory=choice.dataset.titleCategory;render();document.querySelector('.title-category-tabs .active')?.focus();}
+  const toggle=event.target.closest('[data-title-visibility]');
+  if(!choice&&!toggle)return;
+  titleDrag.cancel();
+  if(choice)titleCategory=choice.dataset.titleCategory;
+  if(toggle)showTurnedOffTitles=!showTurnedOffTitles;
+  render();
+  document.querySelector(toggle?'[data-title-visibility]':'.title-category-tabs .active')?.focus({preventScroll:true});
 });
-const titleEditor = createTitleOrderEditor();
+const titleEditor=createTitleOrderEditor({include:title=>showTurnedOffTitles||title.equipped});
 const titleDrag = installCardOrderDrag(document, titleEditor, {
   prefix: "title",
   pointerMouse: true,
@@ -1013,11 +1020,16 @@ const titleDrag = installCardOrderDrag(document, titleEditor, {
   },
 });
 document.addEventListener("change", (event) => {
-  if (event.target.matches("[data-title-choice]") && !busy)
-    titleEditor.setEquipped(
-      event.target.dataset.titleChoice,
-      event.target.checked,
-    );
+  const choice=event.target;
+  if(!choice.matches('[data-title-choice]')||busy)return;
+  titleEditor.setEquipped(choice.dataset.titleChoice,choice.checked);
+  if(!choice.checked&&!showTurnedOffTitles){
+    const choices=[...document.querySelectorAll('[data-title-choice]')];
+    const index=choices.indexOf(choice);
+    render();
+    const remaining=document.querySelectorAll('[data-title-choice]');
+    (remaining[Math.min(index,remaining.length-1)]||document.querySelector('[data-title-visibility]'))?.focus({preventScroll:true});
+  }
 });
 document.addEventListener("click", (event) => {
   if (
@@ -1704,7 +1716,7 @@ function myTitles() {
     profileTabs("titles") +
     titleSettingsPanel(
       titleEditor.activeFor(state.me.id) ? titleEditor.data() : ui.titleData,
-      escape,titleCategory,
+      escape,titleCategory,showTurnedOffTitles,
     )
   );
 }

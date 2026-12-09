@@ -8,7 +8,7 @@ import { listingModalHTML } from '../public/listing-form.js';
 import { cardTitleName } from "../src/card-titles.js";
 import { ENHANCEMENT_REVISION } from "../public/card-values.js";
 import { titleBadges, titleSettingsPanel } from "../public/title-ui.js";
-import { titleOrderKey } from "../public/title-order.js";
+import { createTitleOrderEditor, titleOrderKey } from "../public/title-order.js";
 import { animeChecklist } from "../public/anime-checklist-ui.js";
 const escape = (s) =>
   String(s)
@@ -94,8 +94,7 @@ test("MAX enhancement awards a rarity title atomically, once, and keeps it after
   assert.match(result.message, /Yoshika Miyafuji/);
   assert.deepEqual(act("enhance", body, "max-once"), result);
   assert.equal(e.one("SELECT count(*) AS n FROM card_title_awards").n, 1);
-  assert.deepEqual(e.quiz.titles("p"),[]);
-  e.quiz.equipTitles("p",{quizzes:[],awards:e.cardTitles.options("p").map(t=>t.award)});
+  assert.equal(e.quiz.titles("p").length,1);
   assert.equal(e.quiz.titles("p")[0].rarity, "AG");
   assert.equal(e.quiz.titles("p")[0].title, "Yoshika Miyafuji");
   assert.equal(
@@ -270,6 +269,67 @@ test("MAX catch-up includes held/escrowed cards once and gameplay reset clears a
   assert.equal(make().cardTitles.options("p").length, 0);
   assert.ok(e.catalogStore.card("community-00"));
 });
+test("title default repair restores affected awards and respects players' saved choices",t=>{
+  const {e,act,make}=fixture(t);
+  const affected=Date.parse('2026-11-30T00:00:00Z');
+  const addQuiz=(id,at)=> {
+    e.run("INSERT INTO quizzes(id,name,cover,title,published,source,updated) VALUES(?,?,'',?,1,'',?)",id,id,id,at);
+    e.run("INSERT INTO quiz_progress(player,quiz,best,at,best_at) VALUES('p',?,20,?,?)",id,at,at);
+  };
+  e.cardTitles.insert("p","community-00","Saved MAX","AG",affected,1,"saved-max");
+  addQuiz("saved-quiz",affected);
+  act("equip-titles",{quizzes:[],awards:[]});
+  e.run("UPDATE receipts SET at=? WHERE scope='p:equip-titles'",affected+100);
+  // A faster later best must not overwrite a saved choice for this quiz.
+  e.run("UPDATE quiz_progress SET best_at=? WHERE player='p' AND quiz='saved-quiz'",affected+200);
+  e.cardTitles.insert("p","community-01","Automatic MAX","SSS",affected+200,1,"auto-max");
+  e.cardTitles.insert("p","community-02","Older hidden MAX","SSS",affected-7*86400000,1,"old-max");
+  addQuiz("automatic-quiz",affected+200);
+  e.run("INSERT INTO profile_title_preferences VALUES('p','automatic-quiz',1)");
+  e.run("INSERT INTO anime_completion_titles VALUES('p','series','Anime Award')");
+  e.run("INSERT INTO anime_completion_titles VALUES('p','featured','Featured Anime')");
+  e.run("INSERT INTO profile_title_preferences VALUES('p','anime-collection:featured',0)");
+  e.run("DELETE FROM catalog_meta WHERE key='earned-title-visibility-defaults-v1'");
+  const updated=make(),options=updated.quiz.titleOptions("p");
+  const states=Object.fromEntries(options.map(title=>[titleOrderKey(title),title.equipped]));
+  assert.deepEqual(states,{
+    "quiz:saved-quiz":false,
+    "quiz:automatic-quiz":true,
+    "quiz:anime-collection:series":false,
+    "quiz:anime-collection:featured":true,
+    "award:saved-max":false,
+    "award:auto-max":true,
+    "award:old-max":false,
+  });
+  assert.ok(updated.cardTitles.award("p","community-03"));
+  assert.equal(updated.cardTitles.options("p").find(t=>t.card==="community-03").equipped,true);
+  updated.run("UPDATE card_title_awards SET hidden=1 WHERE award='auto-max'");
+  assert.equal(make().cardTitles.options("p").find(t=>t.award==="auto-max").equipped,false);
+});
+
+test("My Titles can show turned-off titles and reorder visible titles without forgetting hidden choices",()=>{
+  const titles=[
+    {quiz:"active",title:"Active quiz",equipped:true},
+    {quiz:"anime-collection:quiet",category:"anime-collection",title:"Quiet Anime",equipped:false},
+    {award:"max",card:"card",source:"card",title:"MAX card",equipped:true},
+  ];
+  let showTurnedOff=false;
+  const editor=createTitleOrderEditor({include:title=>showTurnedOff||title.equipped});
+  editor.open({player:"p",orderRevision:1,titles},"p");
+  assert.match(titleSettingsPanel(editor.data(),escape),/Show Turned-Off Titles/);
+  assert.doesNotMatch(titleSettingsPanel(editor.data(),escape),/Quiet Anime/);
+  assert.equal(editor.move("award:max",0),true);
+  assert.deepEqual(editor.cards(),["award:max","quiz:active"]);
+  assert.deepEqual(editor.payload("p").order,["award:max","quiz:anime-collection:quiet","quiz:active"]);
+  showTurnedOff=true;
+  const withHidden=titleSettingsPanel(editor.data(),escape,"Anime Collection",showTurnedOff);
+  assert.match(withHidden,/Hide Turned-Off Titles/);
+  assert.match(withHidden,/Quiet Anime/);
+  assert.doesNotMatch(withHidden,/data-title-choice="award:max"/);
+  editor.setEquipped("quiz:anime-collection:quiet",true);
+  assert.deepEqual(editor.payload("p").quizzes,["anime-collection:quiet","active"]);
+});
+
 test("card title equipment is independent of quiz titles, host titles and alias migrations", (t) => {
   const { e, act, make } = fixture(t);
   e.cardTitles.award("p", "community-00");

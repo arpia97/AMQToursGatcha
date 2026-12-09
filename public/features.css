@@ -5990,6 +5990,8 @@ html[data-title-motion][data-title-hidden] .quiz-premium-title::after { animatio
 .song-category-list small {display:block;color:#abb3c3}
 .song-row-controls {margin-left:auto;text-align:right}
 .song-category-search {display:block;max-width:34rem;margin-top:12px}
+.title-settings-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.title-empty { padding: 10px 0; }
 .title-category-tabs {
   flex-direction: row;
   flex-wrap: wrap;

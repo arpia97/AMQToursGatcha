@@ -867,8 +867,6 @@ export class Quiz {
             bestAt,
             duration,
           );
-          if(q.title && score===20 && previous?.best!==20)
-            e.run('INSERT OR IGNORE INTO profile_title_preferences VALUES(?,?,1)',player,q.id);
           let leaderNotified = null;
           if (improved && previousLeader && previousLeader.id !== player) {
             const newLeader = this.topLeader(q.id, true);

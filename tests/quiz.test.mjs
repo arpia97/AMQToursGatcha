@@ -249,6 +249,7 @@ test("server picks20 unique songs, resumes, locks answers, awards once across re
     2900,
   );
   assert.equal(f.e.quiz.titleSettings("p").titles[0].title, "Perfect Listener");
+  assert.equal(f.e.quiz.titleSettings("p").titles[0].equipped, true);
   assert.equal(play(f, 20).run.reward.total, 0);
   assert.equal(f.e.player("p").earned, 2900);
   assert.equal(f.e.player("q").earned, 0);
@@ -587,7 +588,7 @@ test("title selection is limited to earned titles, changes public display only, 
     balance: f.e.player("p").balance,
     best: f.e.quiz.list("p")[0].best,
   };
-  assert.equal(f.e.quiz.titleSettings("p").titles[0].equipped, false);
+  assert.equal(f.e.quiz.titleSettings("p").titles[0].equipped, true);
   const hidden = f.action("p", "equip-titles", { quizzes: [] }, "hide-title");
   assert.equal(hidden.titles[0].equipped, false);
   assert.equal(f.e.profile("p").titles.length, 0);
@@ -805,7 +806,7 @@ test("host quiz score reset removes scores, active runs and completion titles wi
   assert.deepEqual(reset(), result);
   assert.equal(f.e.quiz.list("p")[0].best, 20);
   f.save({ title: "Renamed Completion" });
-  assert.equal(f.e.profile("p").titles.length, 0);
+  assert.equal(f.e.profile("p").titles[0].title, "Renamed Completion");
   assert.equal(
     f.e.quiz.titleSettings("p").titles[0].title,
     "Renamed Completion",
