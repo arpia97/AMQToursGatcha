@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Music continuity through notifications and song auction tiles
+
+Runtime `c633717` is live on Gacha Worker `a1e412e1-98ef-4f03-b016-f52600c2fe96`. Notification rows and links use in-page navigation for supported Gacha destinations, carrying filters and Jam Party selection. Featured profile songs skip autoplay while the Music player is playing, and manual playback remains available. Song auction tiles align metadata to the poster and place bid and buyout actions beside the prices below the seller and countdown.
+
+All 54 focused tests, syntax checks and the Wrangler dry run passed. Native Chromium audio continued through actual notification navigation to auctions, Jam Party, Pick’ems and profiles, and manual featured playback switched sources. Mobile and desktop checks covered long auction metadata and bid, buyout and withdraw controls. Live Notifications, Auctions, Music and health returned 200, and the seven changed assets matched the build.
+
 ## Gacha music launcher and song filters
 
 Runtime `ad99906` is live on Gacha Worker `418708d5-c6eb-42d9-bf82-c82c0ed2bf55`. Sell Cards → Song uses one filter panel border. The music launcher has a centered note icon and gives way to the expanded player at the same bottom-right anchor. Minimize and Escape restore the launcher while audio continues. The player handles a missing playback queue with a retry message and can use the existing playlist endpoint for named playlists during a Worker rollout.
