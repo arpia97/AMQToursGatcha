@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Workers observability ingestion
+
+Configuration commit `1283c5e` deployed on Play Worker `c582c828-afc5-4096-ada8-06594e3ce170` and Gacha Worker `f7859780-9fee-489c-8765-c8c9cc5e8e7c`. Play keeps custom logs with automatic invocation logs disabled. Gacha samples Workers Logs at 5%. Traces are configured at 1% on both Workers.
+
+Both Wrangler dry runs passed. Live settings confirmed the sampling and invocation-log controls. Play, Gacha, the Gacha health and Play state endpoints, a Play asset and the account bridge returned 200. Initial telemetry showed sampled invocation records for the new Gacha version and no invocation records for the new Play version. The December 1–8 baseline averaged 11.4 GB per day across both Workers. The sampling projection is about 15 GB per 30 days. The measured reduction may vary with traffic and the mix of invocation types.
+
 ## AniList JSON export help
 
 Runtime `684e5c6` is live on Worker `52ce29b6-099c-4d60-9a9d-3c6410c0d0ce`. Play explains how to install Automail and use AniList Settings → Import Lists → Export Anime when users select AniList JSON Export. The Play runtime tests, syntax checks, Worker dry build and live asset verification passed.
