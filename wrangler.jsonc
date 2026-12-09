@@ -25,7 +25,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Game"] }, { "tag": "v2-quiz-library", "new_sqlite_classes": ["QuizLibrary"] }, { "tag": "v3-quiz-sessions", "new_sqlite_classes": ["QuizSession"] }, { "tag": "v4-play-matches", "new_sqlite_classes": ["PlayQueue", "PlayMatch"] }],
   "observability": {
     "enabled": true,
-    "logs": { "enabled": true, "head_sampling_rate": 1 },
+    "logs": { "enabled": true, "head_sampling_rate": 0.05 },
     "traces": { "enabled": true, "head_sampling_rate": 0.01 },
   },
 }
