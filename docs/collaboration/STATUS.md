@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Owned song marketplace tiles
+
+Runtime `741c068` is live on Worker `cb71c3d1-6b2f-4f97-adb6-d6549b25cde0`. Playback sits on the cover, song controls share a toolbar, and the listing footer aligns the price with the seller actions. Focused tests, syntax checks, the Worker dry build and Chromium layout checks at 320–2560px passed. The Gacha shell and five changed assets matched the deployed bytes.
+
 ## GAMBLING NYASUAL rewards
 
 Runtime `b34e831` is live on Worker `f6ee9837-9ddf-4769-9fae-ac25589cf2ed`. Pick’em 317 pays 137 participation credits to a losing vote when the winner is declared. The public result endpoint confirmed the amount while awaiting a winner. Tests verified both one-off rewards, standard payouts and duplicate-settlement behavior.
