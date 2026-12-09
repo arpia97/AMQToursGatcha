@@ -14,9 +14,12 @@ import {
   swissRound,
 } from "../public/pickem-formats.js";
 
-// One-off participation prize for the December 6 "participation credit gambling usual".
 function participationReward(p) {
-  return p.id === 291 && p.event_id === 280 && p.mode === "tour" ? 142 : PICKEM_PARTICIPATION_REWARD;
+  if (p.mode === "tour") {
+    if (p.id === 291 && p.event_id === 280) return 142;
+    if (p.id === 317 && p.event_id === 306) return 137;
+  }
+  return PICKEM_PARTICIPATION_REWARD;
 }
 
 export class PickemEvents {
