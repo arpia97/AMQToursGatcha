@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Ten-song Flash Shop layout
+
+Runtime `693424a` deployed on Worker `83fb03c1-4b6b-4fe9-a3c4-3204f61151eb`. Songs sit below Cards, with five equal columns on wide screens, two at intermediate widths and one on phones. Poster tops, type badges and purchase rows line up, and unavailable listings show Owned or Sold out. Each opening offers up to ten distinct songs at 250 credits each.
+
+All 812 tests, the Wrangler dry build and Chromium layout checks at six widths passed. Six production assets matched, and the active rotation grew from six to ten while preserving the original listings and sold status. A separate local check confirmed that instant sales and refinement of an assigned copy stop its shift, while using a spare keeps it working. Completed shifts retain accrued credits and occupy the slot until collected.
+
 ## Flash Shop songs, collection counts and mine sort
 
 Runtime `74e0b70` deployed on Worker `d7be398b-0910-4415-a6c8-237b6c4df551`. Flash Shop has up to six distinct songs per opening at 250 credits each, with one copy of each shared across players. Profile card completion excludes song escrow, including trade offers. The mine picker keeps its latest sort in the browser for each account.
