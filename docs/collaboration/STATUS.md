@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Song batch sales
+
+Runtime `be37710` is live on Gacha Worker `9668dff5-1da7-41d3-bb21-fa0083c2314e`. Sell Cards → Song previews up to 200 eligible songs across matching search pages, with an option to uncheck any recording. Every selected song earns 100 credits. Protected songs and songs held in marketplace listings, auctions or trades are excluded. Confirmation revalidates every selection, removes playlist references and pays in a single retry-safe transaction.
+
+All 817 tests, syntax checks and the Wrangler dry run passed. Chromium verified the search, review selection, totals and retry behavior at 320px and 1366px. The live Shop and health check returned 200, all four changed JS/CSS assets matched the build and the quote and sale endpoints rejected guest requests. No live inventory was used for testing.
+
 ## Workers observability ingestion
 
 Configuration commit `1283c5e` deployed on Play Worker `c582c828-afc5-4096-ada8-06594e3ce170` and Gacha Worker `f7859780-9fee-489c-8765-c8c9cc5e8e7c`. Play keeps custom logs with automatic invocation logs disabled. Gacha samples Workers Logs at 5%. Traces are configured at 1% on both Workers.
