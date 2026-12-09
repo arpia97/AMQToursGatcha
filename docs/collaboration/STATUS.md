@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Gacha music launcher and song filters
+
+Runtime `ad99906` is live on Gacha Worker `418708d5-c6eb-42d9-bf82-c82c0ed2bf55`. Sell Cards → Song uses one filter panel border. The music launcher has a centered note icon and gives way to the expanded player at the same bottom-right anchor. Minimize and Escape restore the launcher while audio continues. The player handles a missing playback queue with a retry message and can use the existing playlist endpoint for named playlists during a Worker rollout.
+
+All 40 focused tests, syntax checks and the Wrangler dry run passed. Chromium checked launcher centering, filter borders, minimizing and playback continuity, and recovery from an older playlist response. Live Shop, Music, and health returned 200, and all six checked assets matched the build.
+
 ## Gacha music player, song sale filters and title visibility
 
 Runtime `f7ad628` is live on Gacha Worker `11272528-cb88-41ee-934a-a94db54d2d68`. The earlier title and sale-filter changes in `4228be5` shipped on Worker `03744ec1-ce3d-4db3-bcef-412219dc51de` and are included in the current release.
