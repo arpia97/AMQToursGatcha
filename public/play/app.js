@@ -118,7 +118,8 @@ function profile() {
 function listSourceFields(provider, list) {
   if (provider==='anilist-export') {
     const saved=list?.source==='export';
-    return '<label>AniList JSON File<input type="file" name="exportFile" accept=".json,application/json" '+(saved?'':'required')+'></label>'+
+    return '<p class="form-hint">Install the <a href="https://greasyfork.org/en/scripts/370473-automail" target="_blank" rel="noopener noreferrer">Automail script</a> in Tampermonkey to enable JSON exports. In AniList, go to <a href="https://anilist.co/settings/import" target="_blank" rel="noopener noreferrer">Settings → Import Lists</a> and select <strong>Export Anime</strong>. Upload the downloaded JSON file below.</p>'+
+      '<label>AniList JSON File<input type="file" name="exportFile" accept=".json,application/json" '+(saved?'':'required')+'></label>'+
       (saved?'<small>Choose a new export to replace your list, or change the statuses below.</small>':'');
   }
   return '<label>Username or public list URL<input name="username" required maxlength="180" autocomplete="off" placeholder="Username or profile URL" value="'+escape(list?.provider===provider?list.name:'')+'"></label>';
