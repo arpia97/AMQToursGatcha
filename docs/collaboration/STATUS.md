@@ -1,5 +1,13 @@
 # Shared Status and Handoff
 
+## Collection, marketplace, history and Showcase polish
+
+Runtime `a1d348f` is live on Gacha Worker `2c464f24-9497-454f-88e1-de674ce97af4`. It includes `bdf8500`, initially deployed on Worker `c31cf128-84fe-49e8-8239-9854b4a4af0b`.
+
+Pack results place List Card above Collection. Batch sale review toggles all copies represented by a tile and updates the credit and copy totals before confirmation. The server validates the selected entries against a fresh quote and settles only those entries. Song listings keep the preference and seller controls within each tile. Duration labels use known metadata or validated browser audio metadata and show a dash when unavailable. Visible playable tracks with trusted MP3 sources can read up to 4 KiB of header data directly from the media CDN. Song durations are kept out of active quiz guessing. Game History and Gambling History use compact headers and rows. Alchemy's matching-card count and explanation sit above the grid. Choose Showcase Cards opens My Collection on Both. The Showcase editor groups sort, save and cancel controls, aligns the drag and position controls, and omits single-page pagination.
+
+All 826 tests passed for the main release. The Showcase follow-up passed all six targeted tests. Syntax and Wrangler dry builds passed. Chromium covered 320, 390 and desktop widths, including the submitted sale selection, compact history filters, marketplace tile bounds, media header reuse, the Showcase shortcut, and keyboard reordering. Live Gacha and Play routes responded and thirteen deployed assets matched the final build.
+
 ## Music continuity through notifications and song auction tiles
 
 Runtime `c633717` is live on Gacha Worker `a1e412e1-98ef-4f03-b016-f52600c2fe96`. Notification rows and links use in-page navigation for supported Gacha destinations, carrying filters and Jam Party selection. Featured profile songs skip autoplay while the Music player is playing, and manual playback remains available. Song auction tiles align metadata to the poster and place bid and buyout actions beside the prices below the seller and countdown.
