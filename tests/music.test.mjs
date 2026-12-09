@@ -179,6 +179,13 @@ test('Music HTTP route returns the signed-in player’s playlists and rejects gu
     const summary=await(await mf.dispatchFetch(url,{headers})).json();
     assert.deepEqual(summary.lists,[{id,name:'Evening songs',rev:1,count:0}]);
     assert.deepEqual(summary.invites,[]);
+    const picker=await(await mf.dispatchFetch(url+'?view=playlists',{headers})).json();
+    assert.deepEqual(picker.lists,summary.lists);
+    for(const list of ['all','protected',id]){
+      const playback=await mf.dispatchFetch(url+'?view=playback&id='+list,{headers});
+      assert.equal(playback.status,200);
+      assert.deepEqual(await playback.json(),{tracks:[]});
+    }
   }finally{await mf.dispose();}
 });
 test('party chat is private, incremental and independent of playback revision',()=>{

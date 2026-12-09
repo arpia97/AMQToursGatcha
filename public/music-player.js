@@ -2,7 +2,7 @@ import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle} from './music-titles.js';
 import {musicVolume,audibleMusicVolume,setMusicVolume} from './music-volume.js';
 import {posterIds} from './song-posters.js';
-import {createMusicMini} from './music-mini.js';
+import {createMusicMini} from './music-mini.js?v=mini-minimize';
 import {shuffleRandom,createRandomSource} from './random.js';
 
 function timestamp(seconds){

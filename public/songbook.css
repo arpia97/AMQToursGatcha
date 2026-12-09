@@ -231,21 +231,26 @@
 .music-mini-toggle {
   position:relative;display:grid;place-items:center;width:2.9rem;height:2.9rem;padding:0;
   border:1px solid #75638e;border-radius:50%;background:#2c253d;color:#e4d7ff;
-  font:inherit;font-size:1.45rem;font-weight:600;line-height:1;
   box-shadow:0 4px 18px #0006;cursor:pointer;
 }
-.music-mini-toggle:hover,.music-mini-toggle[aria-expanded=true] {background:#3b3051;}
+
+.music-mini-toggle:hover,.music-mini-minimize:hover {background:#3b3051;}
+.music-mini-toggle svg,.music-mini-minimize svg {display:block;width:1.3rem;height:1.3rem;}
 .gacha-music-mini[data-playing=true] .music-mini-toggle::after {
   content:'';position:absolute;top:2px;right:2px;width:.53rem;height:.53rem;border:2px solid #222030;
   border-radius:50%;background:var(--mint,#b4e1c9);
 }
 .music-mini-panel {
-  position:absolute;bottom:calc(100% + .5rem);right:0;
-  width:min(20rem,calc(100vw - 1.8rem));max-height:calc(100dvh - var(--music-mini-bottom) - 4rem);
+  width:min(20rem,calc(100vw - 1.8rem));max-height:calc(100dvh - var(--music-mini-bottom) - .9rem);
   overflow:auto;padding:.65rem;border:1px solid #484057;border-radius:12px;
   background:#222030;box-shadow:0 10px 28px #0008;
 }
-.gacha-music-mini[hidden],.music-mini-panel[hidden],.music-mini-picker button[hidden] {display:none;}
+.gacha-music-mini[hidden],.music-mini-panel[hidden],.music-mini-toggle[hidden],.music-mini-picker button[hidden] {display:none;}
+.music-mini-minimize {
+  display:grid;place-items:center;flex:0 0 2rem;height:2rem;padding:0;
+  border:1px solid #484057;border-radius:7px;background:transparent;color:#e4d7ff;cursor:pointer;
+}
+.music-mini-minimize svg {width:1rem;height:1rem;}
 .music-mini-picker {display:flex;gap:.5rem;align-items:center;}
 .music-mini-picker select {width:100%;min-width:0;padding:.4rem .5rem;background:#171622;border-color:#484057;}
 .music-mini-picker .button {padding:.4rem .65rem;min-height:2rem;}
@@ -418,9 +423,8 @@ dialog.portrait-dialog{width:min(620px,94vw)}
 }
 .song-market-tile {min-width:0;display:flex;flex-direction:column;background:var(--panel,#191c24);border:1px solid var(--line,#353a46);border-radius:.65rem;overflow:hidden}
 .song-market-track,.song-market-sale {display:grid;align-items:center;gap:.75rem;padding:.75rem}
-.song-sell-toolbar {margin-top:.75rem;padding:.7rem;border:1px solid var(--border);border-radius:.65rem;background:var(--panel)}
-.song-sell-toolbar .song-filter-bar {margin:0;gap:.5rem}
-.song-sell-toolbar .search {flex:0 1 16.25rem}
+[data-song-panel=sell] .song-filter-bar {margin:.75rem 0 0;gap:.5rem}
+[data-song-panel=sell] .song-filter-bar > .search {flex:0 1 16.25rem}
 .song-pack-result-tools {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin-bottom:.85rem}
 .song-batch-sort {display:inline-flex;align-items:center;gap:.45rem;color:var(--muted);font-size:.8rem}
 .song-batch-sort select {width:auto}

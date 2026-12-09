@@ -5,7 +5,7 @@ import {cardActionIcon} from './card-quick-actions.js';
 import {jamPollDelay} from './jam-polling.js';
 import {openMatchChat} from './play-match-chat.js?v=party';
 import {songPoster} from './song-posters.js';
-import {createMusicPlayer,playerIcon} from './music-player.js?v=floating-player';
+import {createMusicPlayer,playerIcon} from './music-player.js?v=mini-minimize';
 import {songAddButton,songCollectionButton,songQuickActions,songListButton,songSellButton,songTile,songTypeBadges} from './song-tiles.js?v=song-pack-batch';
 import {compareSongs,matchesSong,matchesSongFlags,songFilters,songFilterBar,songFilterParams,SONG_FILTER_DEFAULTS} from './song-filters.js';
 import {DUPLICATE_NOTES,SONG_EXCHANGE_COST} from './song-pack-rules.js';
@@ -36,7 +36,13 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
   const player=createMusicPlayer({
     hostCommand,refreshRoom:()=>poll().catch(report),toast,
     loadLists:()=>api('music?view=playlists'),
-    loadTracks:id=>api('music?view=playback&id='+encodeURIComponent(id)),
+    async loadTracks(id){
+      const listParam='&id='+encodeURIComponent(id);
+      const result=await api('music?view=playback'+listParam);
+      // A running Game actor may still be serving the previous release during deployment.
+      if(Array.isArray(result.tracks)||id==='all')return result;
+      return api('music?view=playlist'+listParam);
+    },
   });
   const btn=(op,label,attrs='')=>`<button type="button" class="button secondary" data-music="${op}" ${attrs}>${label}</button>`;
   const trackText=s=>`<div class="music-track-summary">${songPoster(s)}<div class="music-track"><strong>${e(musicSongTitle(s))}</strong><small>${e(s.artist)}</small></div></div>`;

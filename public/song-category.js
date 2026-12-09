@@ -33,11 +33,11 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
     const search = profile || selling
       ? '<label class="song-category-search"><input class="search" type="search" placeholder="Search song, artist or anime…" aria-label="Search songs"></label>' : '';
     const heading=auction?'<h2 class="song-market-heading">'+(section==='claims'?'Songs Ready to Claim':section==='mine'?'Your Song Auctions':'Song Auctions')+'</h2>':'';
-    const toolbar=selling&&!demo?`<div class="song-sell-toolbar">${songFilterBar(SONG_FILTER_DEFAULTS,{
+    const toolbar=selling&&!demo?songFilterBar(SONG_FILTER_DEFAULTS,{
       escape:e,expanded:false,defaultOrder:'Newest first',optionsId:'song-sale-filter-options',
       sortOptions:[['anime','Anime title'],['artist','Artist']],
       actions:'<button type="button" class="card-filter-toggle" data-review-song-batch>Review Batch Sale →</button>',
-    })}</div>`:search;
+    }):search;
     root.innerHTML = heading + toolbar + '<div data-song-page aria-live="polite"></div>';
   }
   const input=root.querySelector('input[type=search]');
