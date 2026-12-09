@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Song marketplace tile alignment
+
+Runtime `7e0f8f0` is live on Gacha Worker `738b530f-d286-4c9b-b0dc-3930b320298e`. Player Listings and My Listings reserve an aligned row for the preference controls and Collection button. At narrower tile widths the seller and full price sit above the action buttons.
+
+All 31 focused tests, syntax checks and the Wrangler dry build passed. Chromium verified matching tile geometry at nine viewport widths from 320 to 2560 pixels, including delayed owner counts, long titles and prices up to one million credits. The live Shop and health returned 200, and the published stylesheet matched the build.
+
 ## Independent mining shifts for duplicate copies
 
 Runtime `e1b1de8` is live on Gacha Worker `e3016c67-7cfc-45bc-bc99-cfcda0c41923`. Primary, enhanced and loose copies can work together, each with its own level, fatigue, credits and recall action. Auto-assign ranks every eligible copy by its projected 12-hour earnings. Existing shifts migrate to the primary copy with their saved roll progress. Sales, listings, pack sales and refinement settle outgoing copies, and working copies retain their shift through promotion or enhancement.
