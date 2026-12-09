@@ -60,7 +60,7 @@ import { loadOnce, loadStylesheet } from "./route-resources.js";
 import { loadQuizTitleDisplay, quizAnimeTitle } from "./quiz-title-display.js";
 import { pageErrorHTML } from "./page-error.js";
 import { createTradesUI } from "./trades-ui.js?v=song-length";
-import { createShowcaseEditor } from "./showcase-order.js";
+import { createShowcaseEditor } from "./showcase-order.js?v=compact-showcase";
 import {
   createWishlistEditor,
   createCollectionEditor,

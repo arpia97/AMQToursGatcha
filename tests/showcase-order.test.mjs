@@ -86,6 +86,7 @@ test("editor escapes card names, labels keyboard controls and enables saving onl
   assert.match(editor.render(), /data-showcase-handle="a"/);
   assert.doesNotMatch(editor.render(), /dialog|showcase-move/);
   assert.match(editor.render(), /has-card-level/);
+  assert.doesNotMatch(editor.render(), /data-action="showcase-page"/);
   editor.move("a", 1);
   assert.doesNotMatch(
     editor.render(),
@@ -161,6 +162,7 @@ test("Inline Showcase and Wishlist editors preserve all pages, support drops/glo
       24,
     );
     assert.doesNotMatch(editor.render(), /modal|dialog/);
+    assert.match(editor.render(), new RegExp('data-action="' + mode + '-page"'));
     editor.drop("w0", "w2", true);
     assert.deepEqual(editor.cards().slice(0, 3), ["w1", "w2", "w0"]);
     editor.move("w0", 29, true);

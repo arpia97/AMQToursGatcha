@@ -125,7 +125,7 @@ export function createShowcaseEditor(helpers, { mode = "showcase" } = {}) {
       changed = order.some((id, i) => id !== original[i]),
       visible = visibleOrder(),
       offset = (page - 1) * CARD_ORDER_PAGE_SIZE;
-    const pager = () => pagination(page,{pages:pages(),action:mode+'-page'});
+    const pager = mode === "showcase" && pages() === 1 ? "" : pagination(page,{pages:pages(),action:mode+'-page'});
     const sorts = reverseCardSortOptions([
       ["custom", "Custom Order"],
       ["rarity", "Rarity · Highest First"],
@@ -188,38 +188,19 @@ export function createShowcaseEditor(helpers, { mode = "showcase" } = {}) {
       const selector=itemKinds.map(([id,label])=>`<button type="button" class="tab ${id===kind?'active':''}" data-action="collection-arrange-kind" data-kind="${id}">${label}</button>`).join('');
       return '<section class="profile-card-panel"><div class="tabs">'+selector+'</div>'+songPanel('collection',owner,e)+'</section>';
     }
+    const actions = `<div class="wishlist-arrange-actions"><button type="button" class="button secondary" data-action="${mode}-cancel">Cancel</button><button type="submit" class="button mint" ${changed ? "" : "disabled"}>Save</button></div>`;
+    const sortControl = `<label class="wishlist-inline-sort">Sort By<select id="${mode}-sort">${sorts.map(([value, label]) =>
+      `<option value="${value}" ${sort === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>`;
+    const helpText = mode === "showcase"
+      ? "Drag a handle, use its arrow keys, or enter a position." + (pages() > 1 ? " Drop on a page number to move between pages." : "")
+      : "Drag cards into place. Drop on a page button to move between pages. Use arrow keys on a handle, or set a position directly.";
+    const dragHelp = `<p class="form-hint" id="${mode}-drag-help">${helpText}</p>`;
+    const header = mode === "showcase"
+      ? `<header class="showcase-arrange-toolbar"><h2>${title}</h2>${sortControl}${actions}</header>${dragHelp}`
+      : `<div class="section-head"><h2>${title}</h2>${actions}</div>${dragHelp}${filterControls}${sortControl}`;
     return (
-      '<section class="profile-card-panel ' +
-      mode +
-      '-arrange-panel"><form id="' +
-      mode +
-      '-order-form"><div class="section-head"><h2>' +
-      title +
-      '</h2><div class="wishlist-arrange-actions"><button type="button" class="button secondary" data-action="' +
-      mode +
-      '-cancel">Cancel</button><button type="submit" class="button mint" ' +
-      (!changed ? "disabled" : "") +
-      '>Save</button></div></div><p class="form-hint" id="' +
-      mode +
-      '-drag-help">Drag cards into place. Drop on a page button to move between pages. Use arrow keys on a handle, or set a position directly.</p>' +
-      filterControls +
-      '<label class="wishlist-inline-sort">Sort By<select id="' +
-      mode +
-      '-sort">' +
-      sorts
-        .map(
-          ([value, label]) =>
-            '<option value="' +
-            value +
-            '" ' +
-            (sort === value ? "selected" : "") +
-            ">" +
-            label +
-            "</option>",
-        )
-        .join("") +
-      '</select></label><div class="form-error" role="alert"></div>' +
-      pager() +
+      `<section class="profile-card-panel ${mode}-arrange-panel"><form id="${mode}-order-form">${header}<div class="form-error" role="alert"></div>` +
+      pager +
       (visible.length
         ? '<div class="card-grid wishlist-sort-grid ' +
           mode +
@@ -276,7 +257,7 @@ export function createShowcaseEditor(helpers, { mode = "showcase" } = {}) {
             .join("") +
           "</div>"
         : '<p class="notice">No matching cards in your collection.</p>') +
-      pager() +
+      pager +
       '</form><span id="' +
       mode +
       '-arrange-status" class="card-order-status" role="status"></span></section>'
