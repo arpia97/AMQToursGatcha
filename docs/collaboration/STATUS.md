@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## GAMBLING NYASUAL rewards
+
+Runtime `b34e831` is live on Worker `f6ee9837-9ddf-4769-9fae-ac25589cf2ed`. Pick’em 317 pays 137 participation credits to a losing vote when the winner is declared. The public result endpoint confirmed the amount while awaiting a winner. Tests verified both one-off rewards, standard payouts and duplicate-settlement behavior.
+
+The separate authorized tour batch posted 41,274 net credits to 16 accounts. The transaction produced one persistent receipt, 34 categorized ledger entries and matching tour activity records. Live totals matched the reviewed plan for every account. The one-time payout code was removed after verification. All 816 tests, syntax checks and the Worker dry run passed.
+
 ## Random draws and quiz record dates
 
 Runtime `9df2ead` deployed on Worker `fc110958-48a1-4726-bd80-9f08cecaa571`. Production song selection, quiz draws and roulette use shared Web Crypto helpers for unbiased bounded picks. Mode-specific weighting, filters and limits still determine which songs are eligible. Profile Quiz shows sortable KST achievement dates for current #1 scores. Public API verification returned stored achievement times after the actor update. Chromium checks covered sorting and narrow layouts. The full suite, syntax check, Worker dry run and live asset comparisons passed.
