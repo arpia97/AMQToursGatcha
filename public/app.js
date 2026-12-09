@@ -36,7 +36,7 @@ import {
   cardRoleTag,
   installCardSurfaces,
   syncCardFlags,
-} from "./card-surface.js";
+} from "./card-surface.js?v=collection-copies";
 import { cardFrameClass, cardAura } from "./card-frames.js";
 import {
   MAX_CARD_LEVEL,
@@ -118,8 +118,8 @@ import {
   rarityClass,
   popularityLabel,
   collectionView,
-  collectionPage,
-} from "./card-display.js";
+  collectionCopyPage,
+} from "./card-display.js?v=collection-copies";
 const $ = (s) => document.querySelector(s);
 const cardSurfaces = installCardSurfaces(document);
 installQuantityInputs(document);
@@ -733,36 +733,42 @@ function ownedCardPreferences(c, item, includeShowcase = false) {
     favorite: cardFavoriteFlag(state, c.id),
   }, escape);
 }
-function ownedCardActions(c, item) {
-  const id = escape(c.id), target = enhancementTarget(item);
+function ownedCardActions(c, item, copy) {
+  const id = escape(c.id);
+  const currentTarget = enhancementTarget(item);
+  const variant = copy?.variant;
+  const primary = !copy || variant === "card";
+  const target = !copy || variant === (currentTarget?.copy || "card") ||
+    (copy.firstSpare && currentTarget?.copy === "new") ? currentTarget : null;
   const cost = target && enhancementCost(target.level);
   const next = target && levelLabel(target.level + 1);
   const copies = item.enhancedCopies || [];
   const maxCount = Number(item.level === MAX_CARD_LEVEL) + copies.filter(copy => copy.level === MAX_CARD_LEVEL).length;
   const canEnhance = target && (target.available >= cost || mergeMaterials(item,target).length > 0);
   const copyInfo = target?.copy ? `Copy ${target.number} · ${levelLabel(target.level)}` : '';
-  const info = [maxCount ? `${maxCount} MAX` : '',copyInfo].filter(Boolean).join(' · ');
-  const label = !target ? 'MAX' : (target.copy ? 'Enhance copy ' + target.number : 'Enhance') + ' → ' + next;
+  const info = copy?.owned > 1 ? `Copy ${copy.position} of ${copy.owned}` : [maxCount ? `${maxCount} MAX` : '',copyInfo].filter(Boolean).join(' · ');
+  const label = !target ? ((copy?.level ?? item.level) === MAX_CARD_LEVEL ? 'MAX' : 'Enhance') : (target.copy ? 'Enhance copy ' + target.number : 'Enhance') + ' → ' + next;
   const showcased = state.showcase?.includes(c.id) ?? false;
-  return `<div class="card-copy-info"><span>${target?.available ?? (item.copies-1)} Extra Copies</span><span>${info || cost + " to Enhance"}</span></div>
+  return `<div class="card-copy-info"><span>${target?.available ?? (item.copies-1)} Extra Copies</span><span>${info || (cost ? cost + " to Enhance" : "")}</span></div>
     <div class="card-action-grid owned-card-grid">
       <button class="bid-button" data-action="enhance" data-id="${id}" data-level="${target?.level ?? item.level}" ${target?.copy ? `data-copy="${escape(target.copy)}"` : ""} ${canEnhance ? "" : "disabled"}>${label}</button>
-      <button class="text-button" data-action="set-avatar" data-id="${id}" aria-pressed="${state.me?.avatar_card === c.id}">Profile Pic</button>
-      <button type="button" class="text-button" data-action="showcase-toggle" data-id="${id}" aria-pressed="${showcased}">Showcase</button>
-      <button class="text-button" data-action="sell-card" data-id="${id}" ${item.protected ? "disabled" : ""}>List Card ↗</button>
-      <button class="text-button" data-action="portrait-gallery" data-id="${id}">Images</button>
+      ${primary ? `<button class="text-button" data-action="set-avatar" data-id="${id}" aria-pressed="${state.me?.avatar_card === c.id}">Profile Pic</button>
+      <button type="button" class="text-button" data-action="showcase-toggle" data-id="${id}" aria-pressed="${showcased}">Showcase</button>` : ""}
+      <button class="text-button" data-action="sell-card" data-id="${id}" ${variant ? `data-variant="${escape(variant)}"` : ""} ${item.protected ? "disabled" : ""}>List Card ↗</button>
+      ${primary ? `<button class="text-button" data-action="portrait-gallery" data-id="${id}">Images</button>` : ""}
       ${collectorsButton(c, escape)}
     </div>${ownedCardPreferences(c, item)}`;
 }
-function cardHTML(c, a = null, item = null, extraActions = "", { packResult = false } = {}) {
-  if(item?.portrait)c={...c,primaryImage:c.image,image:item.portrait};
+function cardHTML(c, a = null, item = null, extraActions = "", { packResult = false, copy } = {}) {
+  const shown = copy || item;
+  if(shown?.portrait)c={...c,primaryImage:c.image,image:shown.portrait};
   const mine = a?.winner === state.me?.id,
     selling = a?.seller === state.me?.id,
-    level = item?.level || a?.level;
+    level = shown?.level || a?.level;
   const auction = a
     ? `${a.seller || a.rolling ? `<p class="form-hint user-auction-timer">${countdown(a.ends, "Ends in ", true, "Ended", true)}</p>` : ""}<p class="form-hint">${a.seller ? 'By <a href="' + profileURL(a.seller) + '">' + escape(a.seller_name || a.seller) + "</a> " + roleBadge(state.roles?.[a.seller]) + (a.starts ? " · Listed " + escape(new Date(a.starts).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"})) : "") : "Community auction"}</p><div class="bid-label"><span>${a.bid ? "Highest bid" : "Opening bid"}</span></div><div class="card-price"><span class="coin">✦</span> ${number(a.bid || a.reserve || 1)} <span class="subtext">credits</span></div>${a.winner && a.bid ? `<p class="form-hint auction-leader">Highest bidder: <a href="${profileURL(a.winner)}">${escape(a.winner_name || a.winner)}</a> ${roleBadge(state.roles?.[a.winner])}${mine ? " · You" : ""}</p>` : '<p class="form-hint auction-leader">No bids yet</p>'}${selling ? `<p class="form-hint">Your listing</p>${!a.bid ? btn("Withdraw listing", "cancel-listing", `data-id="${a.id}" data-venue="auction"`, "secondary") : ""}` : btn(a.ends <= state.now ? "Claim your card" : mine ? "↑ Your bid leads" : "Place a bid ↗", a.ends <= state.now ? "claim" : "bid", `data-id="${a.id}"`, "secondary")}${a.buyout && !selling && a.ends > state.now ? btn("Buyout · ✦ " + number(a.buyout), "buyout", `data-id="${a.id}"`, "mint") : ""}`
     : "";
-  const owned = item && !item.preview ? ownedCardActions(c, item) : "";
+  const owned = item && !item.preview ? ownedCardActions(c, item, copy) : "";
   const actions =
     auction +
     owned +
@@ -780,8 +786,9 @@ function cardHTML(c, a = null, item = null, extraActions = "", { packResult = fa
     {
       level: level || 1,
       showLevel: !!level,
-      unlockedImages: item?.unlockedImages,
-      mineStatus: a?.mineStatus ?? item?.mineStatus,
+      unlockedImages: shown?.unlockedImages,
+      mineStatus: a?.mineStatus ?? shown?.mineStatus,
+      copy,
       ...(item?.ownerFlags || cardFlags(c)),
       forTrade: !!(item?.ownerFlags?.forTrade ?? item?.for_trade ?? cardFlags(c).forTrade),
       protectedCard: !!(item?.ownerFlags?.protectedCard ?? item?.protected ?? cardFlags(c).protectedCard),
@@ -1096,9 +1103,7 @@ const collectionDrag = installCardOrderDrag(document, collectionEditor, {
   capture: "#main",
   canEdit: () => !busy,
   changed(card) {
-    if (page() === "collection")
-      ui.collectionPage = collectionEditor.currentPage();
-    else ui.profileCardsPage = collectionEditor.currentPage();
+    if (page() !== "collection") ui.profileCardsPage = collectionEditor.currentPage();
     const scroll = window.scrollY;
     render();
     window.scrollTo(0, scroll);
@@ -1570,12 +1575,12 @@ function collection() {
   const items = songs ? [] : collectionView(state.inventory, cardBy, {
     kind: tab,
     query: search,
-    sort: ui.collectionSort,
+    sort: ["level", "level-low"].includes(ui.collectionSort) ? "name" : ui.collectionSort,
     ...ui.collectionFilters,
     strict: strictCards("collection"),
     favoriteIds: favoritesOnly("collection") ? new Set(state.cardFavorites || []) : null,
   });
-  const collectionData = songs ? null : collectionPage(items, ui.collectionPage);
+  const collectionData = songs ? null : collectionCopyPage(items, ui.collectionPage, ui.collectionSort);
   if (collectionData) ui.collectionPage = collectionData.page;
   const header = profileTabs("collection") +
     intro(
@@ -1601,7 +1606,7 @@ function collection() {
   return header + toolbar + (
     (state.me
       ? items.length
-        ? `<div class="card-grid collection-card-grid">${collectionData.items.map((i) => cardHTML(i.c, null, i)).join("")}</div>`
+        ? `<div class="card-grid collection-card-grid">${collectionData.items.map(({item, copy}) => cardHTML(item.c, null, item, "", {copy})).join("")}</div>`
         : empty(
             "No Matching Cards in Your Collection.",
             "Try another search or clear the rarity and role filters.",
@@ -4025,7 +4030,7 @@ async function handleFeatureClick(a, t) {
       collectionEditor.open(
         { id: state.me.id, collection: data.collection },
         state.me.id,
-        page() === "collection" ? ui.collectionPage : ui.profileCardsPage,
+        page() === "collection" ? 1 : ui.profileCardsPage,
       );
       if (page() === "collection") {
         if (!ui.animeData) {
@@ -4064,9 +4069,7 @@ async function handleFeatureClick(a, t) {
     }
     if (a === "collection-page") {
       collectionEditor.setPage(Number(t.dataset.page));
-      if (page() === "collection")
-        ui.collectionPage = collectionEditor.currentPage();
-      else ui.profileCardsPage = collectionEditor.currentPage();
+      if (page() !== "collection") ui.profileCardsPage = collectionEditor.currentPage();
       render();
       return true;
     }
@@ -4374,7 +4377,7 @@ async function handleFeatureClick(a, t) {
       return true;
     }
     if (a === "sell-card") {
-      listingForm(t.dataset.id, "shop", undefined, packDialog.forItem(t));
+      listingForm(t.dataset.id, "shop", t.dataset.variant, packDialog.forItem(t));
       return true;
     }
     if (a === "pin-anime") {
@@ -4426,6 +4429,12 @@ function listingForm(id, venue = "shop", variant, show = modal) {
       "This card is protected. Unprotect it before listing or selling.",
       true,
     );
+    return;
+  }
+  if (variant && variant !== "card" && (variant === "extra"
+    ? item.copies <= 1
+    : !item.enhancedCopies?.some(copy => copy.id === variant))) {
+    toast("This copy is no longer in your collection.", true);
     return;
   }
   show(

@@ -23,11 +23,15 @@ export function cardSurface(c, options, h) {
     details = "",
     meta = "",
     className = "",
+    copy,
     protectedCard = flags.protectedCard || false,
     wishlisted = flags.wishlisted || false,
     forTrade = flags.forTrade || false,
   } = options;
   const interactive = !!actions;
+  const instance = copy ? ` data-card-instance="${e(copy.instance)}"` : "";
+  const copyCount = copy?.owned > 1 ? `<span class="card-owned-count">${copy.owned.toLocaleString()} copies owned</span>` : "";
+  const actionLabel = `Card Actions for ${c.name}${copy?.owned > 1 ? ` · copy ${copy.position} of ${copy.owned}` : ""}`;
   const identity = `<div class="card-name" title="${e(c.name)}">${e(c.name)}</div><div class="card-series" title="${e(series(c))}">${e(series(c))}</div>`;
   const icons =
     protectedCard || wishlisted || forTrade
@@ -47,7 +51,7 @@ export function cardSurface(c, options, h) {
   const badges = mineStatus
     ? `<div class="collection-card-badges">${gradeBadge(c)}<div class="collection-card-labels">${roleTag}<strong class="mine-status collection-mine-status" data-mood="${e(mineStatus)}" aria-label="Mine condition: ${e(mineStatus)}">${e(mineStatus)}</strong></div></div>`
     : gradeBadge(c) + roleTag;
-  return `<article class="collect-card card-surface tier-${rarityClass(c.rarity)} ${cardFrameClass(level)} ${className} ${showLevel ? "has-card-level" : ""}" data-card-surface="${e(c.id)}" ${interactive ? 'data-card-interactive tabindex="0" aria-label="Card Actions for ' + e(c.name) + '"' : ""}><div class="card-surface-stage"><div class="portrait">${image(c)}${badges}${showLevel ? `<span class="level-tag">${levelLabel(level)}</span>` : ""}</div><div class="card-front">${identity}${Object.hasOwn(c,'alternatives')?`<small class="portrait-count">${Number.isInteger(options.unlockedImages)?options.unlockedImages+' unlocked · ':''}${c.alternatives==null?`<gallery-count data-card="${e(c.id)}" data-primary="${e(c.primaryImage||c.image||'')}">Images · pending</gallery-count>`:c.alternatives+' alternate image'+(c.alternatives===1?'':'s')}</small>`:''}${meta ? `<div class="card-front-meta">${meta}</div>` : ""}</div>${interactive ? `<div class="card-back" inert><div class="card-body">${details}<div class="card-action-content">${actions}</div></div></div>` : ""}${icons}</div>${cardAura(level)}</article>`;
+  return `<article class="collect-card card-surface tier-${rarityClass(c.rarity)} ${cardFrameClass(level)} ${className} ${showLevel ? "has-card-level" : ""}" data-card-surface="${e(c.id)}"${instance} ${interactive ? 'data-card-interactive tabindex="0" aria-label="' + e(actionLabel) + '"' : ""}><div class="card-surface-stage"><div class="portrait">${image(c)}${badges}${showLevel ? `<span class="level-tag">${levelLabel(level)}</span>` : ""}</div><div class="card-front">${copyCount}${identity}${Object.hasOwn(c,'alternatives')?`<small class="portrait-count">${Number.isInteger(options.unlockedImages)?options.unlockedImages+' unlocked · ':''}${c.alternatives==null?`<gallery-count data-card="${e(c.id)}" data-primary="${e(c.primaryImage||c.image||'')}">Images · pending</gallery-count>`:c.alternatives+' alternate image'+(c.alternatives===1?'':'s')}</small>`:''}${meta ? `<div class="card-front-meta">${meta}</div>` : ""}</div>${interactive ? `<div class="card-back" inert><div class="card-body">${details}<div class="card-action-content">${actions}</div></div></div>` : ""}${icons}</div>${cardAura(level)}</article>`;
 }
 
 // Hover/focus and touch share the same presentation. A first tap can only
@@ -174,6 +178,7 @@ export function installCardSurfaces(root) {
         ...container.querySelectorAll("[data-card-interactive].is-revealed"),
       ].map((card) => ({
         id: card.dataset.cardSurface,
+        instance: card.dataset.cardInstance,
         ...stateFor(card),
         action: card.contains(root.activeElement)
           ? root.activeElement?.dataset.action
@@ -184,7 +189,7 @@ export function installCardSurfaces(root) {
       for (const value of saved) {
         const card = [
           ...container.querySelectorAll("[data-card-interactive]"),
-        ].find((c) => c.dataset.cardSurface === value.id);
+        ].find((c) => c.dataset.cardSurface === value.id && c.dataset.cardInstance === value.instance);
         if (!card) continue;
         states.set(card, { ...value });
         update(card);

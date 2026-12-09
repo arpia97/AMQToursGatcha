@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { collectionView, collectionPage } from "../public/card-display.js";
+import { collectionView, collectionPage, collectionCopyPage } from "../public/card-display.js";
 import { createPinnedAnimeEditor } from "../public/pinned-anime-order.js";
 
 test("collection combines rarity, character role, bilingual search and independent inventory sorts", () => {
@@ -81,6 +81,27 @@ test("collection pages are bounded without omissions, and clamp after filtering 
   assert.equal(collectionPage(items.slice(0, 2), 4).page, 1);
   assert.equal(collectionPage([], 500).page, 1);
   assert.deepEqual(collectionPage([], 1).items, []);
+});
+
+test("collection copy tiles preserve their level, artwork and total across page boundaries", () => {
+  const groups = [
+    {card:"hero",level:6,copies:3,portrait:"primary.jpg",mineStatus:"Tired",enhancedCopies:[{id:"copy:two",level:3,portrait:"alternate.jpg"}]},
+    {card:"other",level:2,copies:1},
+  ];
+  const first = collectionCopyPage(groups, 1, "", 3);
+  const second = collectionCopyPage(groups, 2, "", 3);
+  assert.equal(first.total, 5);
+  assert.deepEqual(first.items.map(({copy})=>[copy.position,copy.level,copy.variant,copy.owned]), [
+    [1,6,"card",4], [2,3,"copy:two",4], [3,1,"extra",4],
+  ]);
+  assert.deepEqual(second.items.map(({item,copy})=>[item.card,copy.instance,copy.owned]), [
+    ["hero","extra:2",4], ["other","card",1],
+  ]);
+  assert.deepEqual(first.items.map(({copy})=>[copy.portrait,copy.mineStatus]), [
+    ["primary.jpg","Tired"], ["alternate.jpg",undefined], [undefined,undefined],
+  ]);
+  assert.deepEqual(collectionCopyPage(groups, 1, "level-low").items.map(({copy})=>copy.level), [1,1,2,3,6]);
+  assert.equal(collectionCopyPage([{card:"many",level:1,copies:1000000}], 25000).items.length, 40);
 });
 
 test("pinned anime editor manages ordering, drag handles, rank inputs, dirty states and reset", () => {

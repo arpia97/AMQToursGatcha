@@ -139,18 +139,52 @@ export function collectionView(
     });
 }
 
+function collectionBounds(total, requested, limit) {
+  const pages = Math.max(1, Math.ceil(total / limit));
+  const page = Math.min(pages, Math.max(1, Number.isSafeInteger(requested) ? requested : 1));
+  return {page, total, hasMore:page < pages};
+}
+
 export function collectionPage(items, requested = 1, limit = 40) {
-  const pages = Math.max(1, Math.ceil(items.length / limit));
-  const page = Math.min(
-    pages,
-    Math.max(1, Number.isSafeInteger(requested) ? requested : 1),
-  );
-  return {
-    items: items.slice((page - 1) * limit, page * limit),
-    page,
-    total: items.length,
-    hasMore: page < pages,
-  };
+  const bounds = collectionBounds(items.length, requested, limit);
+  return {...bounds, items:items.slice((bounds.page - 1) * limit, bounds.page * limit)};
+}
+
+export function collectionCopyPage(items, requested = 1, sort = "", limit = 40) {
+  const groups = [];
+  let total = 0;
+  for (const item of items) {
+    const extras = Math.max(0, item.copies - 1);
+    const enhanced = item.enhancedCopies || [];
+    const owned = 1 + enhanced.length + extras;
+    const add = (copy, variant, position, count = 1) =>
+      groups.push({item, copy:{...copy, variant, position, owned}, count});
+    add({level:item.level, portrait:item.portrait, unlockedImages:item.unlockedImages, mineStatus:item.mineStatus}, "card", 1);
+    enhanced.forEach((copy, index) => add(copy, copy.id, index + 2));
+    if (extras) add({level:1}, "extra", enhanced.length + 2, extras);
+    total += owned;
+  }
+  if (sort === "level" || sort === "level-low") {
+    const direction = sort === "level-low" ? 1 : -1;
+    groups.sort((a, b) => (a.copy.level - b.copy.level) * direction);
+  }
+
+  // Only materialize the requested page. Even a very large spare pile stays one group.
+  const bounds = collectionBounds(total, requested, limit);
+  const first = (bounds.page - 1) * limit;
+  const end = first + limit;
+  let offset = 0;
+  const tiles = [];
+  for (const {item, copy, count} of groups) {
+    for (let i = Math.max(0, first - offset); i < Math.min(count, end - offset); i++) {
+      const position = copy.position + i;
+      const instance = copy.variant === "extra" ? "extra:" + (i + 1) : copy.variant;
+      tiles.push({item, copy:{...copy, position, instance, firstSpare:copy.variant === "extra" && i === 0}});
+    }
+    offset += count;
+    if (offset >= end) break;
+  }
+  return {...bounds, items:tiles};
 }
 export function animeProgressComparator(a, b) {
   return (
