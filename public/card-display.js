@@ -179,7 +179,8 @@ export function collectionCopyPage(items, requested = 1, sort = "", limit = 40) 
     for (let i = Math.max(0, first - offset); i < Math.min(count, end - offset); i++) {
       const position = copy.position + i;
       const instance = copy.variant === "extra" ? "extra:" + (i + 1) : copy.variant;
-      tiles.push({item, copy:{...copy, position, instance, firstSpare:copy.variant === "extra" && i === 0}});
+      const mineStatus=copy.variant === "extra" ? item.spareMineStatus?.[instance] : copy.mineStatus;
+      tiles.push({item, copy:{...copy, position, instance, mineStatus, lastSpare:copy.variant === "extra" && i === count-1}});
     }
     offset += count;
     if (offset >= end) break;

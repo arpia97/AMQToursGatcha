@@ -3,7 +3,8 @@ import {lockSongListing,releaseSongListing,listedSongNotice,checkSongBuyer} from
 import {findEnhancedCopy,saveEnhancedCopy} from './enhanced-copies.js';
 import {receiveArtwork} from './card-gallery.js';
 import {transferCardState} from './transfer-card-state.js';
-import {addListingMineStatus,receiveMineCard,takeMineBase} from './credit-mine.js';
+import {addListingMineStatus,cardWear,promoteMineCopy,receiveMineCard,settleRemovedMineCopy,takeMineBase} from './credit-mine.js';
+import {spareMineCopy} from '../public/mine-copies.js';
 import { cardMatcher } from "../public/search.js";
 import { MARKET_SORTS, sortMarketItems } from "../public/market-sort.js";
 import { cardInvestment, MAX_CARD_LEVEL } from "../public/card-values.js";
@@ -473,6 +474,7 @@ export class Economy {
       );
     if (typeof variant === 'string' && variant.startsWith('copy:')) {
       const copy = findEnhancedCopy(e,player,id,variant);
+      settleRemovedMineCopy(e,player,id,variant);
       e.run('DELETE FROM enhanced_copies WHERE player=? AND card=? AND id=?',player,id,variant);
       return copy.level;
     }
@@ -480,6 +482,7 @@ export class Economy {
       fail("Choose an extra copy or the enhanced card.");
     if (variant === "extra") {
       if (item.copies < 2) fail("No extra copy is available.");
+      settleRemovedMineCopy(e,player,id,spareMineCopy(item.copies-1));
       e.run(
         "UPDATE inventory SET copies=copies-1 WHERE player=? AND card=?",
         player,
@@ -498,10 +501,10 @@ export class Economy {
       // Passing through level one clears artwork belonging to the outgoing base.
       e.run('UPDATE inventory SET level=1 WHERE player=? AND card=?',player,id);
       e.run('UPDATE inventory SET level=? WHERE player=? AND card=?',replacement.level,player,id);
+      promoteMineCopy(e,player,id,replacement.id,cardWear(e,player,id,replacement.id,item.copies));
       e.run('DELETE FROM enhanced_copies WHERE player=? AND card=? AND id=?',player,id,replacement.id);
       e.cardTitles.resetUpgrade(player,id);
       if (replacement.level<MAX_CARD_LEVEL && replacement.spent) e.cardTitles.recordUpgrade(player,id,replacement.spent);
-      receiveMineCard(e,player,id,null,replacement.level,JSON.parse(replacement.artwork || '{}').wear);
       receiveArtwork(e,player,id,replacement.artwork,false);
       return item.level;
     }

@@ -1426,7 +1426,7 @@ export class Engine {
         )
       : [];
     withEnhancedCopies(this,id,inventory);
-    addCollectionMineStatus(this,id,inventory);
+    addCollectionMineStatus(this,id,inventory,true);
     const ranks = includeRanks ? this.all(
       "SELECT id,COALESCE(display_name,name) AS name,earned,avatar_card,avatar_crop FROM players WHERE earned>0 AND COALESCE(private_balance,0)=0 ORDER BY earned DESC,name COLLATE NOCASE,id LIMIT 100",
     ) : [];

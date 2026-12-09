@@ -6,7 +6,9 @@ import {cardWear} from './credit-mine.js';
 export function transferCardState(e,player,card,variant,copies){
   if (typeof variant === 'string' && variant.startsWith('copy:')) {
     const copy = findEnhancedCopy(e,player,card,variant);
-    return JSON.stringify({...JSON.parse(copy.artwork || '{"images":[]}'),separate:true,upgrader:player,spent:copy.spent});
+    const debt=cardWear(e,player,card,variant);
+    return JSON.stringify({...JSON.parse(copy.artwork || '{"images":[]}'),
+      wear:debt?{debt,at:e.now()}:undefined,separate:true,upgrader:player,spent:copy.spent});
   }
   let art=cardArtwork(e,player,card,variant);
   if(variant==='card' && e.one('SELECT 1 FROM enhanced_copies WHERE player=? AND card=? LIMIT 1',player,card))

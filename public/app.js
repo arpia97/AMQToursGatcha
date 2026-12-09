@@ -8,7 +8,7 @@ import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=song-length';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-length';
 import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-length';
-import {mountCreditMine} from './credit-mine-ui.js?v=auto-collect-removal';
+import {mountCreditMine} from './credit-mine-ui.js?v=copy-shifts';
 import {createMusicUI} from './music-ui.js?v=song-length';
 import {installSongPreviews} from './song-tiles.js?v=song-length';
 import { applyMarketNotice } from "./market-notice-link.js";
@@ -119,7 +119,7 @@ import {
   popularityLabel,
   collectionView,
   collectionCopyPage,
-} from "./card-display.js?v=collection-copies";
+} from "./card-display.js?v=copy-shifts";
 const $ = (s) => document.querySelector(s);
 const cardSurfaces = installCardSurfaces(document);
 installQuantityInputs(document);
@@ -739,7 +739,7 @@ function ownedCardActions(c, item, copy) {
   const variant = copy?.variant;
   const primary = !copy || variant === "card";
   const target = !copy || variant === (currentTarget?.copy || "card") ||
-    (copy.firstSpare && currentTarget?.copy === "new") ? currentTarget : null;
+    (copy.lastSpare && currentTarget?.copy === "new") ? currentTarget : null;
   const cost = target && enhancementCost(target.level);
   const next = target && levelLabel(target.level + 1);
   const copies = item.enhancedCopies || [];

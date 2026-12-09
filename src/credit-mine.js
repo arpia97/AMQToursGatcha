@@ -1,5 +1,6 @@
 import {fail,text,randomInt} from './engine.js';
 import {cardInvestment} from '../public/card-values.js';
+import {mineCopyAt,mineCopyConditions,mineCopyGroups,spareMineCopy,spareMineSlot} from '../public/mine-copies.js';
 
 const HOUR=3600000, STEP=1000, LEGACY_STEP=300000, OPEN=Number.MAX_SAFE_INTEGER;
 const WORK_PER_FATIGUE=2*HOUR, REST_PER_FATIGUE=10*HOUR;
@@ -38,7 +39,7 @@ function store(e,player,card,slot,debt,at=e.now()){
   if(debt>0)e.run('INSERT OR REPLACE INTO mine_wear(player,card,slot,debt,at) VALUES(?,?,?,?,?)',player,card,slot,debt,at);
   else e.run('DELETE FROM mine_wear WHERE player=? AND card=? AND slot=?',player,card,slot);
 }
-const active=(e,player,card)=>e.one('SELECT * FROM mine_shifts WHERE player=? AND card=? AND ends=? AND retired=0',player,card,OPEN);
+const active=(e,player,card,copy='card')=>e.one('SELECT * FROM mine_shifts WHERE player=? AND card=? AND copy=? AND ends=? AND retired=0',player,card,copy,OPEN);
 const debtAt=(row,now,workPerFatigue=WORK_PER_FATIGUE)=>Math.min(fatigueCapacity(row.level),row.debt+Math.max(0,Math.min(row.ends,now)-row.segment)/workPerFatigue);
 // Tick cadence remains tied to the original assignment across enhancements.
 function schedule(row,step=STEP,workPerFatigue=WORK_PER_FATIGUE){
@@ -73,7 +74,7 @@ function legacyEarned(e,row,now,{anchor,ramp,step}=schedule(row),floorChance=OLD
     const tail=row.tail?JSON.parse(row.tail):{next:ramp+gap(e,floorChance),hits:0};
     if(!row.tail||tail.next<=tick){
       while(tail.next<=tick){tail.hits++;tail.next+=gap(e,floorChance);}
-      e.run('UPDATE mine_shifts SET tail=? WHERE player=? AND card=?',JSON.stringify(tail),row.player,row.card);
+      e.run('UPDATE mine_shifts SET tail=? WHERE player=? AND card=? AND copy=?',JSON.stringify(tail),row.player,row.card,row.copy);
     }
     hits+=tail.hits;
   }
@@ -82,8 +83,8 @@ function legacyEarned(e,row,now,{anchor,ramp,step}=schedule(row),floorChance=OLD
 function startLegacySegment(e,row,at,level,debt,bank,prize){
   Object.assign(row,{level,debt,segment:at,bank,prize,roll_ms:STEP,tail:null,claimed:0});
   row.hits=row.ends<=at?'[]':legacyDrawRamp(e,row);
-  e.run('UPDATE mine_shifts SET segment=?,level=?,debt=?,bank=?,prize=?,hits=?,roll_ms=?,tail=NULL,claimed=0 WHERE player=? AND card=?',
-    at,level,debt,bank,prize,row.hits,STEP,row.player,row.card);
+  e.run('UPDATE mine_shifts SET segment=?,level=?,debt=?,bank=?,prize=?,hits=?,roll_ms=?,tail=NULL,claimed=0 WHERE player=? AND card=? AND copy=?',
+    at,level,debt,bank,prize,row.hits,STEP,row.player,row.card,row.copy);
 }
 // Draw random values in batches for long offline shifts. Only the hit count and
 // the next successful second are stored, regardless of the length of the shift.
@@ -117,14 +118,14 @@ function earned(e,row,now){
     cursor??={hits:0,next:nextFind(0)};
     while(cursor.next<=tick){cursor.hits++;cursor.next=nextFind(cursor.next);}
     row.tail=JSON.stringify(cursor);
-    e.run('UPDATE mine_shifts SET tail=? WHERE player=? AND card=?',row.tail,row.player,row.card);
+    e.run('UPDATE mine_shifts SET tail=? WHERE player=? AND card=? AND copy=?',row.tail,row.player,row.card,row.copy);
   }
   return {hits:cursor.hits,available:row.bank+(cursor.hits-row.claimed)*CREDITS_PER_FIND};
 }
 function startCreditSegment(e,row,at,level,debt,bank,chance){
   Object.assign(row,{level,debt,segment:at,bank,prize:CREDITS_PER_FIND,rested_chance:chance,hits:'[]',tail:null,claimed:0});
-  e.run("UPDATE mine_shifts SET segment=?,level=?,debt=?,bank=?,prize=?,rested_chance=?,hits='[]',tail=NULL,claimed=0 WHERE player=? AND card=?",
-    at,level,debt,bank,CREDITS_PER_FIND,chance,row.player,row.card);
+  e.run("UPDATE mine_shifts SET segment=?,level=?,debt=?,bank=?,prize=?,rested_chance=?,hits='[]',tail=NULL,claimed=0 WHERE player=? AND card=? AND copy=?",
+    at,level,debt,bank,CREDITS_PER_FIND,chance,row.player,row.card,row.copy);
 }
 function prepareShift(e,row,now){
   if(row.rested_chance)return;
@@ -139,11 +140,13 @@ function prepareShift(e,row,now){
 }
 export function installMine(e){
   e.run(`CREATE TABLE IF NOT EXISTS mine_shifts(
-    player TEXT NOT NULL,card TEXT NOT NULL,start INTEGER NOT NULL,ends INTEGER NOT NULL,
+    player TEXT NOT NULL,card TEXT NOT NULL,copy TEXT NOT NULL DEFAULT 'card',start INTEGER NOT NULL,ends INTEGER NOT NULL,
     level INTEGER NOT NULL,prize INTEGER NOT NULL,hits TEXT NOT NULL,claimed INTEGER NOT NULL DEFAULT 0,
-    retired INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(player,card))`);
+    retired INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(player,card,copy))`);
   e.run('CREATE TABLE IF NOT EXISTS mine_wear(player TEXT NOT NULL,card TEXT NOT NULL,slot INTEGER NOT NULL,debt REAL NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(player,card,slot))');
-  const cols=new Set(e.all('PRAGMA table_info(mine_shifts)').map(c=>c.name));
+  const schema=e.all('PRAGMA table_info(mine_shifts)');
+  const cols=new Set(schema.map(c=>c.name));
+  if(!cols.has('copy'))e.run("ALTER TABLE mine_shifts ADD COLUMN copy TEXT NOT NULL DEFAULT 'card'");
   if(!cols.has('rested_chance'))e.run('ALTER TABLE mine_shifts ADD COLUMN rested_chance REAL');
   if(!cols.has('roll_ms'))e.run('ALTER TABLE mine_shifts ADD COLUMN roll_ms INTEGER NOT NULL DEFAULT 300000');
   if(!cols.has('segment'))e.tx(()=>{
@@ -188,9 +191,31 @@ export function installMine(e){
   const singleCredit=e.one("SELECT value FROM settings WHERE key='mine-single-credit'");
   e.mineSingleCreditSince=singleCredit?Number(singleCredit.value):e.now();
   if(!singleCredit)e.run("INSERT INTO settings(key,value) VALUES('mine-single-credit',?)",e.mineSingleCreditSince);
-  const stop="UPDATE mine_shifts SET ends=min(ends,max(start,CAST(unixepoch('subsec')*1000 AS INTEGER))) WHERE player=OLD.player AND card=OLD.card AND retired=0 AND ends="+OPEN+";";
-  e.run('CREATE TRIGGER IF NOT EXISTS mine_base_removed AFTER DELETE ON inventory BEGIN '+stop+' END');
-  e.run('CREATE TRIGGER IF NOT EXISTS mine_base_replaced AFTER UPDATE OF level ON inventory WHEN NEW.level<OLD.level BEGIN '+stop+' END');
+  if(!schema.some(column=>column.name==='copy' && column.pk))e.tx(()=>{
+    e.run('DROP TRIGGER IF EXISTS mine_base_removed');
+    e.run('DROP TRIGGER IF EXISTS mine_base_replaced');
+    e.run('DROP TRIGGER IF EXISTS mine_spares_stopped');
+    e.run('DROP TRIGGER IF EXISTS mine_enhanced_removed');
+    e.run(`CREATE TABLE mine_shifts_by_copy (
+      player TEXT NOT NULL, card TEXT NOT NULL, copy TEXT NOT NULL DEFAULT 'card', start INTEGER NOT NULL,
+      ends INTEGER NOT NULL, level INTEGER NOT NULL, prize INTEGER NOT NULL, hits TEXT NOT NULL,
+      claimed INTEGER NOT NULL DEFAULT 0, retired INTEGER NOT NULL DEFAULT 0, tail TEXT, rested_chance REAL,
+      roll_ms INTEGER NOT NULL DEFAULT 300000, segment INTEGER NOT NULL DEFAULT 0,
+      debt REAL NOT NULL DEFAULT 0, bank INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(player,card,copy))`);
+    const columns='player,card,copy,start,ends,level,prize,hits,claimed,retired,tail,rested_chance,roll_ms,segment,debt,bank';
+    e.run(`INSERT INTO mine_shifts_by_copy (${columns}) SELECT ${columns} FROM mine_shifts`);
+    e.run('DROP TABLE mine_shifts');
+    e.run('ALTER TABLE mine_shifts_by_copy RENAME TO mine_shifts');
+  });
+  e.run('CREATE INDEX IF NOT EXISTS mine_current_shifts ON mine_shifts(player,card,copy) WHERE retired=0');
+  const stop=`UPDATE mine_shifts SET ends=max(start,CAST(unixepoch('subsec')*1000 AS INTEGER))
+    WHERE player=OLD.player AND card=OLD.card AND retired=0 AND ends=${OPEN}`;
+  e.run(`CREATE TRIGGER IF NOT EXISTS mine_base_removed AFTER DELETE ON inventory BEGIN ${stop}; END`);
+  e.run(`CREATE TRIGGER IF NOT EXISTS mine_base_replaced AFTER UPDATE OF level ON inventory
+    WHEN NEW.level<OLD.level BEGIN ${stop} AND copy='card' AND level=OLD.level; END`);
+  e.run(`CREATE TRIGGER IF NOT EXISTS mine_spares_stopped AFTER UPDATE OF copies ON inventory
+    WHEN NEW.copies<OLD.copies BEGIN ${stop} AND copy GLOB 'extra:*' AND CAST(substr(copy,7) AS INTEGER)>=NEW.copies; END`);
+  e.run(`CREATE TRIGGER IF NOT EXISTS mine_enhanced_removed AFTER DELETE ON enhanced_copies BEGIN ${stop} AND copy=OLD.id; END`);
   e.run('CREATE TRIGGER IF NOT EXISTS mine_inventory_removed AFTER DELETE ON inventory BEGIN DELETE FROM mine_wear WHERE player=OLD.player AND card=OLD.card; END');
   e.run('CREATE TRIGGER IF NOT EXISTS mine_spares_removed AFTER UPDATE OF copies ON inventory WHEN NEW.copies<OLD.copies BEGIN DELETE FROM mine_wear WHERE player=OLD.player AND card=OLD.card AND slot>=NEW.copies; END');
 }
@@ -204,35 +229,46 @@ export function mineView(e,player){
   e.assertAccountUnlocked(player);
   const now=e.now(),rows=e.all('SELECT * FROM mine_shifts WHERE player=? AND retired=0 ORDER BY start,card',player);
   for(const row of rows)prepareShift(e,row,now);
-  const shifts=rows.map(row=>({card:row.card,start:row.start,level:row.level,working:row.ends===OPEN,prize:CREDITS_PER_FIND,restedChancePercent:100*row.rested_chance,
+  const shifts=rows.map(row=>({card:row.card,copy:row.copy,start:row.start,level:row.level,working:row.ends===OPEN,prize:CREDITS_PER_FIND,restedChancePercent:100*row.rested_chance,
     rolls:rollsWorked(row,now,e.mineSecondsSince),
     nextRollChance:row.ends===OPEN?nextRollChance(row,now):null,
     available:earned(e,row,now).available,...shiftCondition(debtAt(row,now),row.level,row.start)}));
-  const resting=e.all('SELECT w.card,w.debt,w.at,i.level,coalesce(s.start,w.at) AS start FROM mine_wear w JOIN inventory i ON i.player=w.player AND i.card=w.card LEFT JOIN mine_shifts s ON s.player=w.player AND s.card=w.card AND s.ends=w.at WHERE w.player=? AND w.slot=0 AND w.at+w.debt*?>?',player,REST_PER_FATIGUE,now)
-    .map(r=>{
+  const resting=restingMineRows(e,player,now,true).map(r=>{
       const debt=recover(e,r.debt,r.at,now);
-      return {card:r.card,...shiftCondition(debt,r.level,r.start),readyAt:now+debt*REST_PER_FATIGUE};
+      return {card:r.card,copy:r.copy,...shiftCondition(debt,r.level,r.start),readyAt:now+debt*REST_PER_FATIGUE};
     }).filter(r=>r.debt>0);
   return {now,slots:slotsFor(e,player),shifts,resting,rules:{
-    creditsPerFind:CREDITS_PER_FIND,agRestedPercent:100*AG_CHANCE,residualPercent:100*RESIDUAL_SHARE
+    perCopy:true,creditsPerFind:CREDITS_PER_FIND,agRestedPercent:100*AG_CHANCE,residualPercent:100*RESIDUAL_SHARE
   }};
 }
-// Collection tiles represent the enhanced base, not interchangeable spare copies.
-export function addCollectionMineStatus(e,player,items){
+function restingMineRows(e,player,now,perCopy){
+  const copy = "CASE WHEN w.slot=0 THEN 'card' ELSE 'extra:'||w.slot END";
+  const rows=e.all(`SELECT w.card,${copy} AS copy,w.debt,w.at,CASE WHEN w.slot=0 THEN i.level ELSE 1 END AS level,coalesce(s.start,w.at) AS start
+    FROM mine_wear w JOIN inventory i ON i.player=w.player AND i.card=w.card
+    LEFT JOIN mine_shifts s ON s.player=w.player AND s.card=w.card AND s.copy=${copy} AND s.ends=w.at
+    WHERE w.player=? AND w.slot<i.copies AND w.at+w.debt*?>?`+(perCopy?'':' AND w.slot=0'),player,REST_PER_FATIGUE,now);
+  if(!perCopy)return rows;
+  return rows.concat(e.all(`SELECT c.card,c.id AS copy,c.level, c.artwork->>'$.wear.debt' AS debt,
+    c.artwork->>'$.wear.at' AS at, coalesce(s.start,c.artwork->>'$.wear.at') AS start
+    FROM enhanced_copies c LEFT JOIN mine_shifts s ON s.player=c.player AND s.card=c.card AND s.copy=c.id AND s.ends=c.artwork->>'$.wear.at'
+    WHERE c.player=? AND (c.artwork->>'$.wear.at')+(c.artwork->>'$.wear.debt')*?>?`,player,REST_PER_FATIGUE,now));
+}
+export function addCollectionMineStatus(e,player,items,perCopy=false){
   if(!items.length)return;
   const now=e.now(), visible=new Map(items.map(item=>[item.card,item]));
-  const rows=e.all(`SELECT card,debt,segment,ends,level,NULL AS at,start FROM mine_shifts
-    WHERE player=? AND retired=0 AND ends=?
-    UNION ALL SELECT w.card,w.debt,NULL,NULL,NULL,w.at,coalesce(s.start,w.at) FROM mine_wear w
-    LEFT JOIN mine_shifts s ON s.player=w.player AND s.card=w.card AND s.ends=w.at
-    WHERE w.player=? AND w.slot=0 AND w.at+w.debt*?>?`,player,OPEN,player,REST_PER_FATIGUE,now);
+  const rows=restingMineRows(e,player,now,perCopy).concat(e.all(
+    'SELECT card,copy,debt,segment,ends,level,NULL AS at,start FROM mine_shifts WHERE player=? AND retired=0 AND ends=?'+(perCopy?'':" AND copy='card'"),player,OPEN));
   for(const row of rows){
     const item=visible.get(row.card);
     if(!item)continue;
     const working=row.at===null;
     const debt=working?debtAt(row,now):recover(e,row.debt,row.at,now);
-    const status=shiftCondition(debt,item.level,row.start).status;
-    if(status)item.mineStatus=status;
+    const status=shiftCondition(debt,row.level,row.start).status;
+    if(row.copy==='card') { if(status)item.mineStatus=status; }
+    else if(row.copy.startsWith('copy:')) {
+      const copy=item.enhancedCopies?.find(copy=>copy.id===row.copy);
+      if(copy)copy.mineStatus=status || undefined;
+    } else if(status)(item.spareMineStatus ||= {})[row.copy]=status;
   }
 }
 // A listed copy rests from the moment its wear was captured in escrow.
@@ -249,12 +285,18 @@ export function addListingMineStatus(e, listings) {
 function settleShift(e,row,now,recall,{restoreWear=true}={}){
   prepareShift(e,row,now);
   const {available,hits}=earned(e,row,now);
-  if(recall&&restoreWear&&row.ends===OPEN)store(e,row.player,row.card,0,debtAt(row,now));
+  if(recall&&restoreWear&&row.ends===OPEN)storeCopyWear(e,row.player,row.card,row.copy,debtAt(row,now),now);
   if(available||recall){
-    e.run('UPDATE mine_shifts SET ends=?,claimed=?,bank=0,retired=? WHERE player=? AND card=?',
-      recall?Math.min(row.ends,now):OPEN,hits,Number(recall),row.player,row.card);
+    e.run('UPDATE mine_shifts SET ends=?,claimed=?,bank=0,retired=? WHERE player=? AND card=? AND copy=?',
+      recall?Math.min(row.ends,Math.max(row.start,now)):OPEN,hits,Number(recall),row.player,row.card,row.copy);
   }
   return available;
+}
+function storeCopyWear(e,player,card,copy,debt,at=e.now()){
+  if(copy.startsWith('copy:')){
+    e.run(`UPDATE enhanced_copies SET artwork=json_patch(coalesce(artwork,'{"images":[]}'),?) WHERE player=? AND card=? AND id=?`,
+      JSON.stringify({wear:debt>0?{debt,at}:null}),player,card,copy);
+  }else store(e,player,card,spareMineSlot(copy),debt,at);
 }
 export function changeMine(e,player,b){
   e.assertAccountUnlocked(player);
@@ -263,28 +305,31 @@ export function changeMine(e,player,b){
     const crew = mineView(e, player);
     const free = crew.slots - crew.shifts.length;
     if (free <= 0) fail('Your mining slots are full.', 409);
-    const occupied = new Set(crew.shifts.map(s => s.card));
-    const resting = new Map(crew.resting.map(s => [s.card, s]));
-    const stock = e.all('SELECT card,level FROM inventory WHERE player=? AND copies>0', player)
-      .filter(item => !occupied.has(item.card));
+    const conditions = mineCopyConditions(crew);
+    const stock = e.all('SELECT card,level,copies FROM inventory WHERE player=? AND copies>0', player);
+    const byCard = new Map(stock.map(item=>[item.card,item]));
+    for(const {card,id,level} of e.all('SELECT card,id,level FROM enhanced_copies WHERE player=? ORDER BY rowid',player)){
+      const item=byCard.get(card);
+      if(item)(item.enhancedCopies ||= []).push({id,level});
+    }
     const cards = new Map(e.catalogStore.cards(stock.map(i => i.card)).map(c => [c.id, c]));
-    const ranked = stock.flatMap(({card, level}) => {
-      const rarity = cards.get(card)?.rarity;
+    const ranked = stock.flatMap(item => {
+      const rarity = cards.get(item.card)?.rarity;
       if (!Object.hasOwn(finds, rarity)) return [];
-      const debt = resting.get(card)?.debt || 0;
-      // Sum the chance at the start of each second, including the residual chance at full fatigue.
-      const ticks = 12 * HOUR / STEP;
-      const capacity = fatigueCapacity(level);
-      const wearPerRoll = STEP / WORK_PER_FATIGUE;
-      const declining = Math.max(0, Math.min(ticks, Math.ceil((capacity - debt) / wearPerRoll)));
-      const meanDebt = debt + (declining - 1) * wearPerRoll / 2;
-      const effectiveRolls = declining * (1 - (1 - RESIDUAL_SHARE) * meanDebt / capacity) + (ticks - declining) * RESIDUAL_SHARE;
-      return [{card, yield: restedChance(rateWeight(rarity,level)) * effectiveRolls}];
-    }).sort((a,b) => b.yield - a.yield || a.card.localeCompare(b.card));
-    const picks = ranked.slice(0, free);
-    if (!picks.length) fail('No available cards to assign.');
-    for (const {card} of picks) changeMine(e, player, {op:'assign',card});
-    return {message: picks.length + ' mining slots filled.'};
+      return mineCopyGroups(item,conditions.get(item.card)).map(group=>({
+        ...group,yield:expectedYield(rarity,group.level,group.debt),
+      }));
+    }).sort((a,b) => b.yield - a.yield || a.card.localeCompare(b.card) || a.position-b.position);
+    if (!ranked.length) fail('No available cards to assign.');
+    let filled=0;
+    for (const group of ranked) {
+      for(let offset=0;offset<group.count && filled<free;offset++,filled++) {
+        const {card,copy}=mineCopyAt(group,offset);
+        changeMine(e,player,{op:'assign',card,copy});
+      }
+      if(filled===free)break;
+    }
+    return {message: filled + ' mining slots filled.'};
   }
   if(b.op==='collect-all'||b.op==='recall-all'){
     const shifts=e.all('SELECT * FROM mine_shifts WHERE player=? AND retired=0',player);
@@ -293,17 +338,25 @@ export function changeMine(e,player,b){
     if(credits)e.wallet(player,credits,'Credit Mine',true);
     return {credits,message:credits.toLocaleString()+' credits collected.'};
   }
-  const card=text(b.card,100);
-  const row=e.one('SELECT * FROM mine_shifts WHERE player=? AND card=?',player,card);
+  const card=text(b.card,100),copy=b.copy===undefined?'card':text(b.copy,100);
+  const row=e.one('SELECT * FROM mine_shifts WHERE player=? AND card=? AND copy=?',player,card,copy);
   if(b.op==='assign'){
     if(row&&!row.retired)fail('This card is already assigned or has a completed shift to collect.',409);
     if(e.one('SELECT count(*) AS n FROM mine_shifts WHERE player=? AND retired=0',player).n>=slotsFor(e,player))fail('Your mining slots are full.',409);
-    const stock=e.one('SELECT level FROM inventory WHERE player=? AND card=? AND copies>0',player,card);
+    const stock=e.one('SELECT level,copies FROM inventory WHERE player=? AND card=? AND copies>0',player,card);
     const rarity=e.catalogStore.card(card)?.rarity;
     if(!stock||!Object.hasOwn(finds,rarity))fail('Choose an owned card from your collection.');
-    const debt=stored(e,player,card,0),level=stock.level,chance=restedChance(rateWeight(rarity,level)),start=Math.max(now,(row?.start||0)+1);
-    e.run("INSERT OR REPLACE INTO mine_shifts(player,card,start,ends,level,prize,hits,segment,debt,roll_ms,rested_chance) VALUES(?,?,?,?,?,?,'[]',?,?,?,?)",player,card,start,OPEN,level,CREDITS_PER_FIND,start,debt,STEP,chance);
-    store(e,player,card,0,0);
+    const enhanced=copy.startsWith('copy:')?e.one('SELECT level,artwork FROM enhanced_copies WHERE player=? AND card=? AND id=?',player,card,copy):null;
+    const slot=spareMineSlot(copy);
+    if(copy!=='card' && !(slot && slot<stock.copies) && !enhanced)fail('Choose an owned copy from your collection.',409);
+    const level=enhanced?.level ?? (slot?1:stock.level);
+    const debt=Math.min(fatigueCapacity(level),copyRestingWear(e,player,card,copy,enhanced));
+    const chance=restedChance(rateWeight(rarity,level));
+    // Start also guards stale collect/recall requests when a copy becomes the base.
+    const latest=e.one('SELECT max(start) AS start FROM mine_shifts WHERE player=? AND card=?',player,card).start;
+    const start=Math.max(now,(latest??-1)+1);
+    e.run("INSERT OR REPLACE INTO mine_shifts(player,card,copy,start,ends,level,prize,hits,segment,debt,roll_ms,rested_chance) VALUES(?,?,?,?,?,?,?,'[]',?,?,?,?)",player,card,copy,start,OPEN,level,CREDITS_PER_FIND,start,debt,STEP,chance);
+    if(debt)storeCopyWear(e,player,card,copy,0,now);
     return {message:'Card assigned to the mine.'};
   }
   if(!['collect','recall'].includes(b.op))fail('Unknown mining action.');
@@ -313,28 +366,60 @@ export function changeMine(e,player,b){
   if(available)e.wallet(player,available,'Credit Mine',true);
   return {credits:available,message:recall?'Shift ended · '+available+' credits collected.':available+' credits collected.'};
 }
-// Inventory stacks consist of one enhanced base (slot zero) and ordinary spares.
-// Sparse wear rows let fresh cards remain free of per-copy storage.
+function expectedYield(rarity,level,debt){
+  // Sum each second's chance, including the residual chance at full fatigue.
+  const ticks=12*HOUR/STEP,capacity=fatigueCapacity(level),wearPerRoll=STEP/WORK_PER_FATIGUE;
+  const declining=Math.max(0,Math.min(ticks,Math.ceil((capacity-debt)/wearPerRoll)));
+  const meanDebt=debt+(declining-1)*wearPerRoll/2;
+  const effectiveRolls=declining*(1-(1-RESIDUAL_SHARE)*meanDebt/capacity)+(ticks-declining)*RESIDUAL_SHARE;
+  return restedChance(rateWeight(rarity,level))*effectiveRolls;
+}
+function copyRestingWear(e,player,card,copy,enhanced){
+  if(copy.startsWith('copy:')){
+    enhanced??=e.one('SELECT artwork FROM enhanced_copies WHERE player=? AND card=? AND id=?',player,card,copy);
+    return restingWear(e,JSON.parse(enhanced?.artwork||'{}').wear);
+  }
+  return stored(e,player,card,spareMineSlot(copy));
+}
 export function cardWear(e,player,card,variant,copies){
-  if(variant==='extra')return stored(e,player,card,copies-1);
-  const row=active(e,player,card);
-  return row?debtAt(row,e.now()):stored(e,player,card,0);
+  const copy=variant==='extra'?spareMineCopy(copies-1):variant;
+  const row=active(e,player,card,copy);
+  return row?debtAt(row,e.now()):copyRestingWear(e,player,card,copy);
 }
 function stopBase(e,player,card){
-  e.run('UPDATE mine_shifts SET ends=max(start,?) WHERE player=? AND card=? AND ends=? AND retired=0',e.now(),player,card,OPEN);
+  e.run("UPDATE mine_shifts SET ends=max(start,?) WHERE player=? AND card=? AND copy='card' AND ends=? AND retired=0",e.now(),player,card,OPEN);
 }
-export function settleRemovedMineCards(e,player,cards){
-  const rows=e.all(`SELECT * FROM mine_shifts WHERE player=? AND retired=0 AND ends=?
-    AND card IN (SELECT value FROM json_each(?))`,player,OPEN,JSON.stringify(cards));
+function settleRemoved(e,player,rows){
   if(!rows.length)return;
   const now=e.now();
   // The outgoing card's wear is already in escrow or is discarded with the card.
   const credits=rows.reduce((total,row)=>total+settleShift(e,row,Math.max(now,row.start),true,{restoreWear:false}),0);
   if(credits)e.wallet(player,credits,'Credit Mine',true);
 }
+export function settleRemovedMineCards(e,player,cards,sparesOnly=false){
+  settleRemoved(e,player,e.all(`SELECT * FROM mine_shifts WHERE player=? AND retired=0
+    AND card IN (SELECT value FROM json_each(?))`+(sparesOnly?" AND copy GLOB 'extra:*'":''),player,JSON.stringify(cards)));
+}
+export function settleRemovedMineCopy(e,player,card,copy){
+  settleRemoved(e,player,e.all('SELECT * FROM mine_shifts WHERE player=? AND card=? AND copy=? AND retired=0',player,card,copy));
+}
+export function settleRemovedMineSpares(e,player,card,first){
+  settleRemoved(e,player,e.all(`SELECT * FROM mine_shifts WHERE player=? AND card=? AND retired=0
+    AND copy GLOB 'extra:*' AND CAST(substr(copy,7) AS INTEGER)>=?`,player,card,first));
+}
+export function promoteMineCopy(e,player,card,copy,debt){
+  if(active(e,player,card,copy)){
+    // The outgoing base has settled. Keep the promoted copy's original shift and rolls.
+    e.run("DELETE FROM mine_shifts WHERE player=? AND card=? AND copy='card' AND retired=1",player,card);
+    e.run("UPDATE mine_shifts SET copy='card' WHERE player=? AND card=? AND copy=?",player,card,copy);
+    debt=0;
+  }
+  store(e,player,card,0,debt);
+}
 export function takeMineBase(e,player,card,copies){
-  settleRemovedMineCards(e,player,[card]);
-  store(e,player,card,0,copies>1?stored(e,player,card,copies-1):0);
+  settleRemovedMineCopy(e,player,card,'card');
+  if(copies>1)promoteMineCopy(e,player,card,spareMineCopy(copies-1),stored(e,player,card,copies-1));
+  else store(e,player,card,0,0);
 }
 export function receiveMineCard(e,player,card,existing,level,wear){
   const incoming=wear?recover(e,wear.debt,wear.at):0;
@@ -355,18 +440,29 @@ export function restingWear(e,wear) {
   return wear ? recover(e,wear.debt,wear.at) : 0;
 }
 export function spareWear(e,player,card,first,end) {
-  return e.all('SELECT debt,at FROM mine_wear WHERE player=? AND card=? AND slot>=? AND slot<?',player,card,first,end)
+  if(first>=end)return 0;
+  const resting=e.all('SELECT debt,at FROM mine_wear WHERE player=? AND card=? AND slot>=? AND slot<?',player,card,first,end)
     .reduce((sum,row)=>sum+restingWear(e,row),0);
+  const working=e.all(`SELECT * FROM mine_shifts WHERE player=? AND card=? AND retired=0 AND ends=?
+    AND copy GLOB 'extra:*' AND CAST(substr(copy,7) AS INTEGER)>=? AND CAST(substr(copy,7) AS INTEGER)<?`,player,card,OPEN,first,end);
+  return working.reduce((sum,row)=>sum+debtAt(row,e.now()),resting);
 }
 export function returnMergeWear(e,player,card,copies,count,debt){
   for(let i=0;i<count;i++)store(e,player,card,copies+i,debt/count);
 }
+export function upgradeMineShift(e,player,card,copy,nextCopy,level,debt){
+  const row=active(e,player,card,copy);
+  if(!row)return false;
+  const now=Math.max(e.now(),row.start);
+  prepareShift(e,row,now);
+  const chance=restedChance(rateWeight(e.catalogStore.card(card).rarity,level));
+  startCreditSegment(e,row,now,level,debt,earned(e,row,now).available,chance);
+  if(copy!==nextCopy)e.run('UPDATE mine_shifts SET copy=? WHERE player=? AND card=? AND copy=?',nextCopy,player,card,copy);
+  return true;
+}
 export function enhanceMineCard(e,player,card,item,cost,materialWear=0){
-  const row=active(e,player,card);
-  const debt=Math.min(fatigueCapacity(item.level+1),cardWear(e,player,card,'card',item.copies)+spareWear(e,player,card,item.copies-cost,item.copies)+materialWear);
-  if(row){
-    prepareShift(e,row,e.now());
-    const level=item.level+1,chance=restedChance(rateWeight(e.catalogStore.card(card).rarity,level));
-    startCreditSegment(e,row,e.now(),level,debt,earned(e,row,e.now()).available,chance);
-  }else if(debt)store(e,player,card,0,debt);
+  const next=item.level+1,first=item.copies-cost;
+  const debt=Math.min(fatigueCapacity(next),cardWear(e,player,card,'card',item.copies)+spareWear(e,player,card,first,item.copies)+materialWear);
+  if(cost)settleRemovedMineSpares(e,player,card,first);
+  if(!upgradeMineShift(e,player,card,'card','card',next,debt) && debt)store(e,player,card,0,debt);
 }

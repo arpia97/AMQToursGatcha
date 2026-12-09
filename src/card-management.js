@@ -99,7 +99,7 @@ export class CardManagement {
         "The matching cards, protection, rarity or sale values changed. Review the batch again.",
         409,
       );
-    if (f.mode === "all") settleRemovedMineCards(e,player,sale.items.map(i=>i.card));
+    settleRemovedMineCards(e,player,sale.items.map(i=>i.card),f.mode==="extras");
     for (const i of sale.items) {
       if (f.mode === "extras")
         e.run(

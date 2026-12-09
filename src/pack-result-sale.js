@@ -1,5 +1,6 @@
 import { fail, text } from "./engine.js";
 import { instantSalePrice } from "../public/card-values.js";
+import { settleRemovedMineSpares } from "./credit-mine.js";
 
 export function installPackResultSales(e) {
   e.run(`CREATE TABLE IF NOT EXISTS pack_result_items(
@@ -49,6 +50,7 @@ export function sellPackResult(e, player, body) {
     const quantity = Math.min(row.remaining, row.copies - Number(row.level > 1));
     const card = e.catalogStore.card(row.card);
     if (!quantity || !card) continue;
+    settleRemovedMineSpares(e,player,row.card,Math.max(1,row.copies-quantity));
     if (quantity === row.copies) {
       // Leave the last copy to the standard sale path for avatar, showcase and favorites cleanup.
       if (quantity > 1) e.run("UPDATE inventory SET copies=1 WHERE player=? AND card=?", player, row.card);

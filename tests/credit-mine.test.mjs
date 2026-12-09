@@ -5,6 +5,7 @@ import {Engine} from '../src/engine.js';
 import {changeMine,mineView,mineCondition,cardWear,installMine,receiveMineCard} from '../src/credit-mine.js';
 import {ENHANCEMENT_REVISION,instantSalePrice} from '../public/card-values.js';
 import {batchSaleQuote} from '../public/card-management.js';
+import {saveEnhancedCopy} from '../src/enhanced-copies.js';
 
 const hour=3600000;
 function fixture(startTime=Date.now()){
@@ -418,4 +419,108 @@ test('auto-assign prefers a fresh SSS when an AG wins the next roll but earns le
   e.addCard('a','community-rested');
   act('auto-assign',0);
   assert.deepEqual(view().shifts.map(s=>s.card).sort(),['community-mine1','community-mine2','community-rested']);
+});
+
+test('unmerged copies work, rest and collect independently while sharing the crew limit',()=>{
+  const {e,act,advance,view}=fixture(),card='community-mine0';
+  e.addCard('a',card,2);
+  e.run('UPDATE inventory SET level=6 WHERE player=? AND card=?','a',card);
+  const enhanced=saveEnhancedCopy(e,'a',card,3,null);
+  assert.throws(()=>act('assign',0,{copy:'extra:3'}),/owned copy/);
+  act('assign',0);
+  advance(8*hour);
+  act('assign',0,{copy:enhanced});
+  act('assign',0,{copy:'extra:1'});
+  assert.throws(()=>act('assign',0,{copy:'extra:2'}),/full/);
+  advance(4*hour+1);
+  const shifts=new Map(view().shifts.map(row=>[row.copy,row]));
+  assert.deepEqual([...shifts.values()].map(({level})=>level),[6,3,1]);
+  assert.ok(shifts.get('card').debt>shifts.get(enhanced).debt);
+  assert.ok(shifts.get('card').nextRollChance>shifts.get('extra:1').nextRollChance);
+  const spare=shifts.get('extra:1');
+  assert.throws(()=>act('recall',0,{copy:'card',start:spare.start}),/changed/);
+  assert.equal(act('recall',0,{copy:spare.copy,start:spare.start},'recall-spare').credits,spare.available);
+  assert.equal(act('recall',0,{copy:spare.copy,start:spare.start},'recall-spare').credits,spare.available);
+  installMine(e);
+  let mine=view();
+  assert.deepEqual(mine.shifts.map(row=>row.copy),['card',enhanced]);
+  assert.equal(mine.resting.find(row=>row.copy===spare.copy).debt,spare.debt);
+  const item=e.state('a',{includeRanks:false}).inventory.find(row=>row.card===card);
+  assert.equal(item.spareMineStatus[spare.copy],'Tired');
+  assert.equal(item.enhancedCopies[0].mineStatus,'Tired');
+  advance(10*hour);
+  act('assign',0,{copy:spare.copy});
+  mine=view();
+  assert.ok(Math.abs(mine.shifts.find(row=>row.copy===spare.copy).debt-(spare.debt-1))<1e-8);
+});
+
+test('auto-assign ranks enhanced copies and fresh spares of the same card without expanding the stack',()=>{
+  const {e,act,view}=fixture(),card='community-mine0';
+  e.run('DELETE FROM inventory WHERE player=? AND card!=?','a',card);
+  e.run('UPDATE inventory SET level=6,copies=1000000 WHERE player=? AND card=?','a',card);
+  e.run('INSERT INTO mine_wear VALUES(?,?,?,?,?)','a',card,0,54,e.now());
+  e.run('INSERT INTO mine_wear VALUES(?,?,?,?,?)','a',card,1,22,e.now());
+  const enhanced=saveEnhancedCopy(e,'a',card,3,null);
+  act('auto-assign',0);
+  assert.deepEqual(view().shifts.map(row=>[row.copy,row.level]),[[enhanced,3],['extra:2',1],['extra:3',1]]);
+});
+
+test('listing a working enhanced or spare copy pays that shift and transfers its wear',()=>{
+  const {e,act,advance,view}=fixture(),card='community-mine0';
+  e.addCard('a',card,2);
+  const enhanced=saveEnhancedCopy(e,'a',card,3,null);
+  act('assign',0);
+  act('assign',0,{copy:enhanced});
+  act('assign',0,{copy:'extra:2'});
+  advance(4*hour+2);
+  const before=view().shifts;
+  for(const [variant,copy] of [[enhanced,enhanced],['extra','extra:2']]){
+    const balance=e.player('a').balance;
+    const outgoing=before.find(row=>row.copy===copy);
+    e.action('a','list-card',{card,variant,venue:'shop',price:1});
+    assert.equal(e.player('a').balance-balance,outgoing.available);
+    assert.ok(!view().shifts.some(row=>row.copy===copy));
+    const {artwork}=e.one('SELECT artwork FROM market_listings WHERE card=? ORDER BY id DESC LIMIT 1',card);
+    assert.equal(JSON.parse(artwork).wear.debt,outgoing.debt);
+  }
+  assert.deepEqual(view().shifts,[before[0]]);
+});
+
+test('promoting a working copy after a base listing keeps the promoted shift and prevents stale claims',()=>{
+  for(const variant of ['spare','enhanced']){
+    const {e,act,advance,view}=fixture(),card='community-mine0';
+    e.run('UPDATE inventory SET level=6 WHERE player=? AND card=?','a',card);
+    const copy=variant==='enhanced'?saveEnhancedCopy(e,'a',card,4,null):'extra:1';
+    if(variant==='spare')e.addCard('a',card);
+    act('assign',0);
+    act('assign',0,{copy});
+    advance(4*hour+1);
+    const [base,promoted]=view().shifts;
+    const balance=e.player('a').balance;
+    e.action('a','list-card',{card,variant:'card',venue:'shop',price:1});
+    assert.equal(e.player('a').balance-balance,base.available);
+    assert.deepEqual(view().shifts,[{...promoted,copy:'card'}]);
+    assert.throws(()=>act('collect',0,{start:base.start}),/changed/);
+    assert.throws(()=>act('collect',0,{copy,start:promoted.start}),/changed/);
+  }
+});
+
+test('enhancing a working spare preserves its shift and settles only the material shifts',()=>{
+  const {e,act,advance,view}=fixture(),card='community-mine0';
+  e.run('UPDATE inventory SET level=6,copies=3 WHERE player=? AND card=?','a',card);
+  act('assign',0);
+  act('assign',0,{copy:'extra:1'});
+  act('assign',0,{copy:'extra:2'});
+  advance(4*hour+2);
+  const [base,material,target]=view().shifts;
+  const balance=e.player('a').balance;
+  const {copy}=e.action('a','enhance',{card,copy:'new',expectedLevel:1,enhancementRevision:ENHANCEMENT_REVISION});
+  assert.equal(e.player('a').balance-balance,material.available);
+  const [kept,upgraded]=view().shifts;
+  assert.deepEqual(kept,base);
+  assert.equal(upgraded.copy,copy);
+  assert.equal(upgraded.level,2);
+  assert.equal(upgraded.start,target.start);
+  assert.equal(upgraded.debt,target.debt+material.debt);
+  assert.equal(upgraded.available,target.available);
 });

@@ -2,6 +2,7 @@ import { pagination } from './pagination.js';
 import {MAX_CARD_LEVEL} from './card-values.js';
 import {cardComparator,rarityOrder} from './card-display.js';
 import {cardMatcher} from './search.js';
+import {mineCopyAt,mineCopyConditions,mineCopyDisplay,mineCopyGroups} from './mine-copies.js';
 if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)document.querySelector('[data-mine-root]')?.dispatchEvent(new Event('mine-resume'));
 });
@@ -32,18 +33,19 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
       if(!rules)throw new Error('Mining rates are updating. Retry to see your current odds.');
       const workers=data.shifts.length;
       const available=data.shifts.reduce((total,shift)=>total+shift.available,0);
-      const assigned=new Set(data.shifts.map(s=>s.card));
-      const resting=new Map(data.resting.map(s=>[s.card,s]));
+      const conditions=mineCopyConditions(data);
       function worker(s){
         const c=cardBy(s.card),stock=state.inventory.find(i=>i.card===s.card);
+        const copy=s.copy??'card',display=mineCopyDisplay(stock,copy);
+        const label=display.owned>1?` · Copy ${display.position} of ${display.owned}`:'';
         const badge=s.working?s.status:'Shift complete';
-        return `<article class="mine-worker" data-mood="${s.working?e(s.status):'Off duty'}"><div class="mine-portrait">${image({...c,image:stock?.portrait||c.image})}
+        return `<article class="mine-worker" data-mood="${s.working?e(s.status):'Off duty'}"><div class="mine-portrait">${image({...c,image:display.portrait||c.image})}
           ${badge?`<strong class="mine-status">${e(badge)}</strong>`:''}</div>
-          <div class="mine-worker-info"><h3>${e(c.name)}</h3><small>${e(c.rarity||'')} · Lv. ${s.level>=MAX_CARD_LEVEL?'Max':s.level}</small>
+          <div class="mine-worker-info"><h3>${e(c.name)}</h3><small>${e(c.rarity||'')} · Lv. ${s.level>=MAX_CARD_LEVEL?'Max':s.level}${label}</small>
           ${s.working?`<div class="mine-eff"><span>Efficiency</span><b>${s.efficiency}%</b></div><progress class="mine-meter" aria-label="Mining efficiency" max="100" value="${s.efficiency}"></progress><div class="mine-rates"><span>Chance / sec <b>${percent.format(s.nextRollChance)}</b></span><span>Credits per find <b>${rules.creditsPerFind}</b></span></div><small>${duration(data.now-s.start)} worked · ${Number(s.rolls || 0).toLocaleString()} rolls</small>`:'<p>Ready to collect</p>'}
           <strong>✦ ${s.available.toLocaleString()} credits</strong></div>
-          <div class="mine-actions"><button class="button" data-op="collect" data-card="${e(s.card)}" ${s.working&&!s.available?'disabled':''}>Collect</button>
-          ${s.working?`<button class="text-button" data-card="${e(s.card)}" data-op="recall" title="Collect this card’s credits and return it to your inventory">Recall</button>`:''}</div></article>`;
+          <div class="mine-actions"><button class="button" data-op="collect" data-card="${e(s.card)}" data-copy="${e(copy)}" ${s.working&&!s.available?'disabled':''}>Collect</button>
+          ${s.working?`<button class="text-button" data-card="${e(s.card)}" data-copy="${e(copy)}" data-op="recall" title="Collect this card’s credits and return it to your inventory">Recall</button>`:''}</div></article>`;
       }
       body.innerHTML=`<header class="mine-roster"><h2>Mining crew <small>${workers} / ${data.slots}</small></h2>
         <div class="mine-roster-actions"><button class="button secondary" data-op="collect-all" ${available?'':'disabled'}>Collect All${available?' · ✦ '+available.toLocaleString():''}</button>
@@ -59,7 +61,7 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
           <div><dt>Fatigue</dt><dd>Each card shows its current chance per second, including fatigue. A level 1 card reaches 0% efficiency after 48 hours of work and still rolls at ${percent.format(rules.residualPercent)} of its rested chance (${percent.format(rules.agRestedPercent*rules.residualPercent/100)} per second for a level 1 AG).</dd></div>
           <div><dt>Leveling</dt><dd>Each extra level adds 12 more working hours before hitting the efficiency floor.</dd></div>
           <div><dt>Recovery</dt><dd>5 hours of rest undoes 1 hour of work.</dd></div>
-          <div><dt>Card-Specific</dt><dd>Fatigue stays tied to the individual card.</dd></div>
+          <div><dt>Copies</dt><dd>${rules.perCopy?'Separate copies of the same card can mine together. Each copy has its own level and fatigue.':'Fatigue stays tied to the individual card.'}</dd></div>
         </dl></details>`;
       body.onclick=async event=>{
         const button=event.target.closest('[data-op]');
@@ -70,7 +72,7 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
         }
         if(button.dataset.op==='pick'){
           const inventory=state.inventory.map(item=>({item,card:cardBy(item.card)}))
-            .filter(({item,card})=>item.copies>0&&!assigned.has(item.card)&&card?.rarity);
+            .filter(({item,card})=>item.copies>0&&card?.rarity);
           modal(`<h2>Assign a card</h2><div class="fusion-filters" data-filter-scope="mine-picker" data-mine-filters>
             <input type="search" class="search" placeholder="Search cards or anime…" aria-label="Search cards or anime">
             <label>Type<select name="kind"><option value="">Characters + Seiyuus</option><option value="character">Characters</option><option value="seiyuu">Seiyuus</option></select></label>
@@ -92,33 +94,40 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
             const compare=cardComparator(['level','mood'].includes(sort)?'rarity':sort);
             const rows=inventory.filter(({item,card})=>(!value('kind')||card.kind===value('kind'))&&
               (!value('rarity')||card.rarity===value('rarity'))&&(!favorites||favorites.has(item.card))&&matches(card))
-              .sort((a,b)=>(sort==='mood'?(resting.get(b.item.card)?.efficiency??100)-(resting.get(a.item.card)?.efficiency??100):sort==='level'?b.item.level-a.item.level:0)||compare(a.card,b.card));
-            const pages=Math.max(1,Math.ceil(rows.length/24));
+              .flatMap(({item,card})=>mineCopyGroups(item,conditions.get(item.card),!!rules.perCopy).map(group=>({group,card})))
+              .sort((a,b)=>(sort==='mood'?b.group.efficiency-a.group.efficiency:sort==='level'?b.group.level-a.group.level:0)||compare(a.card,b.card)||a.group.position-b.group.position);
+            const total=rows.reduce((sum,row)=>sum+row.group.count,0);
+            const pages=Math.max(1,Math.ceil(total/24));
             page=Math.min(pages,Math.max(1,page));
-            const tiles=rows.slice((page-1)*24,page*24).map(({item,card})=>{
-              const wear=resting.get(item.card);
-              return `<article class="alchemy-material-choice"><button type="button" class="alchemy-material-toggle" data-assign="${e(item.card)}" aria-label="Assign ${e(card.name)}">
-                ${cardHTML(card,null,{preview:true,level:item.level,portrait:item.portrait,mineStatus:wear?.status})}<span class="alchemy-selection-mark">Assign</span></button>
-                <small>${wear?.efficiency??100}% efficiency</small></article>`;
-            }).join('');
-            results.innerHTML=`<p class="form-hint">${rows.length} matching cards</p><div class="card-grid alchemy-material-grid">${tiles||'<p>No eligible cards found.</p>'}</div>`+
+            const tiles=[];
+            let offset=0;
+            for(const {group,card} of rows){
+              for(let i=Math.max(0,(page-1)*24-offset);i<Math.min(group.count,page*24-offset);i++){
+                const copy=mineCopyAt(group,i),label=copy.owned>1?`Copy ${copy.position} of ${copy.owned}`:'';
+                tiles.push(`<article class="alchemy-material-choice"><button type="button" class="alchemy-material-toggle" data-assign="${e(copy.card)}" data-copy="${e(copy.copy)}" aria-label="Assign ${e(card.name)}${label?' · '+label:''}">
+                  ${cardHTML(card,null,{preview:true,level:copy.level,portrait:copy.portrait,mineStatus:copy.status})}<span class="alchemy-selection-mark">Assign</span></button>
+                  <small>${label?label+' · ':''}${copy.efficiency}% efficiency</small></article>`);
+              }
+              offset+=group.count;
+              if(offset>=page*24)break;
+            }
+            results.innerHTML=`<p class="form-hint">${total} matching cards</p><div class="card-grid alchemy-material-grid">${tiles.join('')||'<p>No eligible cards found.</p>'}</div>`+
               (pages>1?pagination(page,{pages,field:'data-step',relative:true}):'');
           }
           show();
           filters.oninput=()=>{page=1;show();};
           results.onclick=ev=>{
             const target=ev.target.closest('button');
-            if(target?.dataset.assign)void execute('credit-mine',{op:'assign',card:target.dataset.assign});
+            if(target?.dataset.assign)void execute('credit-mine',{op:'assign',card:target.dataset.assign,copy:target.dataset.copy});
             if(target?.dataset.step){page+=Number(target.dataset.step);show();filters.scrollIntoView({block:'nearest'});}
           };
           return;
         }
-        const shift=data.shifts.find(s=>s.card===button.dataset.card);
-        if(shift)await execute('credit-mine',{op:button.dataset.op,card:shift.card,start:shift.start});
+        const shift=data.shifts.find(s=>s.card===button.dataset.card&&(s.copy??'card')===button.dataset.copy);
+        if(shift)await execute('credit-mine',{op:button.dataset.op,card:shift.card,copy:shift.copy??'card',start:shift.start});
       };
       // Mining runs offline. Batch display refreshes and reload when a hidden tab resumes.
-      const next=Math.min(data.shifts.some(s=>s.working)?60000:Infinity,
-        ...data.resting.map(s=>Math.min(60000,s.readyAt-data.now)));
+      const next=data.resting.reduce((time,s)=>Math.min(time,60000,s.readyAt-data.now),data.shifts.some(s=>s.working)?60000:Infinity);
       if(Number.isFinite(next))timer=setTimeout(()=>{if(root.isConnected&&!document.hidden)void load();},Math.max(1000,next+150));
     }catch(err){
       if(root.isConnected&&request===sequence){

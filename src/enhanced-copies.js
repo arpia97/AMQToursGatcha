@@ -1,6 +1,7 @@
 import { fail } from './engine.js';
 import { cardInvestment, enhancementMaterial, MAX_CARD_LEVEL, MIN_TITLE_UPGRADE_CARDS } from '../public/card-values.js';
-import { spareWear, restingWear, fatigueCapacity, mineCondition, returnMergeWear } from './credit-mine.js';
+import { cardWear, spareWear, restingWear, fatigueCapacity, mineCondition, returnMergeWear, settleRemovedMineCopy, settleRemovedMineSpares, upgradeMineShift } from './credit-mine.js';
+import { spareMineCopy } from '../public/mine-copies.js';
 
 export function installEnhancedCopies(e) {
   e.run('CREATE TABLE IF NOT EXISTS enhanced_copies(player TEXT NOT NULL, card TEXT NOT NULL, id TEXT NOT NULL, level INTEGER NOT NULL, spent INTEGER NOT NULL, artwork TEXT, PRIMARY KEY(player,card,id))');
@@ -50,9 +51,12 @@ export function takeEnhancementMaterial(e,player,item,b,level,baseCost=0) {
   const used=loose+baseCost;
   if(item.copies-1<used)fail(b.copy?`You need ${used} spare copies for this upgrade.`:
     `You need ${used} extra copies to reach level ${level+1}.`,409);
-  const debt=donor?restingWear(e,JSON.parse(donor.artwork||'{}').wear):0;
+  const debt=donor?cardWear(e,player,card,donor.id):0;
   const surplusWear=surplus?debt*surplus/cardInvestment(donor.level):0;
-  if(donor)e.run('DELETE FROM enhanced_copies WHERE player=? AND card=? AND id=?',player,card,donor.id);
+  if(donor){
+    settleRemovedMineCopy(e,player,card,donor.id);
+    e.run('DELETE FROM enhanced_copies WHERE player=? AND card=? AND id=?',player,card,donor.id);
+  }
   return {cost,used,surplus,surplusWear,materialWear:debt-surplusWear};
 }
 
@@ -67,13 +71,17 @@ export function enhanceSpare(e, player, item, b) {
   const {cost,used,surplus,surplusWear,materialWear}=takeEnhancementMaterial(e,player,item,b,level,Number(fresh));
   const next = level + 1;
   const data = JSON.parse(copy?.artwork || '{}');
-  const debt = Math.min(fatigueCapacity(next), restingWear(e,data.wear) + spareWear(e,player,card,item.copies-used,item.copies)+materialWear);
+  const source=fresh?spareMineCopy(item.copies-1):copy.id;
+  const debt = Math.min(fatigueCapacity(next),cardWear(e,player,card,source)+
+    spareWear(e,player,card,item.copies-used,item.copies-Number(fresh))+materialWear);
   data.wear = debt ? {debt,at:e.now()} : undefined;
   data.images ||= [];
   const spent = (copy?.spent || 0) + cost;
+  const id = fresh ? saveEnhancedCopy(e,player,card,next,null,spent) : copy.id;
+  if(upgradeMineShift(e,player,card,source,id,next,debt))delete data.wear;
+  if(used)settleRemovedMineSpares(e,player,card,item.copies-used);
   const artwork = JSON.stringify(data);
-  const id = fresh ? saveEnhancedCopy(e,player,card,next,artwork,spent) : copy.id;
-  if (!fresh) e.run('UPDATE enhanced_copies SET level=?,spent=?,artwork=? WHERE player=? AND card=? AND id=?',next,spent,artwork,player,card,id);
+  e.run('UPDATE enhanced_copies SET level=?,spent=?,artwork=? WHERE player=? AND card=? AND id=?',next,spent,artwork,player,card,id);
   e.run('UPDATE inventory SET copies=copies-? WHERE player=? AND card=?',used-surplus,player,card);
   returnMergeWear(e,player,card,item.copies-used,surplus,surplusWear);
   const title = next === MAX_CARD_LEVEL && spent >= MIN_TITLE_UPGRADE_CARDS && e.cardTitles.award(player,card);
