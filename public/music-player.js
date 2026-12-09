@@ -11,12 +11,15 @@ function timestamp(seconds){
   return Math.floor(total/60)+':'+String(total%60).padStart(2,'0');
 }
 
+const repeatPath='M17 2l4 4-4 4m4-4H7a4 4 0 0 0-4 4v2m4 10-4-4 4-4m-4 4h14a4 4 0 0 0 4-4v-2';
+const repeatModes=['off','all','one'];
+const repeatLabels={off:'Repeat off',all:'Repeat playlist',one:'Repeat current song'};
 const paths={
   play:'M8 5v14l11-7z',pause:'M8 5v14M16 5v14',next:'m6 5 10 7-10 7z M19 5v14',
   previous:'m18 5-10 7 10 7z M5 5v14',stop:'M6 6h12v12H6z',
   volume:'M3 9h4l5-4v14l-5-4H3z M16 8q4 4 0 8',mute:'M3 9h4l5-4v14l-5-4H3z M16 9l5 6m0-6-5 6',
   shuffle:'M3 6h2c5 0 8 12 13 12h3m-4-4 4 4-4 4M3 18h2c2 0 4-2 5-4m4-5c2-2 3-3 5-3h2m-4-4 4 4-4 4',
-  repeat:'M17 2l4 4-4 4m4-4H7a4 4 0 0 0-4 4v2m4 10-4-4 4-4m-4 4h14a4 4 0 0 0 4-4v-2'
+  repeat:repeatPath,'repeat-one':repeatPath+' M11 10l1-1v6'
 };
 export const playerIcon=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="${['play','next','previous','stop'].includes(id)?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[id]}"/></svg>`;
 export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadTracks}){
@@ -55,7 +58,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
   let queue=[],at=0,room=null,myId=null,key='',enabled=false,offset=0,wantsPlay=false,lastDuration='';
   let bookQueue=null;
   let slot=null,listId=null,scrubbing=false;
-  let playlistTracks=[],shuffling=false,repeating=false;
+  let playlistTracks=[],shuffling=false,repeatMode='off';
   const mini=createMusicMini({loadLists,loadTracks,start:(id,songs)=>start(songs,false,id),layout:paint});
   setSongVolume(audio,musicVolume());
   window.addEventListener('music-volume-change',()=>{
@@ -111,11 +114,14 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
     setButton('party',room?.since===null?'play':'pause',room?.since===null?'Resume party':'Pause party');
     control('next').hidden=!!room&&room.host!==myId;
     control('close').hidden=!!room;
-    for(const [id,label,pressed] of [['shuffle','Shuffle playlist',shuffling],['repeat','Repeat playlist',repeating]]){
+    for(const [id,icon,label,pressed] of [
+      ['shuffle','shuffle','Shuffle playlist',shuffling],
+      ['repeat',repeatMode==='one'?'repeat-one':'repeat',repeatLabels[repeatMode],repeatMode!=='off']
+    ]){
       const button=control(id);
       button.hidden=!!room||!listId;
       button.setAttribute('aria-pressed',String(pressed));
-      setButton(id,id,label);
+      setButton(id,icon,label);
     }
     const duration=Number.isFinite(audio.duration)?audio.duration:room?.duration;
     const elapsed=room&&audio.readyState<1?target():audio.currentTime;
@@ -159,9 +165,13 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
   function suspend(){
     enabled=false;audio.pause();paint();
   }
+  function setRepeatMode(mode){
+    repeatMode=mode;
+    audio.loop=mode==='one';
+  }
   function stop(){
     enabled=false;room=null;bookQueue=null;queue=[];at=0;listId=null;
-    playlistTracks=[];shuffling=false;repeating=false;align();
+    playlistTracks=[];shuffling=false;setRepeatMode('off');align();
   }
   function shuffled(tracks){
     return shuffleRandom([...tracks],createRandomSource().index);
@@ -187,7 +197,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
   function localNext(){
     if(bookQueue){void stepBook(1);return;}
     if(++at>=queue.length){
-      if(!repeating){stop();return;}
+      if(repeatMode!=='all'){stop();return;}
       at=0;
       if(key==='local:'+queue[at].id)audio.currentTime=0;
     }
@@ -212,7 +222,11 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
   audio.addEventListener('error',()=>{if(key){suspend();toast('Audio unavailable. Retry playback or skip this song.',true);}});
   dock.onclick=ev=>{
     const action=ev.target.closest('button')?.dataset.control;
-    if(action==='repeat'){repeating=!repeating;paint();return;}
+    if(action==='repeat'){
+      setRepeatMode(repeatModes[(repeatModes.indexOf(repeatMode)+1)%repeatModes.length]);
+      paint();
+      return;
+    }
     if(action==='shuffle'){
       const current=track();
       shuffling=!shuffling;
@@ -281,7 +295,9 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
     if(focused&&dock.contains(focused)&&!dock.hidden&&!focused.hidden)focused.focus({preventScroll:true});
   },room(state,id,clockOffset){
     if(!state&&!room)return;
-    if(state&&room?.id!==state.id){bookQueue=null;queue=[];at=0;listId=null;playlistTracks=[];shuffling=false;repeating=false;enabled=false;}
+    if(state&&room?.id!==state.id){
+      bookQueue=null;queue=[];at=0;listId=null;playlistTracks=[];shuffling=false;setRepeatMode('off');enabled=false;
+    }
     room=state;myId=id;offset=clockOffset;align();
   },sync(clockOffset){offset=clockOffset;if(room)align();}};
 }

@@ -9,7 +9,7 @@ import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutopla
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-length';
 import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-length';
 import {mountCreditMine} from './credit-mine-ui.js?v=copy-shifts';
-import {createMusicUI} from './music-ui.js?v=song-length';
+import {createMusicUI} from './music-ui.js?v=repeat-one';
 import {installSongPreviews} from './song-tiles.js?v=song-length';
 import { applyMarketNotice } from "./market-notice-link.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
