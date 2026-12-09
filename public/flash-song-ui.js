@@ -2,11 +2,22 @@ import {songMarketTrack} from './song-tiles.js';
 import {musicSongTitle} from './music-titles.js';
 
 export function mountFlashSongs(root,{api,modal,execute,escape:e,me,demo}){
-  root.innerHTML='<h3>Songs</h3><div data-flash-song-results aria-live="polite"></div>';
+  root.innerHTML='<header class="flash-song-heading"><h3>Songs</h3><p class="subtext" hidden>One copy of each song per opening</p></header><div data-flash-song-results aria-live="polite"></div>';
+  const note=root.querySelector('.flash-song-heading p');
   const results=root.querySelector('[data-flash-song-results]');
   if(demo){results.textContent='Open the Gacha site to browse Flash Shop songs.';return;}
   let stock=new Map(),revision=0;
   const price=song=>Number(song.price).toLocaleString();
+  function tile(song){
+    const status=song.owned?'Owned':song.sold?'Sold out':'';
+    return `<li class="song-market-tile">
+      ${songMarketTrack(song,e,{showTypes:true})}
+      <div class="song-market-sale"><strong>✦ ${price(song)} <small>credits</small></strong>
+        ${status?`<span class="flash-song-status" data-status="${song.owned?'owned':'sold'}">${status}</span>`:
+          `<button type="button" class="button mint" ${me?'':'data-action="account"'} data-flash-song="${song.id}" aria-label="${me?'Buy':'Sign in to buy'} ${e(musicSongTitle(song))}">${me?'Buy':'Sign in'}</button>`}
+      </div>
+    </li>`;
+  }
 
   async function draw(){
     const request=++revision;
@@ -15,15 +26,13 @@ export function mountFlashSongs(root,{api,modal,execute,escape:e,me,demo}){
       const {open,rows}=await api('flash-songs');
       if(!root.isConnected||request!==revision)return;
       stock=new Map(rows.map(song=>[song.id,song]));
-      results.innerHTML=open&&rows.length?'<p class="subtext">One copy of each song is available per opening.</p><ul class="song-market-grid">'+rows.map(song=>`
-        <li class="song-market-tile">
-          ${songMarketTrack(song,e,{showTypes:true})}
-          <div class="song-market-sale"><strong>✦ ${price(song)} <small>credits</small></strong>
-            <button type="button" class="button mint" ${!me?'data-action="account"':''} data-flash-song="${song.id}" ${song.sold||song.owned?'disabled':''}>
-              ${song.sold?'Sold out':song.owned?'Owned':me?'Buy':'Sign in to buy'}</button></div>
-        </li>`).join('')+'</ul>':`<p class="subtext">${open?'No songs are available yet.':'Songs return at the next opening.'}</p>`;
+      const hasStock=open&&rows.length>0;
+      note.hidden=!hasStock;
+      results.innerHTML=hasStock?`<ul class="song-market-grid flash-song-grid">${rows.map(tile).join('')}</ul>`:
+        `<p class="subtext">${open?'No songs are available yet.':'Songs return at the next opening.'}</p>`;
     }catch(error){
       if(!root.isConnected||request!==revision)return;
+      note.hidden=true;
       results.innerHTML='<p role="alert">'+e(error.message)+' <button type="button" class="text-button" data-flash-retry>Retry</button></p>';
     }finally{
       if(request===revision)results.removeAttribute('aria-busy');

@@ -3,7 +3,7 @@ import {mountSongMarketplace} from './song-marketplace.js?v=market-types';
 import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js';
 import {musicSongTitle} from './music-titles.js';
 import {minimumBid} from './community-market-rules.js';
-import {mountFlashSongs} from './flash-song-ui.js';
+import {mountFlashSongs} from './flash-song-ui.js?v=flash-song-grid';
 
 export const itemKinds=[['character','Characters'],['seiyuu','Seiyuus'],['both','Both'],['song','Song']];
 export function profileSongFilters(view){

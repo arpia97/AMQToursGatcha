@@ -1,5 +1,5 @@
 import {songTypeKey,audioFilename} from './play-watched-selection.js';
-import {sharedRecordingId,recordingAliases,songAnimeNames} from './songbook-identities.js';
+import {equivalentAliases,sharedRecordingId,recordingAliases,songAnimeNames} from './songbook-identities.js';
 import {randomInt,integer} from './engine.js';
 import {SONG_PACK_SIZE} from '../public/song-pack-rules.js';
 import {compareSongValues,matchesSong,matchesSongFlags,SONG_FILTER_DEFAULTS} from '../public/song-filters.js';
@@ -116,7 +116,7 @@ export class SongbookCatalog {
       })];
     });
   }
-  request({action,count=1,series,index,version,filters=SONG_FILTER_DEFAULTS,page=1,malIds=[],flags=[],wishlist=[]},rand=randomInt){
+  request({action,count=1,series,index,version,filters=SONG_FILTER_DEFAULTS,page=1,malIds=[],flags=[],wishlist=[],excludedAliases=[]},rand=randomInt){
     if(action==='type-progress')return {types:this.typeProgress(series)};
     if(action==='metrics'){
       if(!this.metricsByAudio){
@@ -135,13 +135,17 @@ export class SongbookCatalog {
     if(action==='collection-series')return {series:this.collectionSongs(series)};
     if(action==='flash'){
       const slots=Math.min(integer(count,1,20),this.groups.length);
-      const picked=new Set(),songs=[];
-      for(let i=this.groups.length-slots;i<this.groups.length;i++){
-        const roll=rand(i+1),index=picked.has(roll)?i:roll;
-        picked.add(index);
-        songs.push(this.recording(this.groups[index]));
+      const used=new Set(excludedAliases),swaps=new Map(),songs=[];
+      // Draw without replacement while materializing only the candidates we inspect.
+      for(let left=this.groups.length;left>0&&songs.length<slots;left--){
+        const pick=rand(left),index=swaps.get(pick)??pick;
+        swaps.set(pick,swaps.get(left-1)??left-1);
+        const song=this.recording(this.groups[index]),aliases=equivalentAliases(song.aliases);
+        if(aliases.some(alias=>used.has(alias)))continue;
+        for(const alias of aliases)used.add(alias);
+        songs.push(song);
       }
-      return {songs};
+      return {songs,exclusionsApplied:true};
     }
     if(action==='pack'){
       if(!this.groups.length)throw Object.assign(Error('No eligible songs are available.'),{status:503});

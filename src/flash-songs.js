@@ -24,27 +24,38 @@ export class FlashSongs {
     if(!window)return {open:false,rows:[]};
     const stock=()=>e.all('SELECT * FROM flash_song_stock WHERE starts=? AND ends=? ORDER BY id',window.start,window.ends);
     let rows=stock();
-    if(!rows.length){
-      if(this.loading?.starts!==window.start){
-        const pending=library({action:'flash',count:FLASH_SONG_COUNT});
-        this.loading={starts:window.start,pending};
+    const windowKey=window.start+':'+window.ends;
+    const missing=FLASH_SONG_COUNT-rows.length;
+    if(missing>0&&this.shortWindow!==windowKey){
+      const existing=new Set(rows.flatMap(row=>equivalentAliases(JSON.parse(row.recording).aliases)));
+      if(this.loading?.windowKey!==windowKey){
+        const pending=library({action:'flash',count:missing,excludedAliases:[...existing]});
+        this.loading={windowKey,pending};
       }
       const loading=this.loading;
       try{
         const result=await loading.pending;
         const current=this.window();
         if(current?.start!==window.start||current.ends!==window.ends)return {open:false,rows:[]};
-        e.tx(()=>{
-          if(stock().length)return;
+        rows=e.tx(()=>{
+          const currentStock=stock();
+          if(currentStock.length!==rows.length)return currentStock;
           const songs=result?.songs;
-          if(!Array.isArray(songs)||!songs.length||songs.length>FLASH_SONG_COUNT||
-            songs.some(song=>!song.audio||!song.anime?.length||!song.aliases?.length))
+          if(!Array.isArray(songs)||(!rows.length&&!songs.length)||songs.length>missing||
+            songs.some(song=>!song?.audio||!song.anime?.length||!song.aliases?.length))
             fail('Song stock is unavailable. Retry shortly.',503);
-          for(const song of songs)e.run('INSERT INTO flash_song_stock(starts,ends,price,recording) VALUES(?,?,?,?)',
-            window.start,window.ends,FLASH_SONG_PRICE,JSON.stringify(song));
+          for(const song of songs){
+            const aliases=equivalentAliases(song.aliases);
+            if(aliases.some(alias=>existing.has(alias)))continue;
+            e.run('INSERT INTO flash_song_stock(starts,ends,price,recording) VALUES(?,?,?,?)',
+              window.start,window.ends,FLASH_SONG_PRICE,JSON.stringify(song));
+            for(const alias of aliases)existing.add(alias);
+          }
           e.run('DELETE FROM flash_song_stock WHERE starts<?',window.start);
+          return stock();
         });
-        rows=stock();
+        // A new Game may briefly call a previous library version during rollout.
+        if(result.exclusionsApplied&&rows.length<FLASH_SONG_COUNT)this.shortWindow=windowKey;
       }finally{if(this.loading===loading)this.loading=null;}
     }
     const recordings=rows.map(row=>JSON.parse(row.recording));
