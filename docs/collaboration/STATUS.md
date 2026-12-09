@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## AniList JSON export help
+
+Runtime `684e5c6` is live on Worker `52ce29b6-099c-4d60-9a9d-3c6410c0d0ce`. Play explains how to install Automail and use AniList Settings → Import Lists → Export Anime when users select AniList JSON Export. The Play runtime tests, syntax checks, Worker dry build and live asset verification passed.
+
 ## Owned song marketplace tiles
 
 Runtime `741c068` is live on Worker `cb71c3d1-6b2f-4f97-adb6-d6549b25cde0`. Playback sits on the cover, song controls share a toolbar, and the listing footer aligns the price with the seller actions. Focused tests, syntax checks, the Worker dry build and Chromium layout checks at 320–2560px passed. The Gacha shell and five changed assets matched the deployed bytes.
