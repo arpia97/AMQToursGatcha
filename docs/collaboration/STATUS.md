@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Separate card copies in My Collection
+
+My Collection shows one tile per owned character or seiyuu copy. Each duplicate tile shows the total owned for that title. Enhanced copies display their own level, portrait and mine condition. Listing from an enhanced tile preselects that copy. Spare tiles use the existing shared level 1 inventory.
+
+Runtime `cb0aa36` is live on Gacha Worker `d4e00c04-ea39-430f-9170-de7a94136d91`. All 31 focused tests, syntax checks and the Wrangler dry run passed. Local Chromium verified copy counts, listing selection and the enhanced material picker at 390 and 1440 pixels. Gacha, My Collection, Play and health returned 200, and all four changed script and stylesheet assets matched the build.
+
 ## Collection, marketplace, history and Showcase polish
 
 Runtime `a1d348f` is live on Gacha Worker `2c464f24-9497-454f-88e1-de674ce97af4`. It includes `bdf8500`, initially deployed on Worker `c31cf128-84fe-49e8-8239-9854b4a4af0b`.
