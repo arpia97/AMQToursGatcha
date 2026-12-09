@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Independent mining shifts for duplicate copies
+
+Runtime `e1b1de8` is live on Gacha Worker `e3016c67-7cfc-45bc-bc99-cfcda0c41923`. Primary, enhanced and loose copies can work together, each with its own level, fatigue, credits and recall action. Auto-assign ranks every eligible copy by its projected 12-hour earnings. Existing shifts migrate to the primary copy with their saved roll progress. Sales, listings, pack sales and refinement settle outgoing copies, and working copies retain their shift through promotion or enhancement.
+
+All 832 tests, syntax checks and the Wrangler dry build passed. Chromium exercised individual choice, mood sorting, Auto-assign and Recall at 360 and 1440 pixels. Local Workers SQLite migrated an active legacy shift with its unpaid credits and prevented duplicate payout. Mine, Collection and health responded in production, the mine API rejected a signed-out read, and the four deployed scripts matched the tested build. Verified the live release with read-only requests.
+
 ## Local dates on quiz leaderboards
 
 Runtime `b74ca1e` is live on Gacha Worker `1d28fd47-8d00-4a9d-b6f5-3dc2da3df290`. Timed quiz boards show Date Achieved from the stored best-score timestamp. Leaderboards and profile #1 records format dates in the viewer’s browser time zone. Missing dates display a dash.

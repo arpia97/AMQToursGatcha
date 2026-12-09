@@ -16,7 +16,9 @@ All multiplayer song selection uses anime, eligible song type, then recording. R
 
 Each full second is a mining opportunity. Every find earns one credit. Rarity and level scale the chance per second. A level 1 AG ranges from 2.5% fully rested to 0.025% exhausted, averaging 2,160 credits per full-efficiency day or about 1,625 credits in its first continuous day. Each card retains 1% of its rested chance when exhausted. One fatigue point accrues per two hours worked and recovers per ten hours off duty, including escrow. Level 1 reaches 0% efficiency after 48 hours, and each additional level adds 12 working hours. Auto-assign projects earnings over the next 12 hours using the same curve. Offline finds use sampled gaps, and pre-cutover earnings are carried forward on first settlement.
 
-Selling, listing or refining the assigned copy pays its outstanding mine credits to its owner and frees the slot in the same transaction. Spending a spare leaves the assigned copy working. Completed shifts from before the change can still be collected manually.
+Separate owned copies of the same card can mine at once. Every primary, level 1 spare and separately enhanced copy has its own fatigue, shift and level. Auto-assign ranks copies individually for the next 12 hours and fills available slots. Fresh spares remain grouped internally until a shift or fatigue distinguishes them.
+
+Selling, listing or refining a working copy pays its outstanding credits and frees its slot in the same transaction. Other shifts continue, including a copy promoted to primary when the old primary leaves. Upgrade materials settle before they are consumed and their fatigue carries into the upgrade. A working upgrade target keeps its shift. Loose copies follow the existing stack order when consumed. Completed shifts from older versions remain collectible.
 
 ## Applications and Addresses
 
