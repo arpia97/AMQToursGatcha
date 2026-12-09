@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Repeat one song in Music
+
+Runtime `1da6288` is live on Gacha Worker `e4d0ceba-5e27-4ef6-a3ef-053959c1664e`. The shared Music control cycles from off to playlist repeat to repeat-one, which shows a small 1. Repeat-one restarts the track at its natural end and keeps Next available for manual skips.
+
+All 40 focused tests, syntax checks and the Wrangler dry build passed. Chromium checked the mini and inline players at 390 and 1440 pixels with native audio, including playlist wrapping, repeated playback, manual Next and reset on joining a Jam Party. The live Music route and health returned 200, the three published modules matched the build, and the Worker version serves 100% of traffic.
+
 ## Square song listing controls
 
 Runtime `aade31a` is live on Gacha Worker `dee91c89-64c9-4fdd-a510-878c9d164e71`. The left quick actions are 1.8 rem square. Collection uses the same height with room to wrap owner and wishlist counts.
