@@ -2,6 +2,7 @@ import {playAnimeGradingKey} from './anime-grading.js';
 import {isPotatoCoop} from '../public/hot-potato.js';
 import {titleKey,artistKey} from './play-artists.js';
 import {matchGuessFields,ONE_TEAM_FORMAT} from '../public/play-mode-rules.js';
+import {randomIndex} from '../public/random.js';
 
 const reject=message=>{throw Object.assign(Error(message),{status:409});};
 const fieldKey = field => field==='anime' ? playAnimeGradingKey : field==='artist' ? artistKey : titleKey;
@@ -94,7 +95,7 @@ export function selectWinners(state,catalog){
       eligible=leaders.filter(option=>catalogAnswer(catalog,field,option.answer));
       if(!eligible.length)continue;
     }
-    const chosen=eligible.length===1?eligible[0]:eligible[Math.floor(Math.random()*eligible.length)];
+    const chosen=eligible[randomIndex(eligible.length)];
     const owner=active.find(p=>p.id===chosen.owner);
     owner.answers[field]=chosen.answer;
     if(chosen.elapsedMs!=null)owner.lockedElapsedMs=chosen.elapsedMs;

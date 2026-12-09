@@ -1,7 +1,8 @@
 import {passTargets, mustPass, potatoRules} from '../public/hot-potato.js';
+import {randomIndex} from '../public/random.js';
 
 function randomPlayer(players) {
-  return players[Math.floor(Math.random() * players.length)];
+  return players.length ? players[randomIndex(players.length)] : undefined;
 }
 
 export function beginPotatoSong(state) {

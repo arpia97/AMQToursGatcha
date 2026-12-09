@@ -1,5 +1,6 @@
 import {playAnimeGradingKey} from './anime-grading.js';
 import {arenaRules, arenaPlayerCounts} from '../public/play-arena-config.js';
+import {randomIndex} from '../public/random.js';
 
 export function arenaSongCount(playerCount) {
   if (!arenaPlayerCounts.includes(playerCount)) {
@@ -116,7 +117,7 @@ export function selectArenaTitles(state) {
     const voteCounts = choices.map(choice => teammates.filter(player => player.arenaVote === choice.id).length);
     const highest = Math.max(...voteCounts);
     const tied = choices.filter((_, i) => voteCounts[i] === highest);
-    const winner = tied[Math.floor(Math.random() * tied.length)];
+    const winner = tied[randomIndex(tied.length)];
     const owner = teammates.find(player => player.arenaTitle?.id === winner.id);
     owner.answers.anime = winner.answer;
   }

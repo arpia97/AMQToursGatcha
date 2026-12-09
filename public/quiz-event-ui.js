@@ -6,6 +6,7 @@ import {autolockControl} from './amq-anime-search.js';
 import {quizRarity} from './quiz-rules.js';
 import {rarityClass} from './card-display.js';
 import {songLoadingBar} from './song-loading.js';
+import {shuffleRandom,createRandomSource} from './random.js';
 
 const seconds = 20;
 export function createEventQuiz({api, escape:e, sleeve, volumeControl, getVolume}) {
@@ -82,8 +83,7 @@ export function createEventQuiz({api, escape:e, sleeve, volumeControl, getVolume
     draw();
   }
   function start() {
-    order=Array.from({length:event.count},(_,i)=>i);
-    for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}
+    order=shuffleRandom(Array.from({length:event.count},(_,i)=>i),createRandomSource().index);
     position=0; score=0; outcomes=[]; round();
   }
   function next() {

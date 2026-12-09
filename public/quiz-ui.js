@@ -3,7 +3,7 @@ import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
 import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js?v=board-dismiss';
 import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=playable-years';
 import {imageControl, tableImageData, copySongImage} from './song-list-image.js';
-import {createEventQuiz} from './quiz-event-ui.js?v=song-list-image';
+import {createEventQuiz} from './quiz-event-ui.js?v=secure-shuffle';
 import {amqAnimeOptions,autolockAnswer,answerSearchControls,answerAutolock,saveAnswerAutolock,fuzzyAnimeSearch,saveFuzzyAnimeSearch} from './amq-anime-search.js';
 import {songLoadingBar,updateSongLoadingBar} from './song-loading.js';
 import {songProgressTrigger} from './detail-popover.js';

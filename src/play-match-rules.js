@@ -11,6 +11,7 @@ import { playFieldMatches, submittedArtists } from './play-artists.js';
 import {saveDraft,applyTimeoutDrafts,applyTimeoutProposals} from './play-drafts.js';
 import {POTATO_FORMAT, POTATO_COOP, isPotato, isPotatoCoop, validPotatoSize, potatoRules, passTargets, canAnswerPotato} from '../public/hot-potato.js';
 import {beginPotatoSong, passPotato, spendPotato, finishPotatoTurns, replaceDepartedHolders} from './hot-potato.js';
+import {createRandomSource,shuffleRandom} from '../public/random.js';
 export const PLAY_FORMATS=Object.freeze({[POTATO_FORMAT]:{size:2,teams:2},[POTATO_COOP]:{size:2,teams:1},[DUEL_FORMAT]:{size:2,teams:2},[ARENA_FORMAT]:{size:arenaRules.preferredPlayers},'ngmc-3v3':{size:6,teams:2},'ngmc-ranked':{size:8,teams:2},'1v1':{size:2,teams:2},'3v3':{size:6,teams:2},'1-team':{size:3,teams:1},[ONE_TEAM_FORMAT]:{size:oneTeamRules.maxPlayers,teams:1}});
 export const FIELDS=songArtistFields;
 function skipMajority(state){
@@ -51,8 +52,7 @@ export function makeMatch(id,format,players,songs,now=Date.now(),lobby=null) {
   if(!rules||players.length!==rules.size||new Set(players.map(p=>p.id)).size!==rules.size||!validSongs||
     survival&&(players.length<oneTeamRules.minPlayers||players.length>oneTeamRules.maxPlayers))fail('Invalid match setup.');
 
-  let roster=[...players];
-  for(let i=roster.length-1;i>0;i--){const x=new Uint32Array(1);crypto.getRandomValues(x);const j=x[0]%(i+1);[roster[i],roster[j]]=[roster[j],roster[i]];}
+  let roster=shuffleRandom([...players]);
   if(ngmc)roster=balanceNgmc(roster);
   if(arena)roster=pairPlayers(roster);
   const samples=new Uint32Array(songs.length);crypto.getRandomValues(samples);
@@ -64,7 +64,8 @@ export function makeMatch(id,format,players,songs,now=Date.now(),lobby=null) {
   if(studio){
     if(studioTeams && state.teams.length===1)state.studioBallot=true;
     if(!studio.randomSample)state.samplePositions.fill(Math.min(1-Number.EPSILON,studio.sample/100));
-    state.playbackRates=Array.from(samples,()=>studio.speedMode==='Fixed'?studio.speed:studio.minSpeed+Math.random()*(studio.maxSpeed-studio.minSpeed));
+    const {unit}=createRandomSource();
+    state.playbackRates=Array.from(samples,()=>studio.speedMode==='Fixed'?studio.speed:studio.minSpeed+unit()*(studio.maxSpeed-studio.minSpeed));
     state.clipSeconds=Math.ceil(studio.guess*(studio.speedMode==='Fixed'?studio.speed:studio.maxSpeed));
     if(studio.scoring==='Lives')state.teams.fill(studio.lives);
   }

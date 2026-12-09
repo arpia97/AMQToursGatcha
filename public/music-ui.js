@@ -5,7 +5,7 @@ import {cardActionIcon} from './card-quick-actions.js';
 import {jamPollDelay} from './jam-polling.js';
 import {openMatchChat} from './play-match-chat.js?v=party';
 import {songPoster} from './song-posters.js';
-import {createMusicPlayer,playerIcon} from './music-player.js?v=playlist-controls';
+import {createMusicPlayer,playerIcon} from './music-player.js?v=secure-shuffle';
 import {songAddButton,songCollectionButton,songQuickActions,songListButton,songSellButton,songTile,songTypeBadges} from './song-tiles.js?v=songbook-types';
 import {compareSongs,matchesSong,matchesSongFlags,songFilters,songFilterBar,songFilterParams,SONG_FILTER_DEFAULTS} from './song-filters.js';
 import {DUPLICATE_NOTES,SONG_EXCHANGE_COST} from './song-pack-rules.js';

@@ -1,3 +1,5 @@
+import {createRandomSource} from '../public/random.js';
+
 export const audioFilename = url => url.slice(url.lastIndexOf('/') + 1);
 export function songTypeKey(label) {
   const prefix = String(label ?? '').trim().match(/^(Opening|Ending|Insert|OP|ED|IN)(?=\b|\d)/i)?.[1].toUpperCase();
@@ -94,7 +96,7 @@ export function watchedRigOwners(lists, linkedAnime, selectedAnime) {
   return owners;
 }
 
-export function weightedAnimeOrder(weights, random = Math.random) {
+export function weightedAnimeOrder(weights, random = createRandomSource().unit) {
   // Sorting log-scores is equivalent to sorting R ** (1 / weight).
   return Array.from(weights, ([anime,weight]) => [anime, Math.log(Math.max(Number.MIN_VALUE,random())) / weight])
     .sort((a,b) => b[1] - a[1]).map(([anime]) => anime);

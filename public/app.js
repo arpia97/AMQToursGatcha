@@ -9,7 +9,7 @@ import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutopla
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js';
 import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=flash-song-grid';
 import {mountCreditMine} from './credit-mine-ui.js?v=auto-collect-removal';
-import {createMusicUI} from './music-ui.js?v=playlist-controls';
+import {createMusicUI} from './music-ui.js?v=secure-shuffle';
 import {installSongPreviews} from './song-tiles.js';
 import { applyMarketNotice } from "./market-notice-link.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
@@ -52,7 +52,7 @@ import {
   profileCardPanel,
 } from "./profile-cards-ui.js";
 import { titleBadges, titleSettingsPanel } from "./title-ui.js?v=membership-title";
-import {profileQuizPanel} from './profile-quiz-ui.js?v=ranked-history';
+import {profileQuizPanel} from './profile-quiz-ui.js?v=date-achieved';
 import {mountRankedHistory} from './ranked-profile-history.js?v=match-change';
 import {friendButton,friendsPanel} from './friends-ui.js';
 import { createTitleOrderEditor } from "./title-order.js";
@@ -803,7 +803,7 @@ const workingTitlePopovers = installDetailPopovers(document);
 let quizUI, arcadePage;
 const quizPlaying = () => page() === "quiz" && quizUI?.active();
 const loadQuizUI = loadOnce(async () => {
-  const { createQuizUI } = await import("./quiz-ui.js?v=quiz-manual-next");
+  const { createQuizUI } = await import("./quiz-ui.js?v=secure-shuffle");
   return quizUI = createQuizUI({
     gachaLayout: true,
     api,
@@ -3452,8 +3452,8 @@ async function handleFeatureClick(a, t) {
     }
     if (a === "profile-quiz-sort") {
       const key=t.dataset.sort;
-      if(!["quiz","category","time"].includes(key))return true;
-      ui.profileQuizSort={key,ascending:ui.profileQuizSort.key===key?!ui.profileQuizSort.ascending:true};
+      if(!["quiz","category","time","date"].includes(key))return true;
+      ui.profileQuizSort={key,ascending:ui.profileQuizSort.key===key?!ui.profileQuizSort.ascending:key!=="date"};
       render();$("[data-action=profile-quiz-sort][data-sort="+key+"]")?.focus({preventScroll:true});
       return true;
     }

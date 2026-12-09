@@ -1,11 +1,8 @@
 import {matchGuessFields} from '../public/play-mode-rules.js';
 import {playFieldMatches} from './play-artists.js';
+import {randomIndex,shuffleRandom} from '../public/random.js';
 
 const MAX_EVENTS=36000,MAX_PLAYER_EVENTS=4000;
-function shuffle(values){
-  for(let i=values.length-1;i>0;i--){const n=new Uint32Array(1);crypto.getRandomValues(n);const j=n[0]%(i+1);[values[i],values[j]]=[values[j],values[i]];}
-  return values;
-}
 const laterBatchSize = 4;
 const firstRounds = state => Math.min(state.songs.length,state.mode === 'ngmc-ranked' ? 12 : 10);
 
@@ -15,12 +12,12 @@ export function prepareAudioPool(state,decoys=[],sealed=false){
   state.decoys = decoys.filter(d=>!state.songs.some(s=>s.audio===d.audio)).slice(0,3);
 
   const assignedIndex = sealed && first && state.decoys.length
-    ? crypto.getRandomValues(new Uint32Array(1))[0] % entries.length
+    ? randomIndex(entries.length)
     : -1;
   if (assignedIndex >= 0) state.decoys[0] = {...state.decoys[0], assignedRound:assignedIndex+1};
   const openingDecoys = assignedIndex >= first ? state.decoys.slice(1) : state.decoys;
   const decoySlot = decoy => ({audio:decoy.audio,round:null});
-  state.audioPool = shuffle([...entries.slice(0,first),...openingDecoys.map(decoySlot)]);
+  state.audioPool = shuffleRandom([...entries.slice(0,first),...openingDecoys.map(decoySlot)]);
   state.audioPreload = state.audioPool.length;
 
   if (sealed) {
@@ -32,10 +29,10 @@ export function prepareAudioPool(state,decoys=[],sealed=false){
       const end = start + laterBatchSize;
       const batch = entries.slice(start,end);
       if (assignedIndex >= start && assignedIndex < end) batch.push(decoySlot(state.decoys[0]));
-      state.audioPool.push(...shuffle(batch));
+      state.audioPool.push(...shuffleRandom(batch));
       state.audioBatchEnds.push(state.audioPool.length);
     }
-  } else state.audioPool.push(...shuffle(entries.slice(first)));
+  } else state.audioPool.push(...shuffleRandom(entries.slice(first)));
 }
 export function audioManifest(state){
   const window=state.audioSealed?audioWindow(state):null;

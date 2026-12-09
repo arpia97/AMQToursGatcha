@@ -1,8 +1,8 @@
 import {randomRecordings} from './play-random-selection.js';
 import {apportion,studioMix} from '../public/play-studio-rules.js';
 import {watchedWeights,weightedAnimeOrder,watchedRecordings,audioFilename,songTypeKey} from './play-watched-selection.js';
+import {createRandomSource,shuffleRandom} from '../public/random.js';
 const unavailable=message=>Object.assign(Error(message),{status:422});
-const shuffle=items=>{for(let i=items.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[items[i],items[j]]=[items[j],items[i]];}return items;};
 const range=(n,lo,hi,fullLo,fullHi)=>lo===fullLo&&hi===fullHi||Number.isFinite(n)&&n>=lo&&n<=hi;
 const taxonomy=(values,filters,logic)=>logic==='AND'?filters.every(v=>values.includes(v)):!filters.length||filters.some(v=>values.includes(v));
 export function eligibleOccurrence(s,song,anime){
@@ -15,7 +15,7 @@ export function eligibleOccurrence(s,song,anime){
     (season!=null?season>=s.from&&season<=s.to:s.from===1924*4&&s.to>=new Date().getUTCFullYear()*4+Math.floor(new Date().getUTCMonth()/3))&&
     range(score,s.scoreFrom,s.scoreTo,0,10)&&(!s.top||rank!=null&&rank<=s.top)&&taxonomy(genres,s.genres,s.genreLogic)&&taxonomy(tags,s.tags,s.tagLogic);
 }
-export async function selectStudio(data,meta,s,lists,verify,{exclude=[],excludeAnime=[],replacement}={}){
+export async function selectStudio(data,meta,s,lists,verify,{exclude=[],excludeAnime=[],replacement,random=createRandomSource()}={}){
   const excluded=new Set(exclude.map(audioFilename)),usedAnime=new Set(s.dupes?[]:excludeAnime);
   const eligible=new Map();
   const byId=new Map(data.ngmcRows.map(row=>[row.annSongId,row]));
@@ -40,12 +40,12 @@ export async function selectStudio(data,meta,s,lists,verify,{exclude=[],excludeA
     if(!owners.has(anime))owners.set(anime,[]);
     owners.get(anime).push(p);
   }
-  const [watchCount,unwatched,random]=studioMix(s);
+  const [watchCount,unwatched,randomCount]=studioMix(s);
   const batches=[];
   if(replacement)batches.push({...replacement,count:1});
   else{
     if(watchCount&&['Forced Equal','Force Weighted'].includes(s.watchMethod)){
-      const ps=shuffle([...participants]);
+      const ps=shuffleRandom([...participants],random.index);
       if(!ps.length||s.watchMethod==='Forced Equal'&&(watchCount%ps.length||ps.some(p=>!p.size)))throw unavailable('Forced Equal needs a Watched list for everyone and a Watched song count divisible by the player count.');
       const quotas=apportion(watchCount,ps.map(p=>s.watchMethod==='Forced Equal'?1:p.size));
       if(quotas.reduce((a,b)=>a+b,0)!==watchCount)throw unavailable('No imported Watched lists.');
@@ -53,7 +53,7 @@ export async function selectStudio(data,meta,s,lists,verify,{exclude=[],excludeA
       batches.sort((a,b)=>participants.find(p=>p.id===a.owner).anime.size-participants.find(p=>p.id===b.owner).anime.size);
     }else if(watchCount)batches.push({kind:'watched',count:watchCount});
     if(unwatched)batches.push({kind:'unwatched',count:unwatched});
-    if(random)batches.push({kind:'random',count:random});
+    if(randomCount)batches.push({kind:'random',count:randomCount});
   }
   const result=[];
   for(const {kind,owner,count} of batches){
@@ -85,11 +85,10 @@ export async function selectStudio(data,meta,s,lists,verify,{exclude=[],excludeA
         }
       }else{weights.set(anime,weight);options.set(anime,entries);}
     }
-    const randomIndex=n=>Math.floor(Math.random()*n);
-    const picks=repeatRandom?await randomRecordings(rows,count,verify,randomIndex,excluded):
-      await watchedRecordings(weightedAnimeOrder(weights),options,count,async(g,url)=>{
+    const picks=repeatRandom?await randomRecordings(rows,count,verify,random.index,excluded):
+      await watchedRecordings(weightedAnimeOrder(weights,random.unit),options,count,async(g,url)=>{
       const verified=await verify(g,url);return verified&&!excluded.has(audioFilename(verified))?verified:null;
-    },randomIndex,audioFilename);
+    },random.index,audioFilename);
     if(picks.length<count)throw unavailable('Only '+picks.length+' of '+count+' '+kind+' songs fit these filters'+(owner?' for an assigned player':'')+'. Change the filters or song count.');
     for(const pick of picks){
       const anime=Number(String(pick.anime).split(':')[0]);if(!s.dupes)usedAnime.add(anime);
@@ -97,5 +96,5 @@ export async function selectStudio(data,meta,s,lists,verify,{exclude=[],excludeA
       result.push({...pick,anime,bucket:{kind,...(owner?{owner}:{})}});
     }
   }
-  return shuffle(result);
+  return shuffleRandom(result,random.index);
 }

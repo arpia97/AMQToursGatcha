@@ -1,15 +1,8 @@
 import {songTypeKey} from './play-watched-selection.js';
+import {createRandomSource,shuffleRandom} from '../public/random.js';
 
 const types=['OP','ED','IN'];
 const quota=10;
-function shuffled(values,random){
-  const items=[...values];
-  for(let i=items.length-1;i>0;i--){
-    const j=Math.floor(random()*(i+1));
-    [items[i],items[j]]=[items[j],items[i]];
-  }
-  return items;
-}
 
 // Match the thirty slots to distinct values. An augmenting path can move an
 // earlier slot when an insert or a shared recording has fewer alternatives.
@@ -44,12 +37,12 @@ export function yearPools(data,meta){
   }
   return pools;
 }
-function options(pool,random){
+function options(pool,randomIndex){
   const slots=[];
   for(const type of types){
     const shows=pool.get(type);
-    const ordered=shuffled(shows.keys(),random);
-    const entries=ordered.flatMap(anime=>shuffled(shows.get(anime),random).map(group=>({anime,group,type})));
+    const ordered=shuffleRandom([...shows.keys()],randomIndex);
+    const entries=ordered.flatMap(anime=>shuffleRandom([...shows.get(anime)],randomIndex).map(group=>({anime,group,type})));
     for(let i=0;i<quota;i++)slots.push(entries);
   }
   return slots;
@@ -63,10 +56,11 @@ export function eligibleYear(pool){
   }
   return true;
 }
-export function drawYear(pool,random=Math.random){
+export function drawYear(pool,random){
+  const randomIndex=random?(n=>Math.floor(random()*n)):createRandomSource().index;
   let best=null,diversity=0;
   for(let attempt=0;attempt<12;attempt++){
-    const slots=options(pool,random);
+    const slots=options(pool,randomIndex);
     const shows=assign(slots,'anime',true);
     const byShow=slots.map((items,i)=>shows[i]?items.filter(x=>x.anime===shows[i].anime):items);
     const byShowPicks=assign(byShow,'group');

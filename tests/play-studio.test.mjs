@@ -209,9 +209,10 @@ test('Mixed draws enforce exact bucket sizes, owner quotas, and unique playable 
   await assert.rejects(selectStudio(data,meta,{...base,types:['ED']},[],async(_,url)=>url),/fit these filters/);
 });
 
-test('all custom pool slots pick types evenly, including repeat shows and filtered replacement draws',async t=>{
+test('all custom pool slots pick types evenly, including repeat shows and filtered replacement draws',async()=>{
   let state=329;
-  t.mock.method(Math,'random',()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/2**32;});
+  const unit=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/2**32;};
+  const random={unit,index:n=>Math.floor(unit()*n)};
   const types=['OP','ED','ED','ED','ED','IN'];
   const ids=types.map((_,i)=>i+1);
   const data={groups:ids.map(i=>[i]),sources:ids.map(i=>i+'.mp3'),ngmcRows:[],extras:new Map(),preferred:[],
@@ -228,14 +229,14 @@ test('all custom pool slots pick types evenly, including repeat shows and filter
       const mix=[kind==='watched'?songs:0,kind==='unwatched'?songs:0,kind==='random'?songs:0];
       let withOpening=0;
       for(let i=0;i<1200;i++){
-        const picks=await selectStudio(data,meta,{...poolRules,dupes,songs,mix},poolLists,async(_,url)=>url);
+        const picks=await selectStudio(data,meta,{...poolRules,dupes,songs,mix},poolLists,async(_,url)=>url,{random});
         assert.equal(new Set(picks.map(p=>p.group)).size,picks.length);
         assert.ok(picks.every(p=>p.bucket.kind===kind&&(p.label==='OP'||p.label==='ED')));
         if(picks.some(p=>p.label==='OP'))withOpening++;
       }
       assert.ok(Math.abs(withOpening/1200-(dupes?.75:.5))<.05, kind+': '+withOpening);
       const replacement=await selectStudio(data,meta,{...poolRules,dupes},poolLists,async(_,url)=>url,
-        {exclude:['1.mp3'],replacement:{kind}});
+        {exclude:['1.mp3'],replacement:{kind},random});
       assert.equal(replacement[0].label,'ED');
     }
   }

@@ -241,7 +241,7 @@ export class Quiz {
     // Only legacy quizzes with missing achievement timestamps need reconciliation.
     const missing=this.e.all("SELECT DISTINCT p.quiz FROM quiz_progress p JOIN quiz_progress mine ON mine.quiz=p.quiz JOIN quizzes q ON q.id=p.quiz WHERE mine.player=? AND q.published=1 AND p.best_at IS NULL",player);
     for(const {quiz} of missing)this.ensureBestAt(quiz);
-    const rows=this.e.all(`SELECT q.id,q.name,q.category,p.best AS score,p.best_duration_ms AS durationMs,
+    const rows=this.e.all(`SELECT q.id,q.name,q.category,p.best AS score,p.best_duration_ms AS durationMs,p.best_at AS bestAt,
       NOT EXISTS(SELECT 1 FROM quiz_progress r JOIN players u ON u.id=r.player WHERE r.quiz=p.quiz AND
         (r.best>p.best OR (r.best=p.best AND
           (COALESCE(r.best_duration_ms,9007199254740991)<COALESCE(p.best_duration_ms,9007199254740991) OR

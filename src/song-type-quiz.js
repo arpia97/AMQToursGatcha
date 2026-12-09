@@ -1,5 +1,6 @@
 import {SONG_TYPE_QUIZZES,SONG_TYPE_LENGTH} from '../public/quiz-rules.js';
 import {audioFilename,songTypeKey} from './play-watched-selection.js';
+import {createRandomSource} from '../public/random.js';
 
 const priority={preferredQuiz:0,quiz:1,sheet:2,amq:3};
 
@@ -63,13 +64,14 @@ export function songTypePools(data,metadata){
   }));
 }
 
-export function drawSongTypeEntries(pool,random=Math.random){
+export function drawSongTypeEntries(pool,random){
   const count=Math.min(pool.length,SONG_TYPE_LENGTH), selected=[], deferred=[];
   const seenShows=new Set(), swaps=new Map();
+  const randomIndex=random?(n=>Math.floor(random()*n)):createRandomSource().index;
   // Sample a random permutation lazily. Large catalogues generally need only
   // about 100 visits. A sparse pool can reuse a show after scanning every option.
   for(let i=0;i<pool.length && selected.length<count;i++){
-    const j=i+Math.floor(random()*(pool.length-i));
+    const j=i+randomIndex(pool.length-i);
     const candidate=pool[swaps.get(j)??j];
     swaps.set(j,swaps.get(i)??i);
     swaps.delete(i);
@@ -86,6 +88,6 @@ export function drawSongTypeEntries(pool,random=Math.random){
   return selected;
 }
 
-export function drawSongType(pool,random=Math.random){
+export function drawSongType(pool,random){
   return drawSongTypeEntries(pool,random).map(entry=>entry.group);
 }

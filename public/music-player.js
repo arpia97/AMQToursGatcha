@@ -2,6 +2,7 @@ import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle} from './music-titles.js';
 import {musicVolume,audibleMusicVolume,setMusicVolume} from './music-volume.js';
 import {posterIds} from './song-posters.js';
+import {shuffleRandom,createRandomSource} from './random.js';
 
 function timestamp(seconds){
   const total=Math.floor(seconds||0);
@@ -159,12 +160,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast}){
     playlistTracks=[];shuffling=false;repeating=false;align();
   }
   function shuffled(tracks){
-    const result=[...tracks];
-    for(let i=result.length-1;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1));
-      [result[i],result[j]]=[result[j],result[i]];
-    }
-    return result;
+    return shuffleRandom([...tracks],createRandomSource().index);
   }
   async function stepBook(delta){
     const cursor=bookQueue;

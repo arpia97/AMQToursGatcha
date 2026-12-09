@@ -1,4 +1,5 @@
 import { installEnhancedCopies, withEnhancedCopies, enhanceSpare, takeEnhancementMaterial } from './enhanced-copies.js';
+import { randomIndex } from "../public/random.js";
 import {galleryCounts,installCardGallery,refundPortraitOverpayments} from './card-gallery.js';
 import { importedPortrait } from "./community-cards.js";
 import { installInbox, inboxSummary, saveNoticePreferences } from "./inbox.js";
@@ -70,12 +71,7 @@ export function text(s, max = 160) {
 }
 export function randomInt(n) {
   integer(n, 1, 100000000);
-  const limit = Math.floor(4294967296 / n) * n;
-  let v;
-  do {
-    v = crypto.getRandomValues(new Uint32Array(1))[0];
-  } while (v >= limit);
-  return v % n;
+  return randomIndex(n);
 }
 export class Engine {
   constructor(db, transaction, now = () => Date.now(), rand = randomInt) {

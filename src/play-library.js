@@ -8,6 +8,7 @@ import {arenaSongCount} from './play-arena.js';
 import {playAudioSource,playableMirror} from './play-media.js';
 import {watchedRigOwners, watchedWeights, weightedAnimeOrder, watchedRecordings, watchedCandidates, countWatchedCandidates, audioFilename, songTypeKey} from './play-watched-selection.js';
 import {randomRecordings} from './play-random-selection.js';
+import {createRandomSource,shuffleRandom} from '../public/random.js';
 import { libraryJSON, libraryShards } from './quiz-library.js';
 import { animeTitleKey, titleKey, artistKey, artistAliasLabels, recordingArtistRules } from './play-artists.js';
 import {songIsDub,unavailableQuizAudio} from "../public/quiz-rules.js";
@@ -265,11 +266,7 @@ export class PlayLibrary {
     if(year==null)return {years:[...this.years.pools.keys()].filter(y=>y<cutoff).sort((a,b)=>b-a)};
     const pool=year<cutoff&&this.years.pools.get(year);
     if(!pool)throw Object.assign(Error('This year does not have a complete 30-song quiz.'),{status:422});
-    const picks=drawYear(pool);
-    for(let i=picks.length-1;i>0;i--){
-      const j=Math.floor(Math.random()*(i+1));
-      [picks[i],picks[j]]=[picks[j],picks[i]];
-    }
+    const picks=shuffleRandom(drawYear(pool));
     return {songs:picks.map(({group,type})=>this.quizRecording(data,group,type))};
   }
   async studioInfo(){
@@ -313,7 +310,7 @@ export class PlayLibrary {
     if(!Number.isInteger(count)||count<1||count>maxSongs)throw Error('Invalid song count.');
     const allowShort=mode===ONE_TEAM_MODE&&!exclude;
     if(!allowShort&&data.groups.length<count)throw Object.assign(Error('The song pool is too small for this match.'),{status:503});
-    const selected=new Set(),verifiedAudio=new Map(),random=new Uint32Array(1);
+    const selected=new Set(),verifiedAudio=new Map(),random=createRandomSource();
     const ranked=mode==='ngmc-ranked';
     let target=exclude?1:ranked?35:allowShort?Math.min(count,data.groups.length):count;
     if(progress)Object.assign(progress,{stage:'songs',done:0,total:target});
@@ -340,7 +337,7 @@ export class PlayLibrary {
       }
       return url;
     };
-    const randomIndex=length=>Math.floor(crypto.getRandomValues(random)[0]/4294967296*length);
+    const randomIndex=random.index;
     const tried=new Set();
     const buckets=new Map();
     if(studio){
@@ -354,7 +351,7 @@ export class PlayLibrary {
       }
       if(!target||candidates.size<target)throw shortPool();
       for(const anime of weights.keys())if(!candidates.has(anime))weights.delete(anime);
-      const recordings=await watchedRecordings(weightedAnimeOrder(weights),new Map([...candidates].map(([anime,options])=>[anime,[...options.values()]])),target,verify,randomIndex,audioFilename);
+      const recordings=await watchedRecordings(weightedAnimeOrder(weights,random.unit),new Map([...candidates].map(([anime,options])=>[anime,[...options.values()]])),target,verify,randomIndex,audioFilename);
       if(!recordings.length||!allowShort&&recordings.length!==target)throw shortPool();
       for(const {anime,group,url,label} of recordings){
         selected.add(group);tried.add(group);pickedAnime.set(group,anime);verifiedAudio.set(group,url);pickedType.set(group,label);
@@ -375,7 +372,7 @@ export class PlayLibrary {
     // the scored song list. Check these links even in Song/Artist mode.
     const extras=exclude?[]:available.filter(i=>!tried.has(i));
     // Partial shuffle: only twelve draws, not tens of thousands of RNG calls.
-    for(let i=0;i<Math.min(12,extras.length);i++){crypto.getRandomValues(random);const j=i+random[0]%(extras.length-i);[extras[i],extras[j]]=[extras[j],extras[i]];}
+    for(let i=0;i<Math.min(12,extras.length);i++){const j=i+randomIndex(extras.length-i);[extras[i],extras[j]]=[extras[j],extras[i]];}
     const candidates=extras.slice(0,12);
     const ids=[...selected,...candidates].flatMap(index=>data.groups[index]);
     const songsChecked=Date.now();
