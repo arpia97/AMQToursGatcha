@@ -69,6 +69,9 @@ export function createSongbookUI({api,modal,itemModal=()=>modal,escape:e,execute
       }
     }
   }
+  document.addEventListener('songbook-changed',event=>{
+    for(const id of event.detail?.sold||[])updatePulls(id,{sold:true});
+  });
   function reveal(result,page=1){
     opening=result;
     const pages=Math.ceil(result.pulls.length/20);

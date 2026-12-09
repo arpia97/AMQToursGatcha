@@ -6,7 +6,7 @@ import {backfillAnimeTitles,decorateProgress,settleAnimeTitles} from '../src/ani
 import {animeTile} from '../public/anime-completion-ui.js';
 import {SongbookCatalog} from '../src/songbook-catalog.js';
 import {songListingPage} from '../src/song-market.js';
-import {songbookRequest,profileSongPage} from '../src/songbook.js';
+import {songbookRequest,profileSongPage,addSongToBook} from '../src/songbook.js';
 import {musicAnimeTitle,musicSongTitle} from '../public/music-titles.js';
 import {songAnimeNames} from '../src/songbook-identities.js';
 import {musicAction,musicRead} from '../src/music.js';
@@ -575,6 +575,53 @@ test('selling a song pays a flat 100 once, enforces ownership and removes it fro
   assert.equal((await call('songbook?owned=1')).rows.length,0);
   assert.equal(e.one('SELECT count(*) AS n FROM songbook_alias WHERE owned=?',id).n,0);
 });
+test('song batch review spans pages and a sale revalidates the chosen recordings in one transaction',async()=>{
+  const {e,call}=fixture();
+  e.host('players',{players:[{id:'other',name:'Other'}]});
+  const insert=(i,player='p')=>addSongToBook(e,player,{title:'Recording '+i,artist:i===0?'Side project':'Band',audio:'audio'+i,
+    aliases:['test:'+i],anime:[{mal:22,name:'Alpha',types:['OP']}]});
+  const ids=Array.from({length:25},(_,i)=>insert(i));
+  const other=insert(99,'other');
+  const [protectedId,listedId,auctionId,tradeId]=ids.slice(-4);
+  await call('songbook-flag',{id:protectedId,flag:'protected',enabled:true},'protect');
+  e.action('p','list-card',{song:listedId,venue:'shop',price:200});
+  e.action('p','list-card',{song:auctionId,venue:'auction',price:200,hours:1});
+  e.action('p','trade-list',{song:tradeId});
+  const preview=()=>call('songbook?view=batch-sale&q=Band');
+  const {rows}=await preview();
+  assert.deepEqual(new Set(rows.map(s=>s.id)),new Set(ids.slice(1,-4)));
+  assert.equal((await call('songbook?view=batch-sale&q=Alpha')).rows.length,21);
+  assert.equal((await call('songbook?view=batch-sale&q=Side')).rows[0].id,ids[0]);
+  assert.ok(rows.every(song=>!('audio' in song)));
+  const choices=rows.slice(-2).map(({id,title,acquired})=>({id,title,acquired}));
+  const [first,second]=choices;
+  const list=e.tx(()=>musicAction(e,'p',{op:'create-list',name:'Sale fixture',track:first.id}));
+  e.run('UPDATE music_lists SET tracks=? WHERE id=?',JSON.stringify([first.id,protectedId,second.id]),list.id);
+  const rev=e.one('SELECT rev FROM music_lists WHERE id=?',list.id).rev;
+  await call('songbook-flag',{id:first.id,flag:'showcased',enabled:true},'showcase');
+  await call('songbook-flag',{id:second.id,flag:'protected',enabled:true},'protect-late');
+  const sell=(items,key)=>call('songbook-sell-batch',{items},key);
+  const before=e.player('p').balance;
+  await assert.rejects(sell(choices,'stale'),/no longer available/);
+  await assert.rejects(sell([first,{...second,id:other}],'not-owned'),/no longer available/);
+  await assert.rejects(sell([first,first],'duplicate'),/Review the songs/);
+  await assert.rejects(sell([{...first,acquired:first.acquired-1}],'stale-copy'),/no longer available/);
+  assert.equal(e.player('p').balance,before);
+  assert.equal(e.one('SELECT rev FROM music_lists WHERE id=?',list.id).rev,rev);
+  await call('songbook-flag',{id:second.id,flag:'protected',enabled:false},'unprotect');
+  const sold=await sell(choices,'sale');
+  assert.deepEqual(sold.sold,choices.map(song=>song.id));
+  assert.equal(sold.credits,200);
+  assert.deepEqual(await sell(choices,'sale'),sold);
+  await assert.rejects(sell(choices,'new-key'),/no longer available/);
+  assert.equal(e.player('p').balance,before+200);
+  const saved=e.one('SELECT tracks,rev FROM music_lists WHERE id=?',list.id);
+  assert.equal(saved.rev,rev+1);
+  assert.deepEqual(JSON.parse(saved.tracks),[protectedId]);
+  assert.equal(e.one('SELECT owned FROM songbook_featured WHERE player=?','p'),undefined);
+  assert.equal((await preview()).rows.length,18);
+});
+
 test('bulk song packs validate quantity and charge and reveal all draws once',async()=>{
   const {e,call}=fixture();
   const buy=(count,key)=>call('songbook-pack',{count},key);

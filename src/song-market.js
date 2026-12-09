@@ -4,6 +4,10 @@ import {fail,integer} from './engine.js';
 import {noteSongs} from './anime-completion.js';
 import {DUPLICATE_NOTES,SONG_SELL_PRICE} from '../public/song-pack-rules.js';
 
+export const SONG_BATCH_LIMIT = 200;
+const sellableSongs = `FROM songbook_owned s LEFT JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id
+  WHERE s.player=? AND coalesce(f.protected,0)=0 AND NOT EXISTS (SELECT 1 FROM song_listed l WHERE l.owned=s.id)`;
+
 // Each listing locks one owned recording. The ordinary market holds the credits
 // and determines when a withdrawal, purchase or auction claim can release it.
 export function installSongMarket(e){
@@ -37,12 +41,16 @@ export function checkSongBuyer(e,player,token){
   if(e.one('SELECT 1 FROM songbook_alias WHERE player=? AND alias IN (SELECT value FROM json_each(?)) LIMIT 1',player,JSON.stringify(equivalentAliases(aliases))))
     fail('You already own this song.',409);
 }
-function removeSongReferences(e,player,owned){
-  for(const list of e.all('SELECT id,tracks FROM music_lists WHERE player=? AND EXISTS(SELECT 1 FROM json_each(tracks) WHERE value=?)',player,owned))
-    e.run('UPDATE music_lists SET tracks=?,rev=rev+1 WHERE id=?',JSON.stringify(JSON.parse(list.tracks).filter(id=>id!==owned)),list.id);
-  e.run('DELETE FROM music_automatic_order WHERE player=? AND owned=?',player,owned);
-  for(const table of ['songbook_flags','songbook_featured','songbook_alias'])
-    e.run('DELETE FROM '+table+' WHERE player=? AND owned=?',player,owned);
+function removeSongReferences(e,player,ids){
+  const owned=new Set(ids),encoded=JSON.stringify(ids);
+  const includesId='IN (SELECT value FROM json_each(?))';
+  const lists=e.all(`SELECT id,tracks FROM music_lists WHERE player=? AND EXISTS (SELECT 1 FROM json_each(tracks) WHERE value ${includesId})`,player,encoded);
+  for(const list of lists){
+    const tracks=JSON.parse(list.tracks).filter(id=>!owned.has(id));
+    e.run('UPDATE music_lists SET tracks=?,rev=rev+1 WHERE id=?',JSON.stringify(tracks),list.id);
+  }
+  for(const table of ['music_automatic_order','songbook_flags','songbook_featured','songbook_alias'])
+    e.run(`DELETE FROM ${table} WHERE player=? AND owned ${includesId}`,player,encoded);
 }
 
 export function sellSong(e,player,body){
@@ -54,10 +62,35 @@ export function sellSong(e,player,body){
   if(!song||song.acquired!==body.acquired||song.title!==body.title)fail('This song has changed. Refresh your Songbook.',409);
   if(song.protected)fail('Unprotect this song before selling it.',409);
   if(song.listed)fail('Withdraw the listing before selling this song.',409);
-  removeSongReferences(e,player,id);
+  removeSongReferences(e,player,[id]);
   e.run('DELETE FROM songbook_owned WHERE player=? AND id=?',player,id);
   e.wallet(player,SONG_SELL_PRICE,'Song sell-back · '+song.title);
   return {credits:SONG_SELL_PRICE,message:'Song sold for '+SONG_SELL_PRICE+' credits.'};
+}
+export function songBatchCandidates(e,player,searching){
+  const sql='SELECT s.id,s.acquired,s.recording '+sellableSongs+' ORDER BY s.acquired DESC,s.id DESC';
+  return searching?e.all(sql,player):e.all(sql+' LIMIT ?',player,SONG_BATCH_LIMIT+1);
+}
+export function sellSongBatch(e,player,{items}){
+  if(!Array.isArray(items)||items.length<1||items.length>SONG_BATCH_LIMIT)fail('Review a batch of up to '+SONG_BATCH_LIMIT+' songs.');
+  const reviewed=new Map();
+  for(const item of items){
+    const id=integer(item?.id,1);
+    if(reviewed.has(id)||!Number.isSafeInteger(item.acquired)||typeof item.title!=='string')fail('Review the songs before selling.');
+    reviewed.set(id,item);
+  }
+  const ids=[...reviewed.keys()],encoded=JSON.stringify(ids);
+  const songs=e.all(`SELECT s.id,s.acquired,json_extract(s.recording,'$.title') AS title
+    ${sellableSongs} AND s.id IN (SELECT value FROM json_each(?))`,player,encoded);
+  if(songs.length!==ids.length||songs.some(song=>{
+    const item=reviewed.get(song.id);
+    return song.acquired!==item.acquired||song.title!==item.title;
+  }))fail('Some songs are no longer available for this sale. Close this review and start a new one.',409);
+  removeSongReferences(e,player,ids);
+  e.run('DELETE FROM songbook_owned WHERE player=? AND id IN (SELECT value FROM json_each(?))',player,encoded);
+  const credits=ids.length*SONG_SELL_PRICE;
+  e.wallet(player,credits,'Song batch sell-back · '+ids.length+' songs');
+  return {credits,count:ids.length,sold:ids,message:ids.length.toLocaleString()+' '+(ids.length===1?'song':'songs')+' sold for '+credits.toLocaleString()+' credits.'};
 }
 export function releaseSongListing(e,player,token){
   const row=e.one('SELECT l.owned,l.seller,s.recording FROM song_listed l JOIN songbook_owned s ON s.id=l.owned AND s.player=l.seller WHERE l.token=?',token);
@@ -68,7 +101,7 @@ export function releaseSongListing(e,player,token){
   const aliases=e.all('SELECT alias FROM songbook_alias WHERE player=? AND owned=?',...args).map(r=>r.alias);
   const encoded=JSON.stringify(equivalentAliases(aliases));
   const duplicate=e.one('SELECT owned FROM songbook_alias WHERE player=? AND alias IN (SELECT value FROM json_each(?)) LIMIT 1',player,encoded);
-  removeSongReferences(e,row.seller,row.owned);
+  removeSongReferences(e,row.seller,[row.owned]);
   if(duplicate){
     e.run('DELETE FROM songbook_owned WHERE id=?',row.owned);
     e.run('INSERT INTO songbook_notes VALUES(?,?) ON CONFLICT(player) DO UPDATE SET balance=balance+excluded.balance',player,DUPLICATE_NOTES);

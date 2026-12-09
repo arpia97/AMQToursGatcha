@@ -6,8 +6,8 @@ import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=featured-playlist';
-import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js';
-import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=listing-controls';
+import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-batch-sale';
+import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-batch-sale';
 import {mountCreditMine} from './credit-mine-ui.js?v=auto-collect-removal';
 import {createMusicUI} from './music-ui.js?v=secure-shuffle';
 import {installSongPreviews} from './song-tiles.js';

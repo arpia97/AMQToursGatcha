@@ -2190,7 +2190,7 @@ export class Game extends DurableObject {
       }
       return json(e.mutate(session.player+':music',request.headers.get('Idempotency-Key'),b,()=>musicAction(e,session.player,b)));
     }
-    if (['songbook','songbook-pack','songbook-redeem','songbook-flag','songbook-sell'].includes(path)) {
+    if (['songbook','songbook-pack','songbook-redeem','songbook-flag','songbook-sell','songbook-sell-batch'].includes(path)) {
       this.bursts.take('songbook:'+session.player,30,5);
       const result=await songbookRequest(e,session.player,path,url,post,b,request.headers.get('Idempotency-Key'),async input=>{
         const data=await quizLibraryRequest(this.env,'/songbook',input);

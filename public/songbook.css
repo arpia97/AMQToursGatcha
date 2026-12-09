@@ -385,6 +385,13 @@ dialog.portrait-dialog{width:min(620px,94vw)}
 }
 .song-market-tile {min-width:0;display:flex;flex-direction:column;background:var(--panel,#191c24);border:1px solid var(--line,#353a46);border-radius:.65rem;overflow:hidden}
 .song-market-track,.song-market-sale {display:grid;align-items:center;gap:.75rem;padding:.75rem}
+.song-batch-toolbar {display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-top:.75rem}
+.song-batch-toolbar .song-category-search {flex:1 1 14rem;max-width:24rem;margin:0}
+.song-batch-toolbar .search {width:100%}
+.batch-grid.song-batch-grid {grid-template-columns:repeat(auto-fill,minmax(min(15rem,100%),1fr))}
+.song-batch-item {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.5rem;padding-inline-start:.75rem;cursor:pointer}
+.song-batch-item input {margin:0;accent-color:var(--mint)}
+.song-batch-item:has(input:not(:checked)) .song-market-track {opacity:.65}
 .song-sell-footer {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;min-height:3.4rem;padding:.5rem .75rem;border-top:1px solid var(--border)}
 .song-sell-footer button {white-space:nowrap}
 .profile-song-toolbar.collection-toolbar-main[data-filter-scope] {align-items:end}

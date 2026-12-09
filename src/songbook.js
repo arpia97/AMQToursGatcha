@@ -1,7 +1,7 @@
 import animeIdentities from './song-anime-labels.json' with {type:'json'};
 import {songAnimeNames,sharedRecordingId,equivalentAliases} from './songbook-identities.js';
 import {audioFilename} from './play-watched-selection.js';
-import {installSongMarket,marketSongAliases,sellSong} from './song-market.js';
+import {installSongMarket,marketSongAliases,sellSong,sellSongBatch,songBatchCandidates,SONG_BATCH_LIMIT} from './song-market.js';
 import {noteSongs} from './anime-completion.js';
 import {fail,integer,text} from './engine.js';
 import {SONG_PACK_PRICE,SONG_PACK_SIZE,DUPLICATE_NOTES,SONG_EXCHANGE_COST} from '../public/song-pack-rules.js';
@@ -202,6 +202,16 @@ export async function profileSongPage(e,viewer,params,library){
 export async function songbookRequest(e,player,path,url,post,body,key,library,checkSession){
   e.assertAccountUnlocked(player);
   if(path==='songbook'&&!post){
+    if(url.searchParams.get('view')==='batch-sale'){
+      const {q}=songFilters(url.searchParams),rows=[];
+      for(const row of songBatchCandidates(e,player,!!q)){
+        const song=storedSong(row.recording);
+        if(q&&!matchesSong(song,{q}))continue;
+        rows.push({...publicSong(song),id:row.id,acquired:row.acquired});
+        if(rows.length>SONG_BATCH_LIMIT)break;
+      }
+      return {rows:rows.slice(0,SONG_BATCH_LIMIT),hasMore:rows.length>SONG_BATCH_LIMIT};
+    }
     const tail=url.searchParams.get('owned')==='1'&&!url.searchParams.has('view')&&url.searchParams.get('page')==='last';
     let page=tail?1:integer(Number(url.searchParams.get('page')||1),1,100000);
     if(url.searchParams.get('view')==='type-progress'){
@@ -279,6 +289,7 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
       version:result.version,page,maxPage:Math.max(1,Math.ceil(result.total/20)),hasMore:page*20<result.total,notes:notes(e,player)};
   }
   if(post&&path==='songbook-sell')return e.mutate(player+':songbook-sell',key,body,()=>sellSong(e,player,body));
+  if(post&&path==='songbook-sell-batch')return e.mutate(player+':songbook-sell-batch',key,body,()=>sellSongBatch(e,player,body));
   if(!post||!['songbook-pack','songbook-redeem','songbook-flag'].includes(path))fail('Unknown songbook action.',404);
   const exchange=path==='songbook-redeem',scope=player+':'+path;
   const preference=path==='songbook-flag';
