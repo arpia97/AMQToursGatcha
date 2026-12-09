@@ -483,19 +483,42 @@ song-length {font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mu
   background:var(--mint,#b2dfc7);color:#182421;border-color:#182421;
 }
 .song-market-listings .song-market-preview:focus-visible {outline:2px solid white;outline-offset:1px}
-.song-market-listings .song-tile-options {gap:.3rem;padding-inline:.55rem}
-.song-market-quick-actions {display:flex;align-items:center;flex-wrap:wrap;min-width:0;gap:.2rem}
-.song-market-quick-actions .song-quick-actions {--card-action-size:1.8rem;flex-wrap:wrap;gap:.2rem}
+.song-market-listings .song-market-tile {container:market-listing / inline-size}
+.song-market-listings .song-tile-options {
+  display:grid;
+  grid-template-columns:9.8rem minmax(0,1fr);
+  gap:.3rem;
+  padding-inline:.55rem;
+}
+.song-market-quick-actions {display:flex;align-items:center;gap:.2rem}
+.song-market-quick-actions .song-quick-actions {--card-action-size:1.8rem;flex-wrap:nowrap;gap:.2rem}
 .song-market-quick-actions .song-quick-actions:empty {display:none}
 .song-market-quick-actions .song-add {margin:0;min-width:0;width:1.8rem;height:1.8rem}
-.song-market-listings .song-tile-options .song-buy {max-width:100%;margin-inline-start:auto;white-space:normal;overflow-wrap:anywhere;padding-inline:.45rem}
-.song-market-listings .song-market-sale {display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem;padding-inline:.55rem}
-.song-market-listings .song-market-sale > :first-child {flex:1 1 4rem;min-width:0}
-.song-market-price {overflow-wrap:anywhere;font-size:.9rem}
+.song-market-listings .song-tile-options .song-buy {
+  justify-self:end;
+  inline-size:min(100%,8.75rem);
+  min-inline-size:0;
+  min-height:2.7rem;
+  padding:.2rem .35rem;
+  line-height:1.15;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  text-wrap:balance;
+}
+.song-market-listings .song-market-sale {gap:.4rem;padding-inline:.55rem}
+.song-market-price {white-space:nowrap;font-size:.9rem}
 .song-market-sale > .song-market-listing-actions {
-  display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;min-width:0;margin-inline-start:auto;gap:.3rem;
+  display:flex;align-items:center;justify-content:flex-end;min-width:0;gap:.3rem;
 }
 .song-market-listing-actions .button {padding-inline:.5rem}
+@container market-listing (max-width:18.75rem){
+  .song-market-listings .song-market-sale {grid-template-columns:minmax(0,1fr)}
+  .song-market-listings .song-market-sale > :first-child {display:flex;align-items:center;justify-content:space-between;gap:.4rem}
+}
+@container market-listing (max-width:14.75rem){
+  .song-market-listings .song-tile-options {grid-template-columns:minmax(0,1fr)}
+  .song-market-quick-actions,.song-market-quick-actions .song-quick-actions,.song-market-sale > .song-market-listing-actions {flex-wrap:wrap}
+}
 .song-auction-grid .song-market-track {flex:none;grid-template-columns:3.85rem minmax(0,1fr);align-items:start;gap:.65rem}
 .song-auction-grid .song-market-cover {height:6.1rem}
 .song-auction-grid .song-market-info {align-content:start;gap:.1rem;line-height:1.2}
