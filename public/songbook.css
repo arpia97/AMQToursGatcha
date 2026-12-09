@@ -385,9 +385,15 @@ dialog.portrait-dialog{width:min(620px,94vw)}
 }
 .song-market-tile {min-width:0;display:flex;flex-direction:column;background:var(--panel,#191c24);border:1px solid var(--line,#353a46);border-radius:.65rem;overflow:hidden}
 .song-market-track,.song-market-sale {display:grid;align-items:center;gap:.75rem;padding:.75rem}
-.song-batch-toolbar {display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-top:.75rem}
-.song-batch-toolbar .song-category-search {flex:1 1 14rem;max-width:24rem;margin:0}
-.song-batch-toolbar .search {width:100%}
+.song-batch-toolbar {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-top:.75rem}
+.song-batch-toolbar .song-category-search {flex:0 1 16.25rem;min-width:0;margin:0}
+.song-batch-toolbar .search {width:100%;max-width:none;margin:0}
+.song-pack-result-tools {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin-bottom:.85rem}
+.song-batch-sort {display:inline-flex;align-items:center;gap:.45rem;color:var(--muted);font-size:.8rem}
+.song-batch-sort select {width:auto}
+.batch-review .song-batch-sort {margin-top:.6rem}
+dialog.batch-dialog > .text-button {margin:.5rem 1rem}
+dialog.batch-dialog > .text-button + #modal-body .batch-review {max-height:min(79dvh,750px)}
 .batch-grid.song-batch-grid {grid-template-columns:repeat(auto-fill,minmax(min(15rem,100%),1fr))}
 .song-batch-item {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:.5rem;padding-inline-start:.75rem;cursor:pointer}
 .song-batch-item input {margin:0;accent-color:var(--mint)}
@@ -397,6 +403,7 @@ dialog.portrait-dialog{width:min(620px,94vw)}
 .profile-song-toolbar.collection-toolbar-main[data-filter-scope] {align-items:end}
 .profile-song-toolbar .card-filter-field {min-width:8rem}
 .song-wishlist-footer {display:flex;justify-content:flex-end;border-top:1px solid var(--border);padding:.4rem .75rem}
+.song-buy {white-space:nowrap;font-variant-numeric:tabular-nums}
 .song-wishlist-footer .song-buy {min-height:2rem;padding:.25rem .65rem;white-space:nowrap;font-variant-numeric:tabular-nums}
 .song-sell-footer .song-list-button {min-height:2rem;padding:.3rem .7rem}
 .song-sell-footer .text-button {width:auto}

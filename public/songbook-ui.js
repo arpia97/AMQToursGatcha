@@ -3,7 +3,8 @@ import {preserveSearch} from './live-search.js';
 import {collectionPeoplePanel} from './card-collectors.js';
 import {songListingForm} from './song-listing-form.js';
 import {DUPLICATE_NOTES,SONG_SELL_PRICE,SONG_EXCHANGE_COST,SONG_PACK_PRICE,SONG_PACK_SIZE} from './song-pack-rules.js';
-import {songTile,songListButton,songSellButton} from './song-tiles.js';
+import {songTile,songListButton,songSellButton} from './song-tiles.js?v=song-pack-batch';
+import {reviewSongBatch,songAnimeSortControl,compareSongsByAnime} from './song-batch-sale.js';
 
 import {quantityInput} from './quantity-input.js';
 
@@ -18,9 +19,9 @@ export function songProgress({themes,inserts,linked}){
   if(!themes[1]&&!inserts[1])return '<small>No collectible songs are linked to this anime yet.</small>';
   return `<div class="songbook-progress"><strong>Songs · ${themes[0]} / ${themes[1]} OP &amp; ED</strong><progress aria-label="Opening and ending collection" max="${themes[1]||1}" value="${themes[0]}"></progress><small>Inserts · ${inserts[0]} / ${inserts[1]}</small></div>`;
 }
-export function createSongbookUI({api,modal,itemModal=()=>modal,escape:e,execute,balance,rememberCards,avatarHTML,profileURL,number}){
+export function createSongbookUI({api,modal,itemModal=()=>modal,dismiss,escape:e,execute,balance,rememberCards,avatarHTML,profileURL,number}){
   let current={owned:false,series:'',q:'',page:1}, version='';
-  let opening=null;
+  let opening=null,pullOrder='';
   const button=(action,label,attrs='')=>`<button class="button secondary" data-action="${action}" ${attrs}>${label}</button>`;
   const badge=(label,kind)=>`<span class="song-badge song-badge--${kind}">${label}</span>`;
   const notes=amount=>`<span class="song-notes"><span aria-hidden="true">♫</span> ${amount} Notes</span>`;
@@ -53,7 +54,7 @@ export function createSongbookUI({api,modal,itemModal=()=>modal,escape:e,execute
   function pullTile(song){
     return songTile(song,{
       escape:e,catalogue:true,packResult:true,
-      badge:song.sold?badge('Sold','duplicate'):song.duplicate?badge(`Duplicate · +${DUPLICATE_NOTES} Note`,'duplicate'):badge('New','new'),
+      badge:song.duplicate?badge(`Duplicate · +${DUPLICATE_NOTES} Note`,'duplicate'):song.sold?badge('Sold','duplicate'):badge('New','new'),
     });
   }
   function updatePulls(id,changes){
@@ -68,23 +69,43 @@ export function createSongbookUI({api,modal,itemModal=()=>modal,escape:e,execute
         if(sale)sale.innerHTML=songListButton(song,e)+songSellButton(song,e);
       }
     }
+    syncPackSaleButton();
+  }
+  const canSellPull=song=>!song.duplicate&&!song.sold&&!song.protected&&!song.listed;
+  function syncPackSaleButton(){
+    const control=document.querySelector('[data-action="songbook-pack-batch-sale"]');
+    if(control)control.disabled=!opening?.pulls.some(canSellPull);
   }
   document.addEventListener('songbook-changed',event=>{
     for(const id of event.detail?.sold||[])updatePulls(id,{sold:true});
   });
   function reveal(result,page=1){
+    if(opening!==result)pullOrder='';
     opening=result;
     const pages=Math.ceil(result.pulls.length/20);
-    const tiles=result.pulls.slice((page-1)*20,page*20).map(pullTile).join('');
+    const ordered=pullOrder==='anime'?[...result.pulls].sort(compareSongsByAnime):result.pulls;
+    const tiles=ordered.slice((page-1)*20,page*20).map(pullTile).join('');
     const pack = result.pulls.length > 1;
     const quantity=result.pulls.length/SONG_PACK_SIZE;
     const heading=pack?(quantity>1?`Your ${quantity} Song Packs`:'Your Song Pack'):result.pulls[0].duplicate?'Duplicate Song':'Song Collected';
     modal(`<header class="songbook-heading" data-pack-opening><h2>${heading}</h2>${notes(result.notes)}</header>
+      ${pack?`<div class="song-pack-result-tools">${result.opening?button('songbook-pack-batch-sale','Review Batch Sale →',result.pulls.some(canSellPull)?'':'disabled'):''}${songAnimeSortControl('Pull order','data-song-pull-sort',pullOrder)}</div>`:''}
       <ul class="song-tiles song-tiles--reveal song-tiles--catalogue">${tiles}</ul>
       ${pages>1?pagination(page,{pages,action:'songbook-results'}):''}
       <div class="songbook-footer">${volumeControl}${pack?button('songbook-review',quantity===1?'Open another pack':`Open ${quantity} more packs`,`data-count="${quantity}" ${balance()<quantity*SONG_PACK_PRICE?'disabled':''}`):''}${button('songbook-owned','My Songs')}</div>`,pack,'songbook-dialog');
+    document.querySelector('[data-song-pull-sort]')?.addEventListener('change',event=>{
+      pullOrder=event.target.value;
+      reveal(result);
+      document.querySelector('[data-song-pull-sort]')?.focus({preventScroll:true});
+    });
   }
   async function click(action,t){
+    if(action==='songbook-pack-batch-sale'&&opening?.opening){
+      const result=opening;
+      await reviewSongBatch({api,modal:itemModal(t),execute,escape:e,cancel:dismiss,
+        params:new URLSearchParams({opening:result.opening}),active:()=>opening===result});
+      return;
+    }
     if(action==='songbook-list'){
       const {title,artist='',id,venue='shop'}=t.dataset;
       const unprotect=t.dataset.unprotect==='1';

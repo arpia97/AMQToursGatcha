@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {Engine} from '../src/engine.js';
 import {backfillAnimeTitles,decorateProgress,settleAnimeTitles} from '../src/anime-completion.js';
+import {songCollectionButton} from '../public/song-tiles.js';
 import {animeTile} from '../public/anime-completion-ui.js';
 import {SongbookCatalog} from '../src/songbook-catalog.js';
 import {songListingPage} from '../src/song-market.js';
@@ -620,6 +621,63 @@ test('song batch review spans pages and a sale revalidates the chosen recordings
   assert.deepEqual(JSON.parse(saved.tracks),[protectedId]);
   assert.equal(e.one('SELECT owned FROM songbook_featured WHERE player=?','p'),undefined);
   assert.equal((await preview()).rows.length,18);
+});
+
+test('pack batch sale uses the current opening and only sells eligible new recordings',async()=>{
+  const {e,call}=fixture();
+  const song=(title,name)=>({title,artist:'Artist',anime:[{mal:22,name,types:['OP']}],audio:title+'.mp3',aliases:[title]});
+  const already=song('Already owned','Andromeda'),unrelated=song('Unrelated','Gundam');
+  const alreadyId=addSongToBook(e,'p',already),unrelatedId=addSongToBook(e,'p',unrelated);
+  const z=song('First New Song','Zephyr'),a=song('Second New Song','Alpha');
+  const listed=song('Listed New Song','Beta'),shielded=song('Protected New Song','Gamma');
+  const source=async()=>({songs:[already,z,a,listed,shielded,z]});
+  const pack=await call('songbook-pack',{count:2},'opening',source);
+  assert.equal(pack.opening,'opening');
+  assert.equal(pack.pulls[0].duplicate,true);
+  assert.equal(pack.pulls[5].duplicate,true);
+  assert.equal(pack.pulls[5].id,pack.pulls[1].id);
+  const keep=pack.pulls[4].id,lock=pack.pulls[3].id;
+  await call('songbook-flag',{id:keep,enabled:true,flag:'protected'},'protect');
+  e.action('p','list-card',{song:lock,venue:'shop',price:200});
+  const preview=()=>call('songbook?view=batch-sale&opening=opening&order=anime');
+  const {rows}=await preview();
+  assert.deepEqual(rows.map(s=>s.title),[a.title,z.title]);
+  const sorted=await call('songbook?owned=1&order=anime');
+  assert.deepEqual(sorted.rows.map(s=>s.anime[0].name),['Alpha','Andromeda','Beta','Gamma','Gundam','Zephyr']);
+  await assert.rejects(call('songbook?view=batch-sale&opening=missing'),/opening is no longer available/);
+  const items=rows.map(({id,title,acquired})=>({id,title,acquired}));
+  const nonPull=sorted.rows.find(s=>s.id===unrelatedId);
+  const sell=(items,key)=>call('songbook-sell-batch',{opening:pack.opening,items},key);
+  await assert.rejects(sell([items[0],nonPull],'outside'),/Only new songs/);
+  await assert.rejects(sell([pack.pulls[0]],'duplicate-only'),/Only new songs/);
+  const balance=e.player('p').balance;
+  const result=await sell(items,'sell');
+  assert.equal(result.credits,200);
+  assert.deepEqual(await sell(items,'sell'),result);
+  assert.equal(e.player('p').balance,balance+200);
+  assert.deepEqual((await preview()).rows,[]);
+  assert.deepEqual((await call('songbook?owned=1')).rows.map(s=>s.id).sort(),[alreadyId,unrelatedId,lock,keep].sort());
+  assert.equal((await call('songbook?owned=1')).notes,pack.notes);
+});
+
+test('batched song Collection labels count public owners and unique wishlist users across aliases',async()=>{
+  const {e,call}=fixture();
+  e.host('players',{players:[{id:'private',name:'Private'},{id:'fan',name:'Fan'}]});
+  const shared={title:'Shared song',artist:'Artist',anime:[{mal:22,name:'Alpha',types:['OP']}],
+    audio:'audio',aliases:['shared:one','shared:two']};
+  const mine=addSongToBook(e,'p',shared);
+  const privateId=addSongToBook(e,'private',shared);
+  e.run('UPDATE players SET private_collection=1 WHERE id=?','private');
+  for(const alias of shared.aliases)e.run('INSERT INTO songbook_wishlist(player,alias) VALUES(?,?)','fan',alias);
+  e.action('private','list-card',{song:privateId,venue:'shop',price:200});
+  const listing=e.one('SELECT id FROM market_listings WHERE seller=?','private').id;
+  const keys=['o'+mine,'l'+listing,'o'+privateId];
+  const data=await call('songbook?view=counts&keys='+keys.join(','));
+  assert.deepEqual(data.counts,{[keys[0]]:{owners:1,wishes:1},[keys[1]]:{owners:1,wishes:1}});
+  assert.match(songCollectionButton({id:mine,title:shared.title,...data.counts[keys[0]]},String),/Collection \(1\/1\)/);
+  assert.match(songCollectionButton({listing,title:shared.title},String),/data-song-key="l[0-9]+"/);
+  const detail=await call('songbook?view=collection&id='+mine);
+  assert.deepEqual({...detail.counts},{owned:1,wanted:1});
 });
 
 test('bulk song packs validate quantity and charge and reveal all draws once',async()=>{

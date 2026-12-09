@@ -67,9 +67,11 @@ export function sellSong(e,player,body){
   e.wallet(player,SONG_SELL_PRICE,'Song sell-back · '+song.title);
   return {credits:SONG_SELL_PRICE,message:'Song sold for '+SONG_SELL_PRICE+' credits.'};
 }
-export function songBatchCandidates(e,player,searching){
-  const sql='SELECT s.id,s.acquired,s.recording '+sellableSongs+' ORDER BY s.acquired DESC,s.id DESC';
-  return searching?e.all(sql,player):e.all(sql+' LIMIT ?',player,SONG_BATCH_LIMIT+1);
+export function songBatchCandidates(e,player,{ids,scanAll}){
+  const fields='SELECT s.id,s.acquired,s.recording '+sellableSongs;
+  const order=' ORDER BY s.acquired DESC,s.id DESC';
+  if(ids)return ids.length?e.all(fields+' AND s.id IN (SELECT value FROM json_each(?))'+order,player,JSON.stringify(ids)):[];
+  return scanAll?e.all(fields+order,player):e.all(fields+order+' LIMIT ?',player,SONG_BATCH_LIMIT+1);
 }
 export function sellSongBatch(e,player,{items}){
   if(!Array.isArray(items)||items.length<1||items.length>SONG_BATCH_LIMIT)fail('Review a batch of up to '+SONG_BATCH_LIMIT+' songs.');

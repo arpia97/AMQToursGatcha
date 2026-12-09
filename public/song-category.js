@@ -1,7 +1,7 @@
 import { pagination } from './pagination.js';
-import {mountSongMarketplace} from './song-marketplace.js?v=listing-controls';
-import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js';
-import {SONG_SELL_PRICE} from './song-pack-rules.js';
+import {mountSongMarketplace} from './song-marketplace.js?v=song-pack-batch';
+import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js?v=song-pack-batch';
+import {reviewSongBatch,songAnimeSortControl} from './song-batch-sale.js';
 import {musicSongTitle} from './music-titles.js';
 import {minimumBid} from './community-market-rules.js';
 import {mountFlashSongs} from './flash-song-ui.js?v=flash-song-grid';
@@ -19,21 +19,6 @@ export function profileSongFilters(view){
 export function songPanel(section,owner='',escape=String,toolbar=''){
   return `<section data-song-panel="${escape(section)}" data-owner="${escape(owner)}" aria-label="Songs">${toolbar ? toolbar + '<div data-song-page aria-live="polite"></div>' : ''}</section>`;
 }
-export function songBatchReview({rows,hasMore},e){
-  return `<form class="batch-review" data-song-batch-form aria-labelledby="song-batch-review-title">
-    <header><h2 id="song-batch-review-title">Review Song Batch Sale</h2>
-      <p>Each song sells for ${SONG_SELL_PRICE} credits. Uncheck any you want to keep. Sold songs are removed from your playlists.</p></header>
-    <div class="batch-scroll" role="region" aria-label="Songs included in sale" tabindex="0">
-      <ul class="batch-grid song-batch-grid">${rows.map((song,index)=>`
-        <li class="song-market-tile"><label class="song-batch-item"><input type="checkbox" name="song" value="${index}" checked aria-label="Sell ${e(musicSongTitle(song))}">
-          ${songMarketTrack(song,e,{showTypes:true})}</label></li>`).join('')}</ul></div>
-    <div class="batch-footer">${hasMore?'<p>This batch shows the first '+rows.length.toLocaleString()+' eligible songs.</p>':''}
-      <div class="form-error" role="alert"></div><div class="batch-actions"><div>
-        <small data-song-batch-count></small><strong data-song-batch-total></strong></div>
-      <button type="button" class="button secondary" data-close-dialog>Cancel</button>
-      <button class="button" type="submit">Sell Songs</button></div></div>
-  </form>`;
-}
 export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,countdown,demo}){
   const section=root.dataset.songPanel,owner=root.dataset.owner;
   if(section==='flash')return mountFlashSongs(root,{api,modal,execute,escape:e,me,demo});
@@ -47,10 +32,11 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
     const search = profile || selling
       ? '<label class="song-category-search"><input class="search" type="search" placeholder="Search song, artist or anime…" aria-label="Search songs"></label>' : '';
     const heading=auction?'<h2 class="song-market-heading">'+(section==='claims'?'Songs Ready to Claim':section==='mine'?'Your Song Auctions':'Song Auctions')+'</h2>':'';
-    const toolbar=selling&&!demo?`<div class="song-batch-toolbar">${search}<button type="button" class="button secondary" data-review-song-batch>Review Batch Sale →</button></div>`:search;
+    const toolbar=selling&&!demo?`<div class="song-batch-toolbar">${search}<button type="button" class="button secondary" data-review-song-batch>Review Batch Sale →</button>${songAnimeSortControl('Newest first','data-song-filter="order"')}</div>`:search;
     root.innerHTML = heading + toolbar + '<div data-song-page aria-live="polite"></div>';
   }
   const input=root.querySelector('input[type=search]');
+  const saleFilters=()=>new URLSearchParams({q:input?.value||'',order:root.querySelector('[data-song-filter="order"]')?.value||''});
   const results=root.querySelector('[data-song-page]');
   function action(op,label,index,primary=false){
     return `<button class="button ${primary?'mint':'secondary'}" type="button" data-song-op="${op}" data-index="${index}">${label}</button>`;
@@ -110,7 +96,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
       for(const field of root.querySelectorAll('[data-song-filter]'))if(field.value)params.set(field.dataset.songFilter,field.value);
       path='player-cards';
     }
-    else if(selling){params.set('owned','1');path='songbook';}
+    else if(selling){params.set('owned','1');params.set('order',saleFilters().get('order'));path='songbook';}
     else {params.set('section',section);path='song-market';}
     try{
       const data=await api(path+'?'+params);
@@ -126,53 +112,15 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
   }
   root.addEventListener('refresh-song-page',()=>void draw());
   if(selling)results.addEventListener('song-preference-saved',()=>void draw());
-  async function reviewBatch(){
-    const params=new URLSearchParams({view:'batch-sale',q:input.value});
-    modal('<section data-song-batch-loading><h2>Review Song Batch Sale</h2><p role="status">Loading eligible songs…</p></section>');
-    const loading=document.querySelector('[data-song-batch-loading]');
-    let quote;
-    try{quote=await api('songbook?'+params);}
-    catch(error){if(loading?.isConnected)loading.querySelector('p').textContent=error.message;return;}
-    if(!root.isConnected||!loading?.isConnected||!loading.closest('dialog')?.open)return;
-    if(!quote.rows.length){loading.querySelector('p').textContent='No unprotected, unlisted songs match your search.';return;}
-    modal(songBatchReview(quote,e),false,'batch-dialog');
-    const form=document.querySelector('[data-song-batch-form]');
-    const submit=form.querySelector('button[type=submit]');
-    const total=form.querySelector('[data-song-batch-total]');
-    const count=form.querySelector('[data-song-batch-count]');
-    const selected=()=>new FormData(form).getAll('song').map(index=>quote.rows[Number(index)]);
-    function update(){
-      const n=selected().length;
-      count.textContent=n.toLocaleString()+' '+(n===1?'song':'songs');
-      total.textContent='✦ '+(n*SONG_SELL_PRICE).toLocaleString()+' credits';
-      submit.textContent='Sell '+count.textContent;
-      submit.disabled=!n;
-    }
-    form.addEventListener('change',update);
-    form.addEventListener('submit',async event=>{
-      event.preventDefault();
-      event.stopPropagation();
-      const items=selected().map(({id,acquired,title})=>({id,acquired,title}));
-      if(!items.length)return;
-      const fields=form.querySelectorAll('input[type=checkbox]');
-      fields.forEach(field=>{field.disabled=true;});
-      try{
-        const result=await execute('songbook-sell-batch',{items},null,form);
-        if(result)document.dispatchEvent(new CustomEvent('songbook-changed',{detail:{sold:result.sold}}));
-      }finally{
-        fields.forEach(field=>{field.disabled=false;});
-        update();
-      }
-    });
-    update();
-  }
   let timer;
   root.oninput=event=>{if(event.target!==input)return;query=input.value;page=1;++version;clearTimeout(timer);timer=setTimeout(draw,160);};
   root.onchange=event=>{if(event.target.hasAttribute('data-song-filter')){page=1;clearTimeout(timer);void draw();}};
   root.onclick=event=>{
     const button=event.target.closest('button');
     if(!button)return;
-    if(button.dataset.reviewSongBatch!==undefined){void reviewBatch();return;}
+    if(button.dataset.reviewSongBatch!==undefined){
+      void reviewSongBatch({api,modal,execute,escape:e,params:saleFilters(),active:()=>root.isConnected});return;
+    }
     if(button.dataset.page){page+=Number(button.dataset.page);void draw();return;}
     const s=items[Number(button.dataset.index)],op=button.dataset.songOp;
     if(!s||!op)return;

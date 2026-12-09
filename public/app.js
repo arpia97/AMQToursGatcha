@@ -6,10 +6,10 @@ import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=featured-playlist';
-import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-batch-sale';
-import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-batch-sale';
+import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-pack-batch';
+import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-pack-batch';
 import {mountCreditMine} from './credit-mine-ui.js?v=auto-collect-removal';
-import {createMusicUI} from './music-ui.js?v=secure-shuffle';
+import {createMusicUI} from './music-ui.js?v=song-pack-batch';
 import {installSongPreviews} from './song-tiles.js';
 import { applyMarketNotice } from "./market-notice-link.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
@@ -216,7 +216,7 @@ const packDialog = createPackDialog($("#modal"), modal, trigger => {
   syncCardFlags($("#modal-body"), cardFlags);
   ensureCollectorCounts();
 });
-const songbookUI=createSongbookUI({api,modal,itemModal:packDialog.forItem,escape,execute,balance:()=>state.me?.balance||0,
+const songbookUI=createSongbookUI({api,modal,itemModal:packDialog.forItem,dismiss:packDialog.dismiss,escape,execute,balance:()=>state.me?.balance||0,
   rememberCards,avatarHTML,profileURL:id=>profileURL(id),number});
 const musicUI=createMusicUI({api,modal,dismiss:packDialog.dismiss,escape,toast,avatar:avatarHTML,rememberCards,routeHref});
 const profilePlayer=createFeaturedPlayer(async(id,offset)=>(await api('player?view=featured-playlist&id='+encodeURIComponent(id)+'&offset='+offset)).playlist,message=>toast(message,true));

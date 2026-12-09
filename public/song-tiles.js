@@ -3,6 +3,8 @@ import {musicSongTitle,musicAnimeTitle} from './music-titles.js';
 import {musicVolume,setMusicVolume} from './music-volume.js';
 import {SONG_EXCHANGE_COST,SONG_SELL_PRICE} from './song-pack-rules.js';
 import {songPoster} from './song-posters.js';
+import {collectionLabel} from './card-collectors.js';
+import './song-collector-counts.js';
 import {cardActionIcon} from './card-quick-actions.js';
 
 const songTypes = [['OP','Opening'], ['ED','Ending'], ['IN','Insert']];
@@ -22,7 +24,7 @@ export function songMarketTrack(song,e,{showTypes=false,coverAction=''}={}){
 export function songListButton(song,e,venue='shop',{allowUnprotect=false}={}){
   const unprotect=allowUnprotect && song.protected && !song.listed;
   const reason=song.protected&&!unprotect?'Unprotect this song to list it':song.listed?'This song is already listed':'';
-  return `<button type="button" class="button secondary song-list-button" data-action="songbook-list" ${unprotect?'data-unprotect="1"':''} data-venue="${venue}" data-id="${song.id}" data-title="${e(musicSongTitle(song))}" data-artist="${e(song.artist||'')}" ${reason?'disabled title="'+reason+'"':''}>${unprotect?'Unprotect &amp; list…':'List song'}</button>`;
+  return `<button type="button" class="button secondary song-list-button" data-action="songbook-list" ${unprotect?'data-unprotect="1"':''} data-venue="${venue}" data-id="${song.id}" data-title="${e(musicSongTitle(song))}" data-artist="${e(song.artist||'')}" ${reason?'disabled title="'+reason+'"':''}>${unprotect?'Unprotect &amp; List':'List song'}</button>`;
 }
 export function songSellButton(song,e){
   const reason=song.protected?'Unprotect to sell':song.listed?'Withdraw listing to sell':'';
@@ -41,7 +43,11 @@ export function songQuickActions(song,escape,version=''){
 
 export function songCollectionButton(song,escape,version=''){
   const lookup = version ? `data-index="${song.index}" data-key="${escape(song.key)}" data-version="${escape(version)}"` : song.listing ? `data-listing="${Number(song.listing)}"` : `data-id="${song.id}"`;
-  return `<button type="button" class="button secondary song-buy" data-action="songbook-collection" ${lookup} data-title="${escape(musicSongTitle(song))}" data-duplicate="${!!song.owned}" title="Public owners / players who wishlisted this song">Collection${song.owners===undefined?'':' · '+song.owners+' / '+song.wishes}</button>`;
+  const counts=Number.isInteger(song.owners)&&Number.isInteger(song.wishes)?{owned:song.owners,wanted:song.wishes}:null;
+  const key=song.listing?'l'+Number(song.listing):song.id?'o'+Number(song.id):'';
+  const label=counts||!key?collectionLabel(counts):`<song-collector-count data-song-key="${key}">Collection</song-collector-count>`;
+  const description=counts?`Owned by ${counts.owned} · Wishlisted by ${counts.wanted}`:'Public owners / players who wishlisted this song';
+  return `<button type="button" class="button secondary song-buy" data-action="songbook-collection" ${lookup} data-title="${escape(musicSongTitle(song))}" data-duplicate="${!!song.owned}" title="${description}">${label}</button>`;
 }
 
 export function songAddButton(song,escape,addToList){

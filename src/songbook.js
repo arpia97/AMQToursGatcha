@@ -166,6 +166,28 @@ function collectionCounts(e,songs){
     LEFT JOIN owners ON owners.position=r.key LEFT JOIN wishes ON wishes.position=r.key`,wanted,wanted).map(({position,owners,wishes})=>[position,{owners,wishes}]));
 }
 
+function collectionCountsForKeys(e,player,raw){
+  const keys=[...new Set(text(raw,1200).split(','))];
+  if(keys.length>50||keys.some(key=>!/^[ol][1-9]\d{0,7}$/.test(key)))fail('Choose up to 50 songs.');
+  const records=e.all(`WITH requested AS (
+    SELECT value AS key,substr(value,1,1) AS kind,CAST(substr(value,2) AS INTEGER) AS id FROM json_each(?)
+  )
+    SELECT r.key,a.alias FROM requested r
+    JOIN songbook_alias a ON r.kind='o' AND a.player=? AND a.owned=r.id
+    UNION ALL
+    SELECT r.key,a.alias FROM requested r
+    JOIN market_listings m ON r.kind='l' AND m.id=r.id AND m.kind='song' AND m.status='open'
+    JOIN song_listed l ON l.token=m.card AND l.seller=m.seller
+    JOIN songbook_alias a ON a.player=l.seller AND a.owned=l.owned`,JSON.stringify(keys),player);
+  const groups=new Map();
+  for(const {key,alias} of records){
+    if(!groups.has(key))groups.set(key,[]);
+    groups.get(key).push(alias);
+  }
+  const counts=collectionCounts(e,[...groups.values()].map(aliases=>({aliases:equivalentAliases(aliases)})));
+  return {counts:Object.fromEntries([...groups.keys()].map((key,index)=>[key,counts.get(index)]))};
+}
+
 export async function profileSongPage(e,viewer,params,library){
   const player=e.resolvePlayer(params.get('id')),owner=e.player(player);
   const view=params.get('view'),page=integer(Number(params.get('page')||1),1,100000);
@@ -199,19 +221,34 @@ export async function profileSongPage(e,viewer,params,library){
     through:page-1+Math.ceil(rows.length/20),hasMore:rows.length>20,page};
 }
 
+function songOpeningPulls(e,player,opening){
+  const receipt=e.one('SELECT result FROM receipts WHERE scope=? AND key=?',player+':songbook-pack',text(opening,100));
+  if(!receipt)fail('This song pack opening is no longer available.',404);
+  return new Map(JSON.parse(receipt.result).pulls.filter(song=>!song.duplicate).map(song=>[song.id,song]));
+}
+const sameSongCopy=(a,b)=>a&&b&&a.acquired===b.acquired&&a.title===b.title;
+
+function songBatchQuote(e,player,params){
+  const {q,order}=songFilters(params),animeOrder=order==='anime';
+  const opening=params.get('opening');
+  const pulls=opening===null?null:songOpeningPulls(e,player,opening);
+  const rows=[];
+  for(const row of songBatchCandidates(e,player,{ids:pulls&&[...pulls.keys()],scanAll:!!q||animeOrder})){
+    const song=storedSong(row.recording);
+    if(pulls&&!sameSongCopy(pulls.get(row.id),{acquired:row.acquired,title:song.title}))continue;
+    if(q&&!matchesSong(song,{q}))continue;
+    rows.push({...publicSong(song),id:row.id,acquired:row.acquired});
+    if(!animeOrder&&rows.length>SONG_BATCH_LIMIT)break;
+  }
+  if(animeOrder)rows.sort((a,b)=>compareSongs(a,b,'anime'));
+  return {rows:rows.slice(0,SONG_BATCH_LIMIT),hasMore:rows.length>SONG_BATCH_LIMIT};
+}
+
 export async function songbookRequest(e,player,path,url,post,body,key,library,checkSession){
   e.assertAccountUnlocked(player);
   if(path==='songbook'&&!post){
-    if(url.searchParams.get('view')==='batch-sale'){
-      const {q}=songFilters(url.searchParams),rows=[];
-      for(const row of songBatchCandidates(e,player,!!q)){
-        const song=storedSong(row.recording);
-        if(q&&!matchesSong(song,{q}))continue;
-        rows.push({...publicSong(song),id:row.id,acquired:row.acquired});
-        if(rows.length>SONG_BATCH_LIMIT)break;
-      }
-      return {rows:rows.slice(0,SONG_BATCH_LIMIT),hasMore:rows.length>SONG_BATCH_LIMIT};
-    }
+    if(url.searchParams.get('view')==='counts')return collectionCountsForKeys(e,player,url.searchParams.get('keys'));
+    if(url.searchParams.get('view')==='batch-sale')return songBatchQuote(e,player,url.searchParams);
     const tail=url.searchParams.get('owned')==='1'&&!url.searchParams.has('view')&&url.searchParams.get('page')==='last';
     let page=tail?1:integer(Number(url.searchParams.get('page')||1),1,100000);
     if(url.searchParams.get('view')==='type-progress'){
@@ -289,7 +326,14 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
       version:result.version,page,maxPage:Math.max(1,Math.ceil(result.total/20)),hasMore:page*20<result.total,notes:notes(e,player)};
   }
   if(post&&path==='songbook-sell')return e.mutate(player+':songbook-sell',key,body,()=>sellSong(e,player,body));
-  if(post&&path==='songbook-sell-batch')return e.mutate(player+':songbook-sell-batch',key,body,()=>sellSongBatch(e,player,body));
+  if(post&&path==='songbook-sell-batch')return e.mutate(player+':songbook-sell-batch',key,body,()=>{
+    if(body.opening!==undefined){
+      const pulls=songOpeningPulls(e,player,body.opening);
+      if(!Array.isArray(body.items)||body.items.some(item=>!sameSongCopy(pulls.get(item?.id),item)))
+        fail('Only new songs from this pack opening can be sold here.',409);
+    }
+    return sellSongBatch(e,player,body);
+  });
   if(!post||!['songbook-pack','songbook-redeem','songbook-flag'].includes(path))fail('Unknown songbook action.',404);
   const exchange=path==='songbook-redeem',scope=player+':'+path;
   const preference=path==='songbook-flag';
@@ -308,5 +352,8 @@ export async function songbookRequest(e,player,path,url,post,body,key,library,ch
   if((exchange||preference)&&await selectionKey(result.songs[0])!==body.key)fail('This selection changed. Choose your song again.',409);
   checkSession();
   if(preference)return e.mutate(scope,key,body,()=>setFlag(e,player,body,result.songs[0].aliases));
-  return e.mutate(scope,key,body,()=>acquireSongs(e,player,result.songs,exchange,count));
+  return e.mutate(scope,key,body,()=>{
+    const acquired=acquireSongs(e,player,result.songs,exchange,count);
+    return exchange?acquired:{...acquired,opening:key};
+  });
 }

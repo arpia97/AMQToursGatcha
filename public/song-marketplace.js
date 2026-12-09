@@ -2,7 +2,7 @@ import { pagination } from './pagination.js';
 import {liveSearch} from './live-search.js';
 import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js';
 
-import {songQuickActions,songCollectionButton,songAddButton,songMarketTrack} from './song-tiles.js?v=listing-controls';
+import {songQuickActions,songCollectionButton,songAddButton,songMarketTrack} from './song-tiles.js?v=song-pack-batch';
 import {musicSongTitle} from './music-titles.js';
 
 // Buying refreshes the wallet and remounts the shop. Retain each listing tab's
@@ -111,7 +111,10 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
       if(s.seller===me){void execute('cancel-listing',{listing:s.listing,venue:'shop'});return;}
       modal(`<h2>Buy song</h2><p>${e(s.title)} · ${e(s.artist)}</p><form class="stack" data-song-transaction><p>${Number(s.price).toLocaleString()} credits</p><div class="form-error" role="alert"></div><button class="button mint" type="submit">Buy song</button></form>`);
       const form=document.querySelector('[data-song-transaction]');
-      form.onsubmit=ev=>{ev.preventDefault();ev.stopPropagation();void execute('buy-listing',{listing:s.listing},null,form);};
+      form.onsubmit=async ev=>{
+        ev.preventDefault();ev.stopPropagation();
+        if(await execute('buy-listing',{listing:s.listing},null,form))document.dispatchEvent(new Event('songbook-changed'));
+      };
     }
   };
   renderToolbar();void draw();
