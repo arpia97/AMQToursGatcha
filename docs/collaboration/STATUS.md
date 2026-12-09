@@ -1,5 +1,15 @@
 # Shared Status and Handoff
 
+## Gacha music player, song sale filters and title visibility
+
+Runtime `f7ad628` is live on Gacha Worker `11272528-cb88-41ee-934a-a94db54d2d68`. The earlier title and sale-filter changes in `4228be5` shipped on Worker `03744ec1-ce3d-4db3-bcef-412219dc51de` and are included in the current release.
+
+The floating music button shares the Music page’s audio and saved volume across Gacha navigation. It offers All My Songs, Favorites, Protected and custom playlists. The player loads playlist choices on open and playable track metadata on selection. Transport controls keep their current queue and position when the panel closes. The Song tab under Sell Cards uses the standard filters and matches them in batch review. Artist sorting is available there, in Song Pack results and in batch review.
+
+My Titles can reveal turned-off entries without changing which titles are equipped. New Anime Collection titles default off. MAX-card and quiz titles start equipped, and the migration repairs affected defaults where the player has no saved preference.
+
+All 822 tests, syntax checks and the Wrangler dry run passed. Chromium verified the title toggle, sale filters, player controls and layout. Native audio also continued across Gacha route changes and panel collapse. Live Gacha pages and health responded, all nine checked assets matched the build, and the playlist endpoints rejected unsigned requests.
+
 ## Song pack batch sales and collection buttons
 
 Runtime `8b7ba99` is live on Gacha Worker `9565fdb5-e1a8-4326-8461-20d20c8b0362`. Song pack results can review a batch sale of newly pulled recordings from that receipt. Protected songs, songs in escrow and duplicate Notes are excluded. Cancel and successful sale return to the pack. Sell Cards → Song groups search and review more tightly and offers Anime title sorting, also available in the pack results and batch review. The listing action reads Unprotect & List. Song Collection buttons use the card-style public owner/wishlist counts, resolved in batches for recordings without counts already present.
