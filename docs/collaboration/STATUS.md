@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Credit Mine auto-collection when a card leaves
+
+Runtime `6e81e2b` deployed on Worker `02814e22-3ddb-4231-bba7-349ecb648c87`. Sales, listings and Alchemy that remove an assigned copy settle its remaining mining credits and free the slot in the same transaction. Spare-only actions keep the active shift. Listings retain the existing card fatigue snapshot, and older completed shifts remain available for manual collection.
+
+All 814 tests passed. Tests verified automatic payout, immediate slot release, retry safety, Alchemy rollback and unchanged spare handling. The Wrangler dry build, both live asset comparisons and the live health check passed.
+
 ## Ten-song Flash Shop layout
 
 Runtime `693424a` deployed on Worker `83fb03c1-4b6b-4fe9-a3c4-3204f61151eb`. Songs sit below Cards, with five equal columns on wide screens, two at intermediate widths and one on phones. Poster tops, type badges and purchase rows line up, and unavailable listings show Owned or Sold out. Each opening offers up to ten distinct songs at 250 credits each.

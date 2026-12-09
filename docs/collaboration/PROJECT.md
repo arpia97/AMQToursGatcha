@@ -16,6 +16,8 @@ All multiplayer song selection uses anime, eligible song type, then recording. R
 
 Each full second is a mining opportunity. Every find earns one credit. Rarity and level scale the chance per second. A level 1 AG ranges from 2.5% fully rested to 0.025% exhausted, averaging 2,160 credits per full-efficiency day or about 1,625 credits in its first continuous day. Each card retains 1% of its rested chance when exhausted. One fatigue point accrues per two hours worked and recovers per ten hours off duty, including escrow. Level 1 reaches 0% efficiency after 48 hours, and each additional level adds 12 working hours. Auto-assign projects earnings over the next 12 hours using the same curve. Offline finds use sampled gaps, and pre-cutover earnings are carried forward on first settlement.
 
+Selling, listing or refining the assigned copy pays its outstanding mine credits to its owner and frees the slot in the same transaction. Spending a spare leaves the assigned copy working. Completed shifts from before the change can still be collected manually.
+
 ## Applications and Addresses
 
 | Application | Source / Address | Purpose |
