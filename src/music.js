@@ -147,8 +147,8 @@ export function musicRead(e,player,params){
       :e.all('SELECT s.id,s.recording FROM json_each(?) t JOIN songbook_owned s ON s.id=t.value AND s.player=? ORDER BY t.key',
         JSON.stringify(playlist(e,player,id).tracks),player);
     return {tracks:rows.flatMap(({id,recording})=>{
-      const {title,titleEnglish,titleRomaji,artist,audio,anime}=JSON.parse(recording);
-      return audio?[{id,title,titleEnglish,titleRomaji,artist,audio,posterIds:anime?.map(entry=>entry.mal)}]:[];
+      const {title,titleEnglish,titleRomaji,artist,audio,anime,duration}=JSON.parse(recording);
+      return audio?[{id,title,titleEnglish,titleRomaji,artist,audio,duration,posterIds:anime?.map(entry=>entry.mal)}]:[];
     })};
   }
   if(view==='playlist'){
@@ -173,7 +173,7 @@ export function musicRead(e,player,params){
   return {...(view==='invites'?{}:{lists:lists(e,player),automaticLists:automaticSummaries(e,player)}),invites,room:id&&e.one('SELECT id FROM music_rooms WHERE id=? AND expires>?',id,e.now())?id:null};
 }
 function trackEntry(track,player,name){
-  return {key:crypto.randomUUID(),title:track.title,titleEnglish:track.titleEnglish,titleRomaji:track.titleRomaji,artist:track.artist,audio:track.audio,posterIds:(track.anime||[]).map(entry=>entry.mal),by:player,name};
+  return {key:crypto.randomUUID(),title:track.title,titleEnglish:track.titleEnglish,titleRomaji:track.titleRomaji,artist:track.artist,audio:track.audio,duration:track.duration,posterIds:(track.anime||[]).map(entry=>entry.mal),by:player,name};
 }
 // Caller supplies the Game transaction and idempotency receipt.
 export function musicAction(e,player,b){

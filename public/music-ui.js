@@ -1,12 +1,13 @@
 import { pagination } from './pagination.js';
 import {liveSearch,preserveSearch} from './live-search.js';
+import {songLength} from './song-length.js';
 import {musicSongTitle,musicAnimeTitle} from './music-titles.js';
 import {cardActionIcon} from './card-quick-actions.js';
 import {jamPollDelay} from './jam-polling.js';
 import {openMatchChat} from './play-match-chat.js?v=party';
 import {songPoster} from './song-posters.js';
-import {createMusicPlayer,playerIcon} from './music-player.js?v=notice-navigation';
-import {songAddButton,songCollectionButton,songQuickActions,songListButton,songSellButton,songTile,songTypeBadges} from './song-tiles.js?v=song-pack-batch';
+import {createMusicPlayer,playerIcon} from './music-player.js?v=song-length';
+import {songAddButton,songCollectionButton,songQuickActions,songListButton,songSellButton,songTile,songTypeBadges} from './song-tiles.js?v=song-length';
 import {compareSongs,matchesSong,matchesSongFlags,songFilters,songFilterBar,songFilterParams,SONG_FILTER_DEFAULTS} from './song-filters.js';
 import {DUPLICATE_NOTES,SONG_EXCHANGE_COST} from './song-pack-rules.js';
 
@@ -45,7 +46,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     },
   });
   const btn=(op,label,attrs='')=>`<button type="button" class="button secondary" data-music="${op}" ${attrs}>${label}</button>`;
-  const trackText=s=>`<div class="music-track-summary">${songPoster(s)}<div class="music-track"><strong>${e(musicSongTitle(s))}</strong><small>${e(s.artist)}</small></div></div>`;
+  const trackText=s=>`<div class="music-track-summary">${songPoster(s)}<div class="music-track"><strong>${e(musicSongTitle(s))}</strong><small>${e(s.artist)} · ${songLength(s,e)}</small></div></div>`;
   function report(err){toast(err.message||'Music is temporarily unavailable.',true);}
   const retryKeys=new Map();
   async function change(body){
@@ -171,7 +172,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
       const badges=songTypeBadges(song);
       return `<li>
         <button type="button" class="music-row-play" data-music="single" data-id="${song.id}" aria-label="Play ${e(musicSongTitle(song))}">▶</button>
-        <div class="music-track-summary">${songPoster(song)}<div class="music-track"><div class="music-track-heading"><strong>${e(musicSongTitle(song))}</strong>${badges?`<span class="music-track-types">${badges}</span>`:''}</div><small>${e(song.artist)}${series?' · '+e(series):''}</small></div></div>
+        <div class="music-track-summary">${songPoster(song)}<div class="music-track"><div class="music-track-heading"><strong>${e(musicSongTitle(song))}</strong>${badges?`<span class="music-track-types">${badges}</span>`:''}</div><small>${songLength(song,e)} · ${e(song.artist)}${series?' · '+e(series):''}</small></div></div>
         <button class="music-row-more" aria-label="Options for ${e(musicSongTitle(song))}" aria-expanded="false">•••</button><div class="music-list-actions">
         ${songQuickActions(song,e)}${songAddButton(song,e,inPlaylist?.has(song.id))}${songCollectionButton(song,e)}${songListButton(song,e)}${songSellButton(song,e)}</div>
       </li>`;
@@ -208,7 +209,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     const canReorder=!prefs.order&&tracks.length===list.tracks.length;
     if(!canReorder)rearranging=false;
     const first=list.tracks[0];
-    const idle=first?`${songPoster(first)}<div class="music-track"><strong>${e(musicSongTitle(first))}</strong><small>${e(first.artist)}</small></div>
+    const idle=first?`${songPoster(first)}<div class="music-track"><strong>${e(musicSongTitle(first))}</strong><small>${e(first.artist)} · ${songLength(first,e)}</small></div>
       <button class="music-start-play" data-music="listen" aria-label="Play playlist">${playerIcon('play')}</button>`:`<p class="subtext">${list.automatic?(list.id==='favorite'?'Favorite':'Protect')+' a song to see it here.':'Add songs to play this playlist.'}</p>`;
     return `<header class="music-playlist-heading">
       <div class="playlist-identity"><button class="playlist-back" title="All playlists" aria-label="All playlists" data-music="back">‹</button><h2>${e(list.name)}</h2>
@@ -326,7 +327,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     try{
       const data=await api('songbook?'+params);
       if(!current())return;
-      const songs=data.rows.map(s=>btn('enqueue',`<span><strong>${e(musicSongTitle(s))}</strong><small>${e([s.artist,musicAnimeTitle(s.anime?.[0])].filter(Boolean).join(' · '))}</small></span>
+      const songs=data.rows.map(s=>btn('enqueue',`<span><strong>${e(musicSongTitle(s))}</strong><small>${e([s.artist,musicAnimeTitle(s.anime?.[0])].filter(Boolean).join(' · '))} · ${songLength(s,e)}</small></span>
         <span class="music-track-types">${songTypeBadges(s)}</span>`,`data-id="${e(s.id)}"`)).join('');
       results.innerHTML=songs?`<div class="music-picker jam-song-results">${songs}</div>${pagination(page,{pages:data.maxPage,through:data.through,more:data.hasMore,field:'data-id',attrs:'data-music="queue-page"'})}`:
         '<p class="subtext" role="status">No songs match your filters.</p>';

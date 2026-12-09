@@ -7,7 +7,7 @@ import {
 } from "./mahjong-rules.js";
 import { createPachinkoUI, savedPachinkoGame, rememberPachinkoGame } from "./pachinko-ui.js";
 import { createHorseUI } from "./horse-ui.js";
-import { gamblingHistoryModalHTML } from "./gambling-history-ui.js";
+import { gamblingHistoryModalHTML } from "./gambling-history-ui.js?v=compact-history";
 import { formIdentifier } from "./form-actions.js";
 
 export function createArcadePage({
@@ -53,14 +53,11 @@ export function createArcadePage({
       loading: true,
       data: ui.gamblingHistory?.game === game ? ui.gamblingHistory.data : null,
     };
-    modal(
-      gamblingHistoryModalHTML(ui.gamblingHistory.data, true, game, {
-        escape,
-        number,
-      }),
-      true,
-      "gambling-history-dialog",
-    );
+    const showHistory = (data, loading, error = "") => {
+      modal(gamblingHistoryModalHTML(data, loading, game, { escape, number }) + error, true, "gambling-history-dialog");
+      $(".gambling-history-dialog .gambling-history-tabs .active")?.scrollIntoView({block:"nearest", inline:"nearest"});
+    };
+    showHistory(ui.gamblingHistory.data, true);
     try {
       const data = await api(
         "gambling-history?game=" +
@@ -74,21 +71,11 @@ export function createArcadePage({
         loading: false,
         data,
       };
-      modal(
-        gamblingHistoryModalHTML(data, false, game, { escape, number }),
-        true,
-        "gambling-history-dialog",
-      );
+      showHistory(data, false);
     } catch (err) {
       ui.gamblingHistory.loading = false;
-      modal(
-        gamblingHistoryModalHTML(null, false, game, { escape, number }) +
-          '<p class="form-error" role="alert">' +
-          escape(err.message || "Failed to load history.") +
-          "</p>",
-        true,
-        "gambling-history-dialog",
-      );
+      showHistory(null, false, '<p class="form-error" role="alert">' +
+        escape(err.message || "Failed to load history.") + "</p>");
     }
   }
 

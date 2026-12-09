@@ -105,7 +105,7 @@ function account() {
 }
 const loadPlayHistory = loadOnce(async () => {
   const [history] = await Promise.all([
-    import("../play-history.js?v=song-list-image"), loadStylesheet(new URL("play-history.css?v=song-list-image", assets)),
+    import("../play-history.js?v=song-length"), loadStylesheet(new URL("play-history.css?v=song-list-image", assets)),
   ]);
   return history;
 });
@@ -277,7 +277,7 @@ const loadOverview=loadOnce(async()=>{
   const [module]=await Promise.all([import('../play-overview.js?v=compact-overview-status'),loadOverviewStyles()]);
   return module.mountPlayOverview;
 });
-const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=secure-shuffle"));
+const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=song-length"));
 const loadMultiplayerStyles = loadOnce(() => loadStylesheet(new URL("../play-song.css?v=versus-answer-rows", import.meta.url)));
 const loadMultiplayer = loadOnce(async () => {
   const [{ createSongArtistUI }] = await Promise.all([
@@ -429,7 +429,7 @@ async function openMode(id, push = true, createLobby = false) {
         history.replaceState(null,'',playHref('overview'));
         return openMode('overview',false);
       }
-      const [{mountSongCatalogue}]=await Promise.all([import('../play-song-catalogue.js'),loadStylesheet(new URL('../play-song-catalogue.css',import.meta.url))]);
+      const [{mountSongCatalogue}]=await Promise.all([import('../play-song-catalogue.js?v=song-length'),loadStylesheet(new URL('../play-song-catalogue.css',import.meta.url))]);
       if(version===viewVersion&&state.me?.is_admin)closeConsole=mountSongCatalogue($('#main'),api,escape);
     } else if(id==='winter-jam'){
       await accountReady;

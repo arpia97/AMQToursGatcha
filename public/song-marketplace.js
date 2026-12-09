@@ -2,7 +2,7 @@ import { pagination } from './pagination.js';
 import {liveSearch} from './live-search.js';
 import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js';
 
-import {songQuickActions,songCollectionButton,songAddButton,songMarketTrack} from './song-tiles.js?v=song-pack-batch';
+import {songQuickActions,songCollectionButton,songAddButton,songMarketTrack} from './song-tiles.js?v=song-length';
 import {musicSongTitle} from './music-titles.js';
 
 // Buying refreshes the wallet and remounts the shop. Retain each listing tab's

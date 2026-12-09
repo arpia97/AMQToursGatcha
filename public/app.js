@@ -5,12 +5,12 @@ import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,packName,i
 import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v=patreon-page';
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
-import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=notice-navigation';
-import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=artist';
-import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-auction';
+import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=song-length';
+import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-length';
+import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-length';
 import {mountCreditMine} from './credit-mine-ui.js?v=auto-collect-removal';
-import {createMusicUI} from './music-ui.js?v=notice-navigation';
-import {installSongPreviews} from './song-tiles.js';
+import {createMusicUI} from './music-ui.js?v=song-length';
+import {installSongPreviews} from './song-tiles.js?v=song-length';
 import { applyMarketNotice } from "./market-notice-link.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
 import { SPECIAL_PACK_DESCRIPTION } from "./pack-odds.js";
@@ -59,7 +59,7 @@ import { createTitleOrderEditor } from "./title-order.js?v=title-visibility";
 import { loadOnce, loadStylesheet } from "./route-resources.js";
 import { loadQuizTitleDisplay, quizAnimeTitle } from "./quiz-title-display.js";
 import { pageErrorHTML } from "./page-error.js";
-import { createTradesUI } from "./trades-ui.js?v=trade-category-row";
+import { createTradesUI } from "./trades-ui.js?v=song-length";
 import { createShowcaseEditor } from "./showcase-order.js";
 import {
   createWishlistEditor,
@@ -78,7 +78,7 @@ import {
   installNavigation,
   navigatePlayerLink,
   navigationSection,
-} from "./site-navigation.js?v=notice-navigation";
+} from "./site-navigation.js?v=showcase-collection";
 import { playHref } from "./play-navigation.js";
 import { pickemTeams } from "./tour-winner.js";
 import {
@@ -100,12 +100,12 @@ import {
   clockCountdownText,
   nextWeeklyReset,
 } from "./countdown.js";
-import { createAlchemyUI } from "./alchemy-ui.js";
+import { createAlchemyUI } from "./alchemy-ui.js?v=target-summary";
 import { applyAlchemyPatch } from "./alchemy-rules.js";
 import { listingModalHTML } from "./listing-form.js";
 import { createPackDialog } from "./pack-dialog.js";
-import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from "./pack-reveal.js?v=pack-trade";
-import { createFeatures } from "./features.js?v=flash-song-grid";
+import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from "./pack-reveal.js?v=list-first";
+import { createFeatures } from "./features.js?v=showcase-collection";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
 import { installNotificationSound } from "./notification-sound.js?v=mute";
 import { createInbox, settingTabs, inboxSettings } from "./inbox-ui.js";
@@ -265,7 +265,7 @@ let state,
   profileResults = [],
   searchTimer;
 import { batchSaleQuote, enhancementTarget, mergeMaterials } from "./card-management.js";
-import { batchSaleReview, sortBatchReview } from "./batch-sale-review.js";
+import { batchSaleReview, bindBatchSaleReview } from "./batch-sale-review.js?v=batch-selection";
 const batchQuotes = new WeakMap();
 const ui = {
   profileView: "overview",
@@ -804,7 +804,7 @@ const workingTitlePopovers = installDetailPopovers(document);
 let quizUI, arcadePage;
 const quizPlaying = () => page() === "quiz" && quizUI?.active();
 const loadQuizUI = loadOnce(async () => {
-  const { createQuizUI } = await import("./quiz-ui.js?v=secure-shuffle");
+  const { createQuizUI } = await import("./quiz-ui.js?v=song-length");
   return quizUI = createQuizUI({
     gachaLayout: true,
     api,
@@ -833,16 +833,16 @@ const alchemyUI = createAlchemyUI({
   getState: () => state,
   empty,
 });
-const arcadeStyles = ["mahjong.css", "pachinko.css", "adventure.css", "horse-racing.css"].map(name =>
+const arcadeStyles = ["mahjong.css", "pachinko.css?v=compact-history", "adventure.css", "horse-racing.css"].map(name =>
   loadOnce(() => loadStylesheet(new URL(name, import.meta.url), document.querySelector('link[href="card-frames.css"]'))),
 );
 const loadGachaPlayHistory = loadOnce(async () => {
-  const [history] = await Promise.all([import("./play-history.js?v=song-list-image"), loadStylesheet(new URL("play-history.css?v=song-list-image", import.meta.url))]);
+  const [history] = await Promise.all([import("./play-history.js?v=song-length"), loadStylesheet(new URL("play-history.css?v=song-list-image", import.meta.url))]);
   return history;
 });
 const loadArcadePage = loadOnce(async () => {
   const [{ createArcadePage }] = await Promise.all([
-    import("./arcade-page.js"),
+    import("./arcade-page.js?v=compact-history"),
     ...arcadeStyles.map(load => load()),
   ]);
   return arcadePage = createArcadePage({
@@ -3270,6 +3270,7 @@ function applyNoticeDestination() {
     ui.auctionPane=destination?.auctionSection || (requested==="all"?"all":lastShopChoice("auction",["community","user","mine","claims","all"]));
   }
   if(page()==="catalog" && new URLSearchParams(location.search).get("section")==="songs")tab="song";
+  if(route==="collection" && new URLSearchParams(location.search).get("kind")==="both")tab="both";
   if (page()==="packs"&&["both","song"].includes(tab)) tab="character";
   return destination?.auctionSection;
 }
@@ -3356,7 +3357,7 @@ $("#reset-demo").addEventListener("click", () => {
 });
 try {
   if (isDemo) {
-    const { Demo } = await import("./demo.js");
+    const { Demo } = await import("./demo.js?v=batch-selection");
     demo = await Demo.create();
     $("#demo-banner").hidden = false;
   }
@@ -3433,7 +3434,7 @@ async function handleFeatureClick(a, t) {
     }
     if (a === "account-history") {
       if (!state.me) { auth(); return true; }
-      modal('<h2>Game History</h2><div class="toolbar"><button class="button secondary" data-action="gambling-history" data-game="all">Pachinko Games</button><button class="button secondary" data-action="account-play-history">Play Matches &amp; Songs</button></div>');
+      modal('<header class="history-title"><h2>Game History</h2></header><div class="history-destinations"><button class="button secondary" data-action="gambling-history" data-game="all">Pachinko Games</button><button class="button secondary" data-action="account-play-history">Play Matches &amp; Songs</button></div>', false, "game-history-dialog");
       return true;
     }
     if (a === "account-play-history") {
@@ -4288,8 +4289,8 @@ async function handleFeatureClick(a, t) {
       }
       modal(batchSaleReview(quote, filters.mode, {cardBy, image, gradeBadge, escape, number}), false, "batch-dialog");
       const form = $("#batch-sell-form");
-      sortBatchReview(form);
-      batchQuotes.set(form, { filters, expectedItems: quote.items });
+      const selectedItems = bindBatchSaleReview(form, quote, number);
+      batchQuotes.set(form, { filters, selectedItems });
       return true;
     }
     if (a === "showcase-buy-slots") {
@@ -4486,7 +4487,15 @@ async function handleFeatureSubmit(f, b) {
   if (formIdentifier(f) === "batch-sell-form") {
     const reviewed = batchQuotes.get(f);
     if (!reviewed) throw Error("Review the batch first.");
-    if (await execute("sell-batch", reviewed, null, f)) batchQuotes.delete(f);
+    const expectedItems = reviewed.selectedItems();
+    if (!expectedItems.length || busy) return true;
+    const buttons = f.querySelectorAll("[data-batch-item]");
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      if (await execute("sell-batch", {filters: reviewed.filters, expectedItems}, null, f)) batchQuotes.delete(f);
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
     return true;
   }
   if (formIdentifier(f) === "instant-sell-form") {

@@ -1,3 +1,4 @@
+import {songLength} from './song-length.js';
 import {pagination} from './pagination.js';
 
 export function mountSongCatalogue(root,api,escape){
@@ -33,7 +34,7 @@ export function mountSongCatalogue(root,api,escape){
       pair('Song category',r.category)+pair('Appearance',[r.placement,r.dub&&'Dub',r.rebroadcast&&'Rebroadcast'].filter(Boolean).join(' · '))+
       pair('Composer',r.composer)+pair('Arranger',r.arranger)+pair('Genres',r.genres.join(', '))+pair('Tags',r.tags.join(', '))+pair('Anime score',r.score)+pair('Popularity rank',r.rank)+
       pair('MAL anime ID',r.mal)+pair('ANN anime ID',r.ann)+pair('ANN song ID',r.songId)+pair('AMQ song ID',r.amq);
-    return '<details class="host-song-row"><summary><span class="host-song-main"><b class="host-song-type '+type+'">'+(type||'—')+'</b><span><strong>'+e(r.title||'Unknown song')+'</strong><small>'+e(r.artist||'Unknown artist')+'</small></span></span>'+
+    return '<details class="host-song-row"><summary><span class="host-song-main"><b class="host-song-type '+type+'">'+(type||'—')+'</b><span><strong>'+e(r.title||'Unknown song')+'</strong><small>'+e(r.artist||'Unknown artist')+' · '+songLength(r,e)+'</small></span></span>'+
       '<span class="host-song-anime">'+e(r.anime||'Unknown anime')+'<small>'+e([r.format,r.season,r.year].filter(Boolean).join(' · '))+'</small></span>'+
       '<span class="host-song-origin"><small>Audio</small> '+e(r.recording)+'<br><small>Answers</small> '+e(r.answers.join(' + ')||'Unknown')+'</span>'+
       '<span class="host-song-rate">'+e(r.diff==null?'—':r.diff+'%')+'</span></summary><div class="host-song-details"><dl>'+detail+'</dl>'+
@@ -92,7 +93,10 @@ export function mountSongCatalogue(root,api,escape){
     if(!event.target.matches('.host-song-row'))return;
     const audio=event.target.querySelector('audio');
     if(!audio)return;
-    if(event.target.open&&!audio.hasAttribute('src'))audio.src=audio.dataset.src;
+    if(event.target.open&&!audio.hasAttribute('src')){
+      audio.addEventListener('loadedmetadata',()=>event.target.querySelector('song-length')?.recordLength?.(audio.duration));
+      audio.src=audio.dataset.src;
+    }
     if(!event.target.open)audio.pause();
   };
   form.oninput=schedule;

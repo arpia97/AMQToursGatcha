@@ -1,3 +1,4 @@
+import {songLength} from './song-length.js';
 import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle,musicAnimeTitle} from './music-titles.js';
 import {playerIcon} from './music-player.js';
@@ -27,7 +28,7 @@ export function featuredSongPanel(song,own,e,list){
   return `<section class="profile-featured featured-song" data-featured-player aria-label="${label} player">
     <div class="featured-art">${songPoster(song)}</div>
     <div class="featured-track"><span class="eyebrow">${label}${list?` · ${e(list.name)}`:''}</span><h2>${e(musicSongTitle(song))}</h2>
-      <p>${[song.artist,musicAnimeTitle(song.anime?.[0])].filter(Boolean).map(e).join(' · ')}</p></div>
+      <p>${[song.artist,musicAnimeTitle(song.anime?.[0])].filter(Boolean).map(e).join(' · ')} · ${songLength(song,e)}</p></div>
     <div class="featured-transport">
       ${list?`<button type="button" class="featured-step" data-step="-1" aria-label="Previous song">${playerIcon('previous')}</button>`:''}
       <button type="button" class="featured-toggle" aria-label="Play featured song" data-listen>${playerIcon('play')}</button>
@@ -58,7 +59,11 @@ export function createFeaturedPlayer(loadPage,onError,autoplayAllowed=()=>true){
     if(!track)return;
     panel.querySelector('.featured-art').innerHTML=songPoster(track);
     panel.querySelector('.featured-track h2').textContent=musicSongTitle(track);
-    panel.querySelector('.featured-track p').textContent=[track.artist,musicAnimeTitle(track.anime?.[0]),(index+1)+' / '+playlist.total].filter(Boolean).join(' · ');
+    const detail=panel.querySelector('.featured-track p');
+    detail.textContent=[track.artist,musicAnimeTitle(track.anime?.[0]),(index+1)+' / '+playlist.total].filter(Boolean).join(' · ')+' · ';
+    const length=document.createElement('template');
+    length.innerHTML=songLength(track,value=>String(value).replaceAll('&','&amp;').replaceAll('"','&quot;'));
+    detail.append(length.content);
   }
   async function move(target,resume){
     const version=++request;
@@ -140,6 +145,7 @@ export function createFeaturedPlayer(loadPage,onError,autoplayAllowed=()=>true){
   for(const name of ['timeupdate','loadedmetadata','durationchange','pause','ended','volumechange','error'])audio.addEventListener(name,paint);
   window.addEventListener('music-volume-change',()=>{setSongVolume(audio,musicVolume());paint();});
   audio.addEventListener('ended',()=>{if(playlist && index+1<playlist.total)void move(index+1,true);});
+  audio.addEventListener('loadedmetadata',()=>panel?.querySelector('song-length')?.recordLength?.(audio.duration));
   audio.addEventListener('play',()=>{
     paint();
     document.dispatchEvent(new CustomEvent('music-playback-start',{detail:audio}));

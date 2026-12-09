@@ -1,3 +1,4 @@
+import {songLength} from './song-length.js';
 import {imageControl, copySongImage} from './song-list-image.js';
 import {loadQuizTitleDisplay, quizAnimeTitle} from './quiz-title-display.js';
 import {ONE_TEAM_FORMAT} from './play-mode-rules.js';
@@ -42,6 +43,7 @@ export function songHistoryHTML(data, escape, titleMode) {
     const result = !known ? 'Unavailable' : fields.length <= 1 ? (correct ? (shared ? 'Hit' : 'Correct') : 'Missed') : song.earned + '/' + fields.length;
     const indicator = !known ? '—' : correct ? '✓' : song.earned ? '•' : '×';
     const credit = [song.songType, song.song, song.artist].filter(Boolean).join(' · ');
+    const length = songLength(song, escape, {showUnknown:false});
     const score = song.lobbyScore;
     const lobbyScore = shared ? '' : score
       ? '<span class="ph-lobby-score" aria-label="Lobby score: ' + escape(score.correct) + ' of ' +
@@ -53,7 +55,7 @@ export function songHistoryHTML(data, escape, titleMode) {
     return '<details class="ph-song"><summary><span class="ph-song-number">' + (song.index + 1) +
       '</span><span class="ph-track"><strong>' +
       escape(song.anime ? quizAnimeTitle(song, titleMode) : song.answers?.anime || 'Round ' + (song.index + 1)) +
-      '</strong>' + (credit ? '<small>' + escape(credit) + '</small>' : '') + '</span>' + lobbyScore + '<span class="ph-badge ' +
+      '</strong>' + (credit ? '<small>' + escape(credit) + (length ? ' · ' + length : '') + '</small>' : '') + '</span>' + lobbyScore + '<span class="ph-badge ' +
       (!known ? '' : correct ? 'correct' : song.earned ? 'partial' : 'miss') + '"><span aria-hidden="true">' +
       indicator + '</span> ' + escape(result) + '</span><span class="ph-chevron" aria-hidden="true">›</span></summary>' +
       '<div class="ph-song-answers"><strong>' + (shared ? 'Team Answers' : 'Your Answers') + '</strong>' + (known ? answer : ' —') + '</div></details>';

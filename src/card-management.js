@@ -1,6 +1,6 @@
 import {withEnhancedCopies} from './enhanced-copies.js';
 import { fail, text } from "./engine.js";
-import { batchSaleQuote } from "../public/card-management.js";
+import { batchSaleQuote, reviewedBatchSale } from "../public/card-management.js";
 import { pruneFavorite } from "./card-ownership.js";
 import { settleRemovedMineCards } from "./credit-mine.js";
 export class CardManagement {
@@ -93,13 +93,14 @@ export class CardManagement {
     );
     const quote = batchSaleQuote(inventory, (id) => cards.get(id), f);
     if (!quote.items.length) fail("No unprotected cards match this sale.", 409);
-    if (JSON.stringify(quote.items) !== JSON.stringify(b.expectedItems))
+    const sale = reviewedBatchSale(quote, b.expectedItems);
+    if (!sale)
       fail(
         "The matching cards, protection, rarity or sale values changed. Review the batch again.",
         409,
       );
-    if (f.mode === "all") settleRemovedMineCards(e,player,quote.items.map(i=>i.card));
-    for (const i of quote.items) {
+    if (f.mode === "all") settleRemovedMineCards(e,player,sale.items.map(i=>i.card));
+    for (const i of sale.items) {
       if (f.mode === "extras")
         e.run(
           "UPDATE inventory SET copies=1 WHERE player=? AND card=?",
@@ -127,13 +128,13 @@ export class CardManagement {
     }
     e.wallet(
       player,
-      quote.total,
-      "Batch card sale: " + quote.count + " copies",
+      sale.total,
+      "Batch card sale: " + sale.count + " copies",
     );
     return {
-      message: `Sold ${quote.count} copies for ${quote.total.toLocaleString("en-US")} credits.`,
-      price: quote.total,
-      count: quote.count,
+      message: `Sold ${sale.count} copies for ${sale.total.toLocaleString("en-US")} credits.`,
+      price: sale.total,
+      count: sale.count,
     };
   }
 }

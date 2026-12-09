@@ -74,10 +74,20 @@ export function batchSaleQuote(inventory, cardBy, filters) {
       ];
     });
   const selected = items.slice(0, 200);
+  return { items: selected, ...batchSaleTotals(selected), hasMore: items.length > 200 };
+}
+
+export function batchSaleTotals(items) {
   return {
-    items: selected,
-    total: selected.reduce((sum, i) => sum + i.price, 0),
-    count: selected.reduce((sum, i) => sum + i.count, 0),
-    hasMore: items.length > 200,
+    total: items.reduce((sum, item) => sum + item.price, 0),
+    count: items.reduce((sum, item) => sum + item.count, 0),
   };
+}
+
+export function reviewedBatchSale(quote, expectedItems) {
+  if (!Array.isArray(expectedItems) || !expectedItems.length || expectedItems.length > quote.items.length) return null;
+  const selected = new Set(expectedItems.map(item => item?.card));
+  const items = quote.items.filter(item => selected.has(item.card));
+  if (JSON.stringify(items) !== JSON.stringify(expectedItems)) return null;
+  return { items, ...batchSaleTotals(items) };
 }

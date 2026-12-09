@@ -55,7 +55,7 @@ function notes(e,player){
 export function ownership(e,player,aliases){
   return new Map(e.all('SELECT alias,owned FROM songbook_alias WHERE player=? AND alias IN (SELECT value FROM json_each(?))',player,JSON.stringify(aliases)).map(r=>[r.alias,r.owned]));
 }
-export function publicSong({title,titleEnglish,titleRomaji,artist,anime,difficulty,popularity}){return {title,...(titleEnglish?{titleEnglish}:{}),...(titleRomaji?{titleRomaji}:{}),artist,anime,difficulty:difficulty??null,popularity:popularity??null};}
+export function publicSong({title,titleEnglish,titleRomaji,artist,anime,difficulty,popularity,duration}){return {title,...(titleEnglish?{titleEnglish}:{}),...(titleRomaji?{titleRomaji}:{}),artist,anime,difficulty:difficulty??null,popularity:popularity??null,...(Number.isFinite(duration)&&duration>0?{duration}:{})};}
 export function publicRecording(recording){
   const song=storedSong(recording);
   return {...publicSong(song),audio:song.audio};

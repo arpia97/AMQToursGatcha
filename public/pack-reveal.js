@@ -16,13 +16,16 @@ export function packCardActions(card, state, escape, options = {}) {
       ? `<button type="button" class="text-button pack-autosell-tag" data-action="pack-autosell-cancel" data-sale="${escape(card.autoSoldId)}" title="Restore this copy for its original ${escape(card.autoSoldPrice)} credit auto-sale">Cancel Auto-sell · −✦ ${escape(card.autoSoldPrice)}</button>`
       : `<span class="pack-autosell-tag">Auto-sold · +✦ ${escape(card.autoSoldPrice)}</span>`
     : "";
-  return `<div class="pack-card-actions" data-pack-card="${escape(id)}"${card.packSold ? ' data-pack-sold="1"' : ""}${isAutoSold ? ' data-auto-sold="1"' : ""}${card.autoSoldId ? ` data-auto-sold-id="${escape(card.autoSoldId)}"` : ""}>${card.packSold ? '<span class="pack-autosell-tag">Sold</span>' : autoSoldBadge}${collectorsButton(cardObj, escape)}${state.me ? cardQuickActions(cardObj, {
+  const listButton = state.me && !state.me.unverified && !card.packSold
+    ? `<button type="button" class="text-button" data-action="sell-card" data-id="${escape(id)}" ${!owned || owned.protected ? "disabled" : ""}>List card</button>`
+    : "";
+  return `<div class="pack-card-actions" data-pack-card="${escape(id)}"${card.packSold ? ' data-pack-sold="1"' : ""}${isAutoSold ? ' data-auto-sold="1"' : ""}${card.autoSoldId ? ` data-auto-sold-id="${escape(card.autoSoldId)}"` : ""}>${card.packSold ? '<span class="pack-autosell-tag">Sold</span>' : autoSoldBadge}${listButton}${collectorsButton(cardObj, escape)}${state.me ? cardQuickActions(cardObj, {
     trade: !!owned?.for_trade,
     wishlist: state.wishlist?.includes(id) ?? false,
     protect: !isAutoSold && !!state.inventory?.find(i => i.card === id)?.protected,
     showcase: !isAutoSold && !!state.showcase?.includes(id),
     favorite: favorite ?? false,
-  }, escape, [...(!owned ? ["trade"] : []), ...(isAutoSold || !state.inventory?.some(i => i.card === id) ? ["protect", "showcase"] : []), ...(favorite === undefined ? ["favorite"] : [])]) : ""}${state.me&&!state.me.unverified&&!card.packSold?`<button type="button" class="text-button" data-action="sell-card" data-id="${escape(id)}" ${!owned||owned.protected?'disabled':''}>List card</button>`:''}</div>`;
+  }, escape, [...(!owned ? ["trade"] : []), ...(isAutoSold || !state.inventory?.some(i => i.card === id) ? ["protect", "showcase"] : []), ...(favorite === undefined ? ["favorite"] : [])]) : ""}</div>`;
 }
 
 // Refresh preferences in purchase receipts and on every copy in a pack opening.

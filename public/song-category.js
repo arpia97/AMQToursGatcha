@@ -1,11 +1,11 @@
 import { pagination } from './pagination.js';
-import {mountSongMarketplace} from './song-marketplace.js?v=song-pack-batch';
-import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js?v=song-pack-batch';
-import {reviewSongBatch} from './song-batch-sale.js?v=artist';
+import {mountSongMarketplace} from './song-marketplace.js?v=song-length';
+import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js?v=song-length';
+import {reviewSongBatch} from './song-batch-sale.js?v=song-length';
 import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js?v=song-sell-filters';
 import {musicSongTitle} from './music-titles.js';
 import {minimumBid} from './community-market-rules.js';
-import {mountFlashSongs} from './flash-song-ui.js?v=flash-song-grid';
+import {mountFlashSongs} from './flash-song-ui.js?v=song-length';
 
 export const itemKinds=[['character','Characters'],['seiyuu','Seiyuus'],['both','Both'],['song','Song']];
 export function profileSongFilters(view){

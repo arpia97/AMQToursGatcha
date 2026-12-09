@@ -3927,6 +3927,16 @@ html[data-pack-motion="reduced"] .pack-results .portrait::after {
   font-size: 12px;
   color: var(--muted);
 }
+.alchemy-picker-summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .25rem .8rem;
+  margin: 0 0 .65rem;
+  color: var(--muted);
+  font-size: .82rem;
+}
+.alchemy-picker-summary strong { color: var(--text); }
 .alchemy-target-grid,
 .alchemy-material-grid {
   display: grid;

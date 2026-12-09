@@ -1,6 +1,6 @@
 import { pagination } from './pagination.js';
 import {cardSurface, cardRoleTag} from "./card-surface.js";
-import {songMarketTrack} from "./song-tiles.js";
+import {songMarketTrack} from "./song-tiles.js?v=song-length";
 import {songPoster} from "./song-posters.js";
 import { cardFrameClass, cardAura, enhancementBadge } from "./card-frames.js";
 import { levelLabel, RARITIES } from "./card-values.js";

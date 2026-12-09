@@ -9,7 +9,7 @@ import { pickemOutcome } from "./pickem-formats.js";
 import { drawFeatured } from "./auction-odds.js";
 import { premiumPool, drawPremium, specialPool, drawSpecialPack } from "./pack-odds.js";
 // Explicit browser-only sandbox. The production API never reads this state.
-import { demoFeatures } from "./demo-features.js";
+import { demoFeatures } from "./demo-features.js?v=batch-selection";
 import { demoFavorites, demoHeldCards } from "./demo-ownership.js";
 import { blackjackView } from "./blackjack-rules.js";
 const KEY = "amqtours-demo-v2";

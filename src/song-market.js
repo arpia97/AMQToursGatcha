@@ -172,8 +172,8 @@ function fixedPricePage(e,player,section,page,params){
     WHERE s.player=? AND s.id IN (SELECT value FROM json_each(?))`,player,JSON.stringify(ids)):[];
   const byId=new Map(details.map(row=>[row.id,row]));
   return {rows:rows.map(({recording,...listing})=>{
-    const {title,artist,anime}=JSON.parse(recording);
-    return {...listing,...byId.get(listing.id),title,artist,anime,wishlist:!!listing.wishlist,owned:!!listing.id};
+    const {title,artist,anime,duration}=JSON.parse(recording);
+    return {...listing,...byId.get(listing.id),title,artist,anime,duration,wishlist:!!listing.wishlist,owned:!!listing.id};
   }),total,page,maxPage,hasMore:page<maxPage};
 }
 
@@ -194,7 +194,7 @@ export function songListingPage(e,player,section,page,params=new URLSearchParams
     WHERE m.kind='song' AND ${where} ${mine?' AND m.seller=?':''} ORDER BY m.id DESC LIMIT 81 OFFSET ?`,
     ...args,(page-1)*20);
   return {rows:rows.slice(0,20).map(({recording,...item})=>{
-    const {title,artist,anime}=JSON.parse(recording);
-    return {...item,title,artist,anime};
+    const {title,artist,anime,duration}=JSON.parse(recording);
+    return {...item,title,artist,anime,duration};
   }),page,through: page - 1 + Math.ceil(rows.length / 20),hasMore:rows.length>20};
 }

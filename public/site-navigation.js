@@ -27,9 +27,13 @@ function staticDemo() {
   return typeof location !== "undefined" && (location.hostname.endsWith(".github.io") ||
     new URLSearchParams(location.search).has("demo") || location.protocol === "file:");
 }
-export function routeHref(route) {
-  if (staticDemo()) return basePath + (new URLSearchParams(location.search).has("demo") ? "?demo=1" : "") + "#" + route;
-  return basePath + (route === "home" ? "" : route);
+export function routeHref(route, search = "") {
+  if (staticDemo()) {
+    const params = new URLSearchParams(search);
+    if (new URLSearchParams(location.search).has("demo")) params.set("demo", "1");
+    return basePath + (params.size ? "?" + params.toString() : "") + "#" + route;
+  }
+  return basePath + (route === "home" ? "" : route) + search;
 }
 export function currentRoute() {
   if (staticDemo()) return location.hash.slice(1) || "home";
@@ -41,7 +45,7 @@ export function playerLinkTarget(href, from) {
       url.hash || url.searchParams.has("demo")) return null;
   const route = url.pathname.slice(basePath.length).replace(/\/$/, "") || "home";
   if (!isPlayerRoute(route) || route === "quiz" ||
-      (url.search && !["catalog", "music", "shop", "auctions"].includes(route))) return null;
+      (url.search && !["catalog", "collection", "music", "shop", "auctions"].includes(route))) return null;
   return {route, search: url.search};
 }
 

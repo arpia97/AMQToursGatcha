@@ -1,3 +1,4 @@
+import {songLength} from './song-length.js';
 import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle,musicAnimeTitle} from './music-titles.js';
 import {musicVolume,setMusicVolume} from './music-volume.js';
@@ -18,7 +19,7 @@ export function songMarketTrack(song,e,{showTypes=false,coverAction=''}={}){
   const anime=musicAnimeTitle(song.anime?.[0]);
   const badges = showTypes ? songTypeBadges(song) : '';
   return `<div class="song-market-track"><div class="song-market-cover"><span aria-hidden="true">♫</span>${songPoster(song)}${coverAction}</div>
-    <div class="song-market-info">${badges ? `<div class="song-market-types">${badges}</div>` : ''}<strong title="${e(musicSongTitle(song))}">${e(musicSongTitle(song))}</strong>
+    <div class="song-market-info"><div class="song-market-type-line">${badges ? `<span class="song-market-types">${badges}</span>` : ''}${songLength(song,e)}</div><strong title="${e(musicSongTitle(song))}">${e(musicSongTitle(song))}</strong>
     <span title="${e(song.artist)}">${e(song.artist)}</span><small title="${e(anime)}">${e(anime)}</small></div></div>`;
 }
 export function songListButton(song,e,venue='shop',{allowUnprotect=false}={}){
@@ -72,7 +73,7 @@ export function songTile(song, {escape, badge = '', dock = false, listingVenue =
         <input type="range" data-song-seek min="0" max="1" value="0" step="0.1" aria-label="Playback position for ${title}" disabled>
         <output aria-hidden="true">0:00</output>
       </div>` : '';
-  const tags = `<span class="song-tile-type">${escape(types.join(' / '))}</span>${badge}`;
+  const tags = `<span class="song-tile-type">${escape(types.join(' / '))}</span>${badge}${songLength(song,escape)}`;
   const sold = packResult && song.sold;
   return `<li class="song-tile song-tile--${theme}"${packResult ? ` data-pack-song="${Number(song.id)}"` : ''}>
     <div class="song-tile-cover"><span class="song-art-placeholder" aria-hidden="true">♪</span>${songPoster(song)}${catalogue ? '' : tags}</div>
@@ -144,7 +145,11 @@ export function installSongPreviews(toast){
   });
   for(const name of ['play','pause','loadedmetadata','timeupdate','ended','error']){
     dialog.addEventListener(name, event => {
-      if(event.target.matches?.('.song-preview audio'))paint(event.target);
+      if(event.target.matches?.('.song-preview audio')){
+        const audio=event.target;
+        if(name==='loadedmetadata')audio.closest('.song-tile').querySelector('song-length')?.recordLength?.(audio.duration);
+        paint(audio);
+      }
     }, true);
   }
   dialog.addEventListener('input', event => {

@@ -1,6 +1,6 @@
 import {musicAnimeTitle,musicSongTitle} from './music-titles.js';
 import {SONG_SELL_PRICE} from './song-pack-rules.js';
-import {songMarketTrack} from './song-tiles.js?v=song-pack-batch';
+import {songMarketTrack} from './song-tiles.js?v=song-length';
 
 const collator=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});
 export function compareSongsForSale(a,b,order){

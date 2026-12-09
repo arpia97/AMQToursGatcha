@@ -23,7 +23,7 @@ import {
   FREE_SPOTLIGHTS,
   MAX_WISHLIST,
 } from "./site-defaults.js";
-import { batchSaleQuote } from "./card-management.js";
+import { batchSaleQuote, reviewedBatchSale } from "./card-management.js?v=batch-selection";
 import {
   GEM_CLICK_PRICE,
   gemCounts,
@@ -1351,14 +1351,12 @@ export function demoFeatures(d, path, b) {
       (id) => d.cards.find((c) => c.id === id),
       b.filters,
     );
-    if (
-      !quote.items.length ||
-      JSON.stringify(quote.items) !== JSON.stringify(b.expectedItems)
-    )
+    const sale = reviewedBatchSale(quote, b.expectedItems);
+    if (!sale)
       throw Error(
         "The matching cards or sale values changed. Review the batch again.",
       );
-    for (const sold of quote.items) {
+    for (const sold of sale.items) {
       const item = s.inventory.find((i) => i.card === sold.card);
       if (b.filters.mode === "extras") item.copies = 1;
       else {
@@ -1367,12 +1365,12 @@ export function demoFeatures(d, path, b) {
         if (me.avatar_card === sold.card) me.avatar_card = null;
       }
     }
-    d.wallet(quote.total, "Batch card sale");
+    d.wallet(sale.total, "Batch card sale");
     return {
       message:
-        "Sold " + quote.count + " copies for " + quote.total + " credits.",
-      price: quote.total,
-      count: quote.count,
+        "Sold " + sale.count + " copies for " + sale.total + " credits.",
+      price: sale.total,
+      count: sale.count,
     };
   }
   if (path === "sell-instant") {

@@ -3,8 +3,8 @@ import {preserveSearch} from './live-search.js';
 import {collectionPeoplePanel} from './card-collectors.js';
 import {songListingForm} from './song-listing-form.js';
 import {DUPLICATE_NOTES,SONG_SELL_PRICE,SONG_EXCHANGE_COST,SONG_PACK_PRICE,SONG_PACK_SIZE} from './song-pack-rules.js';
-import {songTile,songListButton,songSellButton} from './song-tiles.js?v=song-pack-batch';
-import {reviewSongBatch,songSaleSortControl,compareSongsForSale} from './song-batch-sale.js?v=artist';
+import {songTile,songListButton,songSellButton} from './song-tiles.js?v=song-length';
+import {reviewSongBatch,songSaleSortControl,compareSongsForSale} from './song-batch-sale.js?v=song-length';
 
 import {quantityInput} from './quantity-input.js';
 

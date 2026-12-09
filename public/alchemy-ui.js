@@ -606,13 +606,12 @@ export function createAlchemyUI(h) {
       })
       .join("");
     const results =
-      '<p class="form-hint">' +
-      n(total) +
-      " Matching Cards" +
-      (targetMode
-        ? " · A saved target receives 50% of this tier’s draw chance."
-        : " · Nothing is consumed until you confirm a refinement.") +
-      '</p><div class="card-grid ' +
+      '<div class="alchemy-picker-summary"><strong>' + n(total) +
+      (total === 1 ? " matching card" : " matching cards") +
+      '</strong><span>' + (targetMode
+        ? "A saved target receives 50% of this tier’s draw chance."
+        : "Nothing is consumed until you confirm a refinement.") +
+      '</span></div><div class="card-grid ' +
       (targetMode ? "alchemy-target-grid" : "alchemy-material-grid") +
       '">' +
       (choices || '<p class="notice">No matching cards.</p>') +

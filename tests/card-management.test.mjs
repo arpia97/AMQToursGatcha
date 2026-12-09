@@ -242,6 +242,26 @@ test("batch full sales account for invested levels and clean avatar/showcase onl
   );
   assert.equal(e.all("SELECT * FROM inventory WHERE player='p'").length, 2);
 });
+test("batch review can sell selected titles and keep all copies of an excluded title", (t) => {
+  const { e, act, filters, quote } = fixture(t);
+  const f = { ...filters, mode: "all" };
+  const chosen = quote(f).items.find(item => item.card === "s");
+  const b = { filters: f, expectedItems: [chosen] };
+  assert.throws(() => act("sell-batch", { ...b, expectedItems: [] }), /changed/);
+  assert.throws(() => act("sell-batch", { ...b, expectedItems: [chosen, chosen] }), /changed/);
+  act("protect-card", { card: "s", protected: true });
+  assert.throws(() => act("sell-batch", b), /changed/);
+  act("protect-card", { card: "s", protected: false });
+
+  const sell = () => e.mutate("p:sell-batch", "select-s", b, () => e.action("p", "sell-batch", b));
+  const first = sell();
+  assert.equal(first.count, chosen.count);
+  assert.equal(first.price, chosen.price);
+  assert.deepEqual(sell(), first);
+  assert.equal(e.player("p").balance, chosen.price);
+  assert.equal(e.one("SELECT card FROM inventory WHERE player='p' AND card='s'"), undefined);
+  assert.deepEqual({ ...e.one("SELECT level, copies FROM inventory WHERE player='p' AND card='d'") }, { level: 3, copies: 4 });
+});
 test("batch stale protection, rarity or inventory and wallet overflow roll back the entire sale", (t) => {
   const { e, act, filters, quote, map } = fixture(t),
     q = quote(),

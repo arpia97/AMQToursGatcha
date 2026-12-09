@@ -2,6 +2,7 @@ import {setSongVolume} from './song-normalization.js';
 import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
 import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js?v=board-dismiss';
 import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=playable-years';
+import {songLength} from './song-length.js';
 import {imageControl, tableImageData, copySongImage} from './song-list-image.js';
 import {createEventQuiz} from './quiz-event-ui.js?v=secure-shuffle';
 import {amqAnimeOptions,autolockAnswer,answerSearchControls,answerAutolock,saveAnswerAutolock,fuzzyAnimeSearch,saveFuzzyAnimeSearch} from './amq-anime-search.js';
@@ -685,10 +686,11 @@ export function createQuizUI({
   function recapRows(entries) {
     return entries.map(({ song: s, index: i }) => {
       const result = songResult(s);
+      const length = songLength(s, e, {showUnknown:false});
       return '<tr class="quiz-recap-' + (s.correct ? "correct" : "incorrect") + '"><td>' +
         (i + 1) + '</td><td><span class="quiz-recap-result">' +
         (s.correct ? "✓ " : "✕ ") + result + '</span></td><td><strong>' +
-        e(s.title || "Unknown Song") + '</strong><small>' + e(s.artist || "—") +
+        e(s.title || "Unknown Song") + '</strong><small>' + e(s.artist || "—") + (length ? ' · ' + length : '') +
         '</small></td><td>' + songAnimeLabel(s) + '</td><td>' +
         e(s.submittedAnswer || "—") + '</td><td class="quiz-recap-time">' +
         e(quizDuration(s.elapsedMs)) + '</td><td class="quiz-recap-time">' +

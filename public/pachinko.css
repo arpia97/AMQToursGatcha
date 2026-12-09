@@ -414,29 +414,31 @@
   }
 }
 
-.gambling-history-tabs {
-  margin: 16px 0 18px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+dialog.gambling-history-dialog { padding: 14px 16px 10px; overflow: hidden; }
+.gambling-history-dialog #modal-body { display: flex; flex-direction: column; max-height: calc(90dvh - 26px); }
+.gambling-history-dialog .gambling-history-tabs {
+  flex: none; display: flex; flex-wrap: nowrap; max-width: 100%; overflow-x: auto;
+  scrollbar-width: thin; gap: 3px; margin: 9px 0 10px; padding: 3px;
 }
+.gambling-history-tabs .tab { flex: none; white-space: nowrap; min-height: 30px; padding: 4px 9px; }
 .gambling-history-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin-bottom: 20px;
-  max-height: 58vh;
+  gap: 6px;
+  min-height: 0;
   overflow-y: auto;
   padding-right: 4px;
 }
+.gambling-history-dialog :is(.history-title,.amq-pages) { flex: none; }
+.gambling-history-dialog #modal-body > p { margin: 0 0 5px; }
 .gambling-history-entry {
   background: #181d28;
   border: 1px solid #2d3646;
   border-radius: 10px;
-  padding: 12px 16px;
+  padding: 8px 11px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 5px;
 }
 .gambling-history-header {
   display: flex;
@@ -508,7 +510,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding-top: 8px;
+  padding-top: 5px;
   border-top: 1px solid #222938;
 }
 .gambling-summary {

@@ -88,7 +88,7 @@ export function gamblingHistoryModalHTML(
   selectedGame = "all",
   { escape: e = String, number: n = String } = {},
 ) {
-  const g = selectedGame || "all";
+  const g = ({ "horse-racing": "horse", faceting: "gem", blackjack67: "blackjack" })[selectedGame] || selectedGame || "all";
   const tabs = [
     ["all", "All Games"],
     ["mahjong", "Mahjong"],
@@ -100,12 +100,12 @@ export function gamblingHistoryModalHTML(
   ];
 
   const headerHTML =
-    '<div class="section-head"><div><h2>Gambling History</h2><p>Latest rounds across all Pachinko games. Visible only to you.</p></div></div>' +
+    '<header class="history-title"><h2>Gambling History</h2><span>Visible only to you</span></header>' +
     '<div class="tabs gambling-history-tabs" role="group" aria-label="Game Filter">' +
     tabs
       .map(
         ([id, label]) =>
-          `<button class="tab ${g === id || (id === "horse" && g === "horse-racing") || (id === "gem" && g === "faceting") || (id === "blackjack" && g === "blackjack67") ? "active" : ""}" data-action="gambling-history-filter" data-game="${id}" aria-pressed="${g === id}">${label}</button>`,
+          `<button class="tab ${g === id ? "active" : ""}" data-action="gambling-history-filter" data-game="${id}" aria-pressed="${g === id}">${label}</button>`,
       )
       .join("") +
     "</div>";
@@ -126,7 +126,7 @@ export function gamblingHistoryModalHTML(
   }
 
   const listHTML =
-    '<div class="gambling-history-list">' +
+    '<div class="gambling-history-list" role="region" aria-label="Gambling rounds" tabindex="0">' +
     items
       .map((item) => {
         const net = item.net;

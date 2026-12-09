@@ -1,3 +1,4 @@
+import {rememberSongLength} from './song-length.js';
 import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle} from './music-titles.js';
 import {musicVolume,audibleMusicVolume,setMusicVolume} from './music-volume.js';
@@ -192,7 +193,10 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
     }
     align();
   }
-  audio.addEventListener('loadedmetadata',align);
+  audio.addEventListener('loadedmetadata',()=>{
+    rememberSongLength(track(),audio.duration);
+    align();
+  });
   audio.addEventListener('timeupdate',paint);
   audio.addEventListener('play',()=>{
     paint();

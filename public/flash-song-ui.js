@@ -1,4 +1,4 @@
-import {songMarketTrack} from './song-tiles.js';
+import {songMarketTrack} from './song-tiles.js?v=song-length';
 import {musicSongTitle} from './music-titles.js';
 
 export function mountFlashSongs(root,{api,modal,execute,escape:e,me,demo}){
