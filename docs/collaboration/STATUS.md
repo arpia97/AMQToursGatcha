@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Song listing control sizes
+
+Runtime `f149ef5` is live on Gacha Worker `76b3833a-c7db-4fa6-8dae-8416811a3686`. Player Listings and My Listings use a shared button height for Collection and all quick actions, with room for wrapped owner and wishlist counts.
+
+All 31 focused tests, syntax checks and the Wrangler dry build passed. Chromium checked button heights and count fit across nine viewport widths from 320 to 2560 pixels. The live Shop and health returned 200, the published stylesheet matched the build, and the Worker version serves 100% of traffic.
+
 ## Dedicated account unlock in Players & Access
 
 Runtime `c073791` is live on Gacha Worker `883375e9-761d-4837-b8df-f5aa0701601f`. The owner sees a dedicated Unlock Account section with locked accounts only and confirms the named player. Lock Account has its own selector for eligible unlocked accounts. Both controls use the existing account-lock endpoint and authorization.
