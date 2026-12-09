@@ -994,17 +994,22 @@ test("quiz category tabs filter identical-format tiles including credit-free Fra
   ui.stop();
 });
 
-test("leaderboards show precise completion times and explicitly label missing legacy timings", async (t) => {
+test("leaderboards show precise completion times and local achievement dates, including missing legacy values", async (t) => {
+  const bestAt = Date.UTC(2026, 11, 8, 15);
   const f = fixture(t, {
     leaderboardRows: [
-      { id: "p", name: "Fast <Player>", best: 20, bestAt: 1, durationMs: 1250 },
-      { id: "q", name: "Legacy", best: 20, bestAt: 2, durationMs: null },
+      { id: "p", name: "Fast <Player>", best: 20, bestAt, durationMs: 1250 },
+      { id: "q", name: "Legacy", best: 20, bestAt: null, durationMs: null },
     ],
   });
   await f.ui.load();
   await f.ui.click(f.button("data-quiz-leaderboard", "q"));
   const html = f.ui.render();
-  assert.match(html, /<th>Time Taken<\/th>/);
+  assert.match(html, /<th class="quiz-duration">Time Taken<\/th>/);
+  assert.match(html, /<th class="quiz-achieved" title="Local time">Date Achieved<\/th>/);
+  const localDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(bestAt);
+  assert.ok(html.includes(`<time datetime="2026-12-08T15:00:00.000Z" title="Local time">${localDate}</time>`));
+  assert.match(html, /<td class="quiz-achieved">—<\/td>/);
   assert.match(html, /0:01.250/);
   assert.match(html, /Not Recorded/);
   assert.match(html, /Fast &lt;Player>/);
@@ -1388,7 +1393,7 @@ test("quiz leaderboard highlights the viewer when in Top 20 and appends a highli
   const inTopHtml = top20WithMe.ui.render();
   assert.match(
     inTopHtml,
-    /<tr class="is-me" aria-current="true"><td>2<\/td><td><a href="\/player\/host">Me<\/a><\/td><td title="Time Set: [^"]+"><strong>18 \/ 20<\/strong><\/td><td class="quiz-duration">0:42\.500<\/td><\/tr>/,
+    /<tr class="is-me" aria-current="true"><td>2<\/td><td><a href="\/player\/host">Me<\/a><\/td><td title="Time Set: [^"]+"><strong>18 \/ 20<\/strong><\/td><td class="quiz-duration">0:42\.500<\/td><td class="quiz-achieved"><time datetime="1970-01-01T00:00:02\.000Z"[^>]*>[^<]+<\/time><\/td><\/tr>/,
   );
   assert.doesNotMatch(inTopHtml, /is-outside-top/);
 
@@ -1417,7 +1422,7 @@ test("quiz leaderboard highlights the viewer when in Top 20 and appends a highli
   assert.equal((outsideHtml.match(/<tr/g) || []).length, 22);
   assert.match(
     outsideHtml,
-    /<tr class="is-me is-outside-top" aria-current="true"><td>24<\/td><td><a href="\/player\/host">Me &lt;Outside><\/a><\/td><td title="Time Set: [^"]+"><strong>14 \/ 20<\/strong><\/td><td class="quiz-duration">1:01\.250<\/td><\/tr>/,
+    /<tr class="is-me is-outside-top" aria-current="true"><td>24<\/td><td><a href="\/player\/host">Me &lt;Outside><\/a><\/td><td title="Time Set: [^"]+"><strong>14 \/ 20<\/strong><\/td><td class="quiz-duration">1:01\.250<\/td><td class="quiz-achieved"><time datetime="1970-01-01T00:00:50\.000Z"[^>]*>[^<]+<\/time><\/td><\/tr>/,
   );
 });
 
@@ -1795,6 +1800,7 @@ test('Year directory opens annual and decade boards with the right score scale a
     assert.equal(dialog.includes('Years Played'),id.startsWith('decade'));
     if(id.startsWith('decade'))assert.ok(dialog.includes('<td>1 / 1</td>'));
     assert.ok(!dialog.includes('Time Taken'));
+    assert.ok(!dialog.includes('Date Achieved'));
     await f.ui.click(f.button('data-quiz-board-close'));
   }
   assert.equal(f.audios.length,0);

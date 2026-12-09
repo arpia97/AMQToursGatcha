@@ -16,7 +16,7 @@ import {
   createQuizAudioCache,
   createRollingQuizAudio,
 } from "./quiz-audio-cache.js?v=quiz-pool-ids";
-import { quizDuration } from "./quiz-time.js";
+import { quizAchievementTime, quizDuration } from "./quiz-time.js?v=achievement-date";
 import { YEAR_QUIZ_LENGTH, quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js";
 import { quizAnswerOptions } from "./quiz-autocomplete.js";
 import { rarityClass } from "./card-display.js";
@@ -577,10 +577,7 @@ export function createQuizUI({
     rank,
     { isMe = false, outsideTop = false, count=roundCount(), boardKind } = {},
   ) {
-    const achieved = p.bestAt == null ? "" :
-      new Date(p.bestAt).toLocaleString("en-GB", {
-        timeZone: "Asia/Seoul",
-      }) + " KST";
+    const achieved = p.bestAt == null ? "" : new Date(p.bestAt).toLocaleString("en-GB");
     const classes = [isMe ? "is-me" : "", outsideTop ? "is-outside-top" : ""]
       .filter(Boolean)
       .join(" ");
@@ -597,7 +594,8 @@ export function createQuizUI({
       '</a></td><td' + (achieved ? ' title="Time Set: '+e(achieved)+'"' : '') + '><strong' + ((gachaLayout || run?.finished) ? ' class="quiz-rarity-ink tier-' + rarityClass(quizRarity(Math.floor(p.best*20/count))) + '"' : '') + '>' +
       p.best +
       ' / '+count+'</strong></td>' +
-      (boardKind==='decade' ? '<td>'+p.yearsPlayed+' / '+count/YEAR_QUIZ_LENGTH+'</td>' : boardKind==='year' ? '' : '<td class="quiz-duration">'+e(quizDuration(p.durationMs))+'</td>') +
+      (boardKind==='decade' ? '<td>'+p.yearsPlayed+' / '+count/YEAR_QUIZ_LENGTH+'</td>' : boardKind==='year' ? '' :
+        '<td class="quiz-duration">'+e(quizDuration(p.durationMs))+'</td><td class="quiz-achieved">'+quizAchievementTime(p.bestAt)+'</td>') +
       "</tr>"
     );
   }
@@ -633,7 +631,7 @@ export function createQuizUI({
       '<aside class="quiz-leaderboard' + (gachaLayout || run?.finished ? ' quiz-scroll-leaderboard' : '') + '" aria-label="Quiz Leaderboard"><div class="section-head">' + (sidebar || (!popup && !boardQuiz)?'<h2>Leaderboard</h2>':'') + '<span class="subtext">Top 20</span></div>' +
       (popup?'':'<label class="check-label quiz-friends-filter"><input type="checkbox" id="'+(sidebar?'quiz-sidebar-friends':'quiz-friends-only')+'" ' + (friendsOnly ? 'checked' : '') + ' ' + (!getState().me ? 'disabled' : '') + '> Friends Only</label>') +
       (rows
-        ? '<div class="table-wrap"' + ((gachaLayout || run?.finished) ? ' tabindex="0" role="region" aria-label="Scroll leaderboard scores"' : '') + '><table><thead><tr><th>#</th><th>Player</th><th>'+ (boardKind==='decade'?'Decade Score':'Best Score') +'</th>'+ (boardKind==='decade'?'<th>Years Played</th>':boardKind==='year'?'':'<th>Time Taken</th>') +'</tr></thead><tbody>' +
+        ? '<div class="table-wrap"' + ((gachaLayout || run?.finished) ? ' tabindex="0" role="region" aria-label="Scroll leaderboard scores"' : '') + '><table><thead><tr><th>#</th><th>Player</th><th>'+ (boardKind==='decade'?'Decade Score':'Best Score') +'</th>'+ (boardKind==='decade'?'<th>Years Played</th>':boardKind==='year'?'':'<th class="quiz-duration">Time Taken</th><th class="quiz-achieved" title="Local time">Date Achieved</th>') +'</tr></thead><tbody>' +
           rows +
           "</tbody></table></div>"
         : data?.loading ? '<p class="notice">Loading scores…</p>'

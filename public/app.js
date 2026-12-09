@@ -52,7 +52,7 @@ import {
   profileCardPanel,
 } from "./profile-cards-ui.js";
 import { titleBadges, titleSettingsPanel } from "./title-ui.js?v=title-visibility";
-import {profileQuizPanel} from './profile-quiz-ui.js?v=date-achieved';
+import {profileQuizPanel} from './profile-quiz-ui.js?v=achievement-date';
 import {mountRankedHistory} from './ranked-profile-history.js?v=match-change';
 import {friendButton,friendsPanel} from './friends-ui.js';
 import { createTitleOrderEditor } from "./title-order.js?v=title-visibility";
@@ -811,7 +811,7 @@ const workingTitlePopovers = installDetailPopovers(document);
 let quizUI, arcadePage;
 const quizPlaying = () => page() === "quiz" && quizUI?.active();
 const loadQuizUI = loadOnce(async () => {
-  const { createQuizUI } = await import("./quiz-ui.js?v=song-length");
+  const { createQuizUI } = await import("./quiz-ui.js?v=achievement-date");
   return quizUI = createQuizUI({
     gachaLayout: true,
     api,

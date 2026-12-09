@@ -1,3 +1,12 @@
+const achievedDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' });
+
+export function quizAchievementTime(at) {
+  if (!Number.isSafeInteger(at) || at < 0) return '—';
+  const date = new Date(at);
+  if (!Number.isFinite(date.getTime())) return '—';
+  return `<time datetime="${date.toISOString()}" title="Local time">${achievedDate.format(date)}</time>`;
+}
+
 export function quizElapsed(startedAt, endAt) {
   return Number.isSafeInteger(startedAt) &&
     Number.isSafeInteger(endAt) &&

@@ -206,6 +206,13 @@
 .quiz-play-layout.quiz-board-layout,.quiz-play-layout.year-layout,.year-lobby {display:block;max-width:850px;margin-inline:auto}
 .quiz-with-sidebar > [data-side-board] {min-width:0}
 .quiz-with-sidebar .quiz-leaderboard {margin:0}
+.quiz-leaderboard td:nth-child(2) {white-space:normal}
+.quiz-leaderboard .quiz-duration {text-align:right}
+.quiz-leaderboard td.quiz-achieved {font-size:11px;font-variant-numeric:tabular-nums}
+@media(max-width:480px){
+  .quiz-leaderboard table:has(.quiz-achieved) :is(th,td){padding-inline:3px}
+  .quiz-leaderboard table:has(.quiz-achieved) th{white-space:normal}
+}
 @media(max-width:760px){.quiz-with-sidebar > [data-side-board]{display:none}}
 .quiz-song-progress.year-progress {width:min(100%,290px);margin-inline:auto;display:grid;gap:6px}
 .year-progress>div {display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:7px}
