@@ -5,7 +5,7 @@ import {cardActionIcon} from './card-quick-actions.js';
 import {jamPollDelay} from './jam-polling.js';
 import {openMatchChat} from './play-match-chat.js?v=party';
 import {songPoster} from './song-posters.js';
-import {createMusicPlayer,playerIcon} from './music-player.js?v=mini-minimize';
+import {createMusicPlayer,playerIcon} from './music-player.js?v=notice-navigation';
 import {songAddButton,songCollectionButton,songQuickActions,songListButton,songSellButton,songTile,songTypeBadges} from './song-tiles.js?v=song-pack-batch';
 import {compareSongs,matchesSong,matchesSongFlags,songFilters,songFilterBar,songFilterParams,SONG_FILTER_DEFAULTS} from './song-filters.js';
 import {DUPLICATE_NOTES,SONG_EXCHANGE_COST} from './song-pack-rules.js';
@@ -13,7 +13,7 @@ import {DUPLICATE_NOTES,SONG_EXCHANGE_COST} from './song-pack-rules.js';
 export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberCards,routeHref}){
   const root=document.createElement('section');root.className='music-view';
   let account=null,tab='book',home={lists:[],invites:[],room:null},room=null,list=null;
-  let view='',addingSongs=false,serial=0,syncId=0,working=false,timer=null;
+  let view='',jamLink=false,addingSongs=false,serial=0,syncId=0,working=false,timer=null;
   const createFilterState=()=>({filters:{...SONG_FILTER_DEFAULTS},page:1,expanded:false});
   let scopes={book:createFilterState(),catalogue:createFilterState(),lists:createFilterState()};
   let book={rows:[],hasMore:false},catalogue=null;
@@ -484,9 +484,12 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
       close(f);toast(rename?'Playlist renamed.':'Playlist created.');await refresh();
     });
   });
-  return {pick,playSong:song=>player.start([song],false),attach(route,id,member=false){
+  return {pick,isPlaying:player.isPlaying,playSong:song=>player.start([song],false),attach(route,id,member=false){
     if(member!==donator){closePartyChat();donator=member;}
     const changed=account!==id,enter=route!==view;
+    const nextJamLink=route==='music'&&new URLSearchParams(location.search).get('tab')==='jam';
+    const openJam=nextJamLink&&(enter||changed||!jamLink);
+    jamLink=nextJamLink;
     if(enter||changed){progressRequest=null;progressHTML='';}
     if(enter)serial++;
     if(changed){
@@ -500,12 +503,12 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     const visible=route==='music'||route==='song-catalogue';
     if(visible){
       document.querySelector('[data-music-root]')?.replaceWith(root);
-      if(route==='music'&&enter&&new URLSearchParams(location.search).get('tab')==='jam')tab='jam';
+      if(openJam){tab='jam';addingSongs=false;rearranging=false;}
       draw();
     }
     if(!visible)player.place(null);
     if(route==='quiz')player.suspend();
-    if(visible&&(enter||changed)&&account)void refresh();
+    if(visible&&(enter||changed||openJam)&&account)void refresh();
     else schedule();
   }};
 }

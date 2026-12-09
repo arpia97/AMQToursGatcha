@@ -43,7 +43,7 @@ function clock(seconds){
   return Math.floor(whole/60)+':'+String(whole%60).padStart(2,'0');
 }
 
-export function createFeaturedPlayer(loadPage,onError){
+export function createFeaturedPlayer(loadPage,onError,autoplayAllowed=()=>true){
   // Profile renders can replace every control, so keep the media outside #main.
   const audio=new Audio();
   audio.hidden=true;
@@ -135,7 +135,7 @@ export function createFeaturedPlayer(loadPage,onError){
       paint();
     };
     paint();
-    if(changed&&autoplayEnabled())play();
+    if(changed&&autoplayEnabled()&&autoplayAllowed())play();
   }
   for(const name of ['timeupdate','loadedmetadata','durationchange','pause','ended','volumechange','error'])audio.addEventListener(name,paint);
   window.addEventListener('music-volume-change',()=>{setSongVolume(audio,musicVolume());paint();});

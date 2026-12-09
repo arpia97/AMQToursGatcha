@@ -35,6 +35,24 @@ export function currentRoute() {
   if (staticDemo()) return location.hash.slice(1) || "home";
   return location.pathname.slice(basePath.length).replace(/\/$/, "") || "home";
 }
+export function playerLinkTarget(href, from) {
+  const url = new URL(href, from);
+  if (url.origin !== new URL(from).origin || !url.pathname.startsWith(basePath) ||
+      url.hash || url.searchParams.has("demo")) return null;
+  const route = url.pathname.slice(basePath.length).replace(/\/$/, "") || "home";
+  if (!isPlayerRoute(route) || route === "quiz" ||
+      (url.search && !["catalog", "music", "shop", "auctions"].includes(route))) return null;
+  return {route, search: url.search};
+}
+
+export function navigatePlayerLink(href) {
+  if (staticDemo()) return false;
+  const destination = playerLinkTarget(href, location.href);
+  if (!destination) return false;
+  navigate(destination.route, destination.search);
+  return true;
+}
+
 export function installNavigation(onChange) {
   // Pin relative API, asset and host-console URLs across history changes.
   const base = document.querySelector("base") || document.createElement("base");
@@ -69,12 +87,7 @@ export function installNavigation(onChange) {
     const link = event.target.closest("a[href]");
     if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
         event.shiftKey || event.altKey || link.target || link.hasAttribute("download")) return;
-    const url = new URL(link.href);
-    const route = url.pathname.slice(basePath.length) || "home";
-    if (url.origin !== location.origin || !url.pathname.startsWith(basePath) || url.hash ||
-        (url.search && !(route==="catalog" && url.search==="?section=songs")) || !isPlayerRoute(route)) return;
-    event.preventDefault();
-    navigate(route,url.search);
+    if (navigatePlayerLink(link.href)) event.preventDefault();
   });
 }
 export function navigate(route,search="") {

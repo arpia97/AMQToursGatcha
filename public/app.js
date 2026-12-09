@@ -5,11 +5,11 @@ import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,packName,i
 import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v=patreon-page';
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
-import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=featured-playlist';
+import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=notice-navigation';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=artist';
-import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=single-filter-border';
+import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-auction';
 import {mountCreditMine} from './credit-mine-ui.js?v=auto-collect-removal';
-import {createMusicUI} from './music-ui.js?v=mini-minimize';
+import {createMusicUI} from './music-ui.js?v=notice-navigation';
 import {installSongPreviews} from './song-tiles.js';
 import { applyMarketNotice } from "./market-notice-link.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
@@ -76,8 +76,9 @@ import {
   currentRoute,
   navigate,
   installNavigation,
+  navigatePlayerLink,
   navigationSection,
-} from "./site-navigation.js";
+} from "./site-navigation.js?v=notice-navigation";
 import { playHref } from "./play-navigation.js";
 import { pickemTeams } from "./tour-winner.js";
 import {
@@ -219,7 +220,7 @@ const packDialog = createPackDialog($("#modal"), modal, trigger => {
 const songbookUI=createSongbookUI({api,modal,itemModal:packDialog.forItem,dismiss:packDialog.dismiss,escape,execute,balance:()=>state.me?.balance||0,
   rememberCards,avatarHTML,profileURL:id=>profileURL(id),number});
 const musicUI=createMusicUI({api,modal,dismiss:packDialog.dismiss,escape,toast,avatar:avatarHTML,rememberCards,routeHref});
-const profilePlayer=createFeaturedPlayer(async(id,offset)=>(await api('player?view=featured-playlist&id='+encodeURIComponent(id)+'&offset='+offset)).playlist,message=>toast(message,true));
+const profilePlayer=createFeaturedPlayer(async(id,offset)=>(await api('player?view=featured-playlist&id='+encodeURIComponent(id)+'&offset='+offset)).playlist,message=>toast(message,true),()=>!musicUI.isPlaying());
 installSongPreviews(toast);
 const svg = (body) =>
   `<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
@@ -2613,7 +2614,7 @@ document.addEventListener("click", async (ev) => {
       if(type==="peek" && !t.isConnected){updateInboxBadge();return;}
       if(type==="peek") inboxDropdown.close(true);
       if ((type === "peek" || type === "item") && t.dataset.marketHref) {
-        location.assign(t.dataset.marketHref);
+        if (!navigatePlayerLink(t.dataset.marketHref)) location.assign(t.dataset.marketHref);
         return;
       }
       if(html)modal(html);

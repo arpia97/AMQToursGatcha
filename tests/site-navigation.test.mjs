@@ -4,6 +4,7 @@ import {
   resolvePage,
   isPlayerRoute,
   routeHref,
+  playerLinkTarget,
   navigationSection,
   SITE_ROUTES,
 } from "../public/site-navigation.js";
@@ -25,4 +26,19 @@ test("profile subpages and public routes resolve correctly; collection stays nes
   assert.deepEqual(SITE_ROUTES.at(-1), ["catalog", "Catalogue"]);
   assert.equal(resolvePage("notifications"), "notifications");
   assert.ok(!SITE_ROUTES.some(([id]) => ["collection", "titles", "notifications"].includes(id)));
+});
+
+test("notification links preserve local routes and destination queries", () => {
+  const from = "https://amqtours.app/notifications";
+  for (const [route, search] of [
+    ["shop", "?section=trades&view=listings&kind=seiyuu&q=An+Actor"],
+    ["auctions", "?section=user&kind=song"],
+    ["music", "?tab=jam"],
+    ["catalog", "?section=songs&choose=1"],
+    ["pickems/18", ""],
+    ["player/368", ""],
+  ]) assert.deepEqual(playerLinkTarget("/" + route + search, from), {route, search});
+  for (const href of ["/play/quiz?quiz=op", "/quiz", "/api/state", "/shop?demo=1", "/shop#section", "https://other.example/shop"]) {
+    assert.equal(playerLinkTarget(href, from), null);
+  }
 });

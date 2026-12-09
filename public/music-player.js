@@ -271,7 +271,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
     if(shuffle)queue=shuffled(queue);
     enabled=true;align();
   }
-  return {stop,suspend,start,attachAccount:mini.attachAccount,updateLists:mini.updateLists,place(next,focused){
+  return {stop,suspend,start,isPlaying:()=>!audio.paused&&!audio.ended,attachAccount:mini.attachAccount,updateLists:mini.updateLists,place(next,focused){
     slot=next;
     paint();
     if(focused&&dock.contains(focused)&&!dock.hidden&&!focused.hidden)focused.focus({preventScroll:true});

@@ -65,12 +65,14 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
       ${songMarketTrack(s,e,{showTypes:true})}
       <div class="song-auction-footer">
         <div class="song-auction-meta"><span class="song-market-seller" title="${e(s.sellerName)}">${e(s.sellerName)}</span>${timing}</div>
-        <div class="song-auction-prices">
-          <div><small>${claim?'Winning bid':leading?'Your bid leads':s.bid?'Current bid':'Opening bid'}</small>
-            <strong>${Number(s.bid||s.reserve).toLocaleString()}</strong> <small>credits</small></div>
-          ${buyout?`<div><small>Buyout price</small><strong>${Number(s.buyout).toLocaleString()}</strong> <small>credits</small></div>`:''}
+        <div class="song-auction-deal">
+          <dl class="song-auction-prices">
+            <div><dt>${claim?'Winning bid':leading?'Your bid leads':s.bid?'Current bid':'Opening bid'}</dt>
+              <dd><strong>${Number(s.bid||s.reserve).toLocaleString()}</strong> <small>credits</small></dd></div>
+            ${buyout?`<div><dt>Buyout price</dt><dd><strong>${Number(s.buyout).toLocaleString()}</strong> <small>credits</small></dd></div>`:''}
+          </dl>
+          ${controls?`<div class="song-auction-actions">${controls}</div>`:''}
         </div>
-        ${controls?`<div class="song-auction-actions">${controls}</div>`:''}
       </div></li>`;
   }
   function row(s,index){
