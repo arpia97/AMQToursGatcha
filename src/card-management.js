@@ -2,6 +2,7 @@ import {withEnhancedCopies} from './enhanced-copies.js';
 import { fail, text } from "./engine.js";
 import { batchSaleQuote } from "../public/card-management.js";
 import { pruneFavorite } from "./card-ownership.js";
+import { settleRemovedMineCards } from "./credit-mine.js";
 export class CardManagement {
   constructor(e) {
     this.e = e;
@@ -97,6 +98,7 @@ export class CardManagement {
         "The matching cards, protection, rarity or sale values changed. Review the batch again.",
         409,
       );
+    if (f.mode === "all") settleRemovedMineCards(e,player,quote.items.map(i=>i.card));
     for (const i of quote.items) {
       if (f.mode === "extras")
         e.run(

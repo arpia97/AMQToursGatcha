@@ -246,10 +246,10 @@ export function addListingMineStatus(e, listings) {
     if (status) listing.mineStatus = status;
   }
 }
-function settleShift(e,row,now,recall){
+function settleShift(e,row,now,recall,{restoreWear=true}={}){
   prepareShift(e,row,now);
   const {available,hits}=earned(e,row,now);
-  if(recall&&row.ends===OPEN)store(e,row.player,row.card,0,debtAt(row,now));
+  if(recall&&restoreWear&&row.ends===OPEN)store(e,row.player,row.card,0,debtAt(row,now));
   if(available||recall){
     e.run('UPDATE mine_shifts SET ends=?,claimed=?,bank=0,retired=? WHERE player=? AND card=?',
       recall?Math.min(row.ends,now):OPEN,hits,Number(recall),row.player,row.card);
@@ -323,8 +323,17 @@ export function cardWear(e,player,card,variant,copies){
 function stopBase(e,player,card){
   e.run('UPDATE mine_shifts SET ends=max(start,?) WHERE player=? AND card=? AND ends=? AND retired=0',e.now(),player,card,OPEN);
 }
+export function settleRemovedMineCards(e,player,cards){
+  const rows=e.all(`SELECT * FROM mine_shifts WHERE player=? AND retired=0 AND ends=?
+    AND card IN (SELECT value FROM json_each(?))`,player,OPEN,JSON.stringify(cards));
+  if(!rows.length)return;
+  const now=e.now();
+  // The outgoing card's wear is already in escrow or is discarded with the card.
+  const credits=rows.reduce((total,row)=>total+settleShift(e,row,Math.max(now,row.start),true,{restoreWear:false}),0);
+  if(credits)e.wallet(player,credits,'Credit Mine',true);
+}
 export function takeMineBase(e,player,card,copies){
-  stopBase(e,player,card);
+  settleRemovedMineCards(e,player,[card]);
   store(e,player,card,0,copies>1?stored(e,player,card,copies-1):0);
 }
 export function receiveMineCard(e,player,card,existing,level,wear){
@@ -334,7 +343,7 @@ export function receiveMineCard(e,player,card,existing,level,wear){
   const replaces=level>existing.level;
   const displaced=replaces?cardWear(e,player,card,'card',existing.copies):incoming;
   if(replaces){
-    takeMineBase(e,player,card,1);
+    stopBase(e,player,card);
     store(e,player,card,0,incoming);
   }
   if(displaced){

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {Engine} from '../src/engine.js';
 import {changeMine,mineView,mineCondition,cardWear,installMine,receiveMineCard} from '../src/credit-mine.js';
+import {ENHANCEMENT_REVISION,instantSalePrice} from '../public/card-values.js';
+import {batchSaleQuote} from '../public/card-management.js';
 
 const hour=3600000;
 function fixture(startTime=Date.now()){
@@ -77,7 +79,7 @@ test('each card shows its next second’s odds and the actual payout for its lev
   advance(24*hour);
   assert.ok(Math.abs(view().shifts[0].nextRollChance-.025)<1e-12);
   e.action('a','list-card',{card:worn.card,variant:'card',venue:'shop',price:1});
-  assert.equal(view().shifts[0].nextRollChance,null);
+  assert.deepEqual(view().shifts.map(s=>s.card),[fresh.card]);
 });
 test('Ubers crew display uses the one-credit payout and fatigue-adjusted odds after migration',()=>{
   const {e,view}=fixture();
@@ -105,20 +107,22 @@ test('Collect All pays once, preserves active shifts and recall pays only the re
   const [first,second]=view().shifts;
   advance(hour);
   act('collect',0,{start:first.start});
+  const beforeListing=e.player('a').balance;
   e.action('a','list-card',{card:second.card,variant:'card',venue:'shop',price:1});
+  assert.equal(e.player('a').balance-beforeListing,12);
   advance(300000);
   const before=e.player('a').balance;
   const bulk=key=>e.mutate('a:mine',key,{op:'collect-all'},()=>changeMine(e,'a',{op:'collect-all'}));
-  assert.equal(bulk('bulk-1').credits,26);
-  assert.equal(bulk('bulk-1').credits,26);
+  assert.equal(bulk('bulk-1').credits,14);
+  assert.equal(bulk('bulk-1').credits,14);
   assert.equal(bulk('bulk-2').credits,0);
-  assert.equal(e.player('a').balance-before,26);
+  assert.equal(e.player('a').balance-before,14);
   assert.deepEqual(view().shifts.map(s=>[s.working,s.available]),[[true,0],[true,0]]);
   assert.equal(mineView(e,'b').shifts[0].available,13);
   advance(300000);
   act('recall',0,{start:first.start},'recall-1');
   act('recall',0,{start:first.start},'recall-1');
-  assert.equal(e.player('a').balance-before,27);
+  assert.equal(e.player('a').balance-before,15);
   assert.equal(view().shifts.length,1);
   assert.equal(bulk('bulk-3').credits,1);
 });
@@ -167,10 +171,16 @@ test('enhancing an assigned base keeps debt, original tick cadence and credits a
 test('a marketplace sale transfers a worn base, its fresh spare stays behind, and escrow recovers slowly',()=>{
   const {e,act,advance,view}=fixture(),card='community-mine0';
   e.addCard('a',card);act('assign',0);advance(12*hour);const {start}=view().shifts[0];
-  e.action('a','list-card',{card,variant:'card',venue:'shop',price:1});advance(4*hour);
+  const before=e.player('a').balance,body={card,variant:'card',venue:'shop',price:1};
+  const list=()=>e.mutate('a:list-card','list-once',body,()=>e.action('a','list-card',body));
+  assert.deepEqual(list(),list());
+  assert.equal(e.player('a').balance-before,144);
+  assert.deepEqual(view().shifts,[]);
+  advance(4*hour);
   e.wallet('b',5,'Fixture');e.action('b','buy-listing',{listing:e.one('SELECT id FROM market_listings').id});
   assert.equal(cardWear(e,'b',card,'card',1),5.6);assert.equal(cardWear(e,'a',card,'card',1),0);
-  assert.equal(act('collect',0,{start}).credits,144);
+  assert.throws(()=>act('collect',0,{start}),/changed/);
+  assert.equal(e.player('a').balance-before,145);
   assert.equal(cardWear(e,'a',card,'card',1),0);
   changeMine(e,'b',{card,op:'assign'});assert.equal(mineView(e,'b').shifts[0].debt,5.6);
 });
@@ -200,17 +210,60 @@ test('auction cancellation and trade settlement keep wear on the exact spare con
   e.action('b','enhance',{card,expectedLevel:1,enhancementRevision:3});
   assert.equal(cardWear(e,'b',card,'card',1),3.6);
 });
-test('a paid auction transfers fatigue to the bidder and lets the seller collect earned credits exactly once',()=>{
+test('listing an auction pays mine earnings once and transfers fatigue to the bidder',()=>{
   const {e,act,advance,view}=fixture(),card='community-mine0';
   act('assign',0);advance(4*hour);const {start}=view().shifts[0];
+  const before=e.player('a').balance;
   e.action('a','list-card',{card,variant:'card',venue:'auction',price:1,hours:1});
+  assert.equal(e.player('a').balance-before,48);
+  assert.deepEqual(view().shifts,[]);
   const auction=e.one('SELECT id FROM auctions WHERE seller=?','a').id;
   e.wallet('b',20,'Fixture');e.action('b','bid',{auction,amount:10});advance(4*hour);
   e.economy.tick();e.action('b','claim',{auction});
   assert.equal(cardWear(e,'b',card,'card',1),1.6);
-  assert.equal(act('collect',0,{start},'settled').credits,48);
-  assert.equal(act('collect',0,{start},'settled').credits,48);
+  assert.throws(()=>act('collect',0,{start}),/changed/);
   assert.equal(e.one("SELECT count(*) AS n FROM ledger WHERE player='a' AND reason='Credit Mine'").n,1);
+});
+test('instant sale, batch sale and Alchemy collect assigned copies and leave spare-only actions mining',()=>{
+  const card='community-mine0';
+  for(const action of ['sell-instant','sell-batch','alchemy-feed']){
+    const {e,act,advance,view}=fixture();
+    const catalogCard=e.catalogStore.card(card);
+    const expectedLevel=1,expectedRarity=catalogCard.rarity;
+    e.addCard('a',card);
+    const body=variant=>{
+      if(action==='sell-instant')return {card,variant,expectedLevel,expectedRarity,expectedPrice:instantSalePrice(catalogCard)};
+      if(action==='alchemy-feed')return {card,variant,expectedLevel,expectedRarity,confirmed:true,
+        enhancementRevision:ENHANCEMENT_REVISION,expectedVersion:e.economy.alchemy.read('a').version};
+      const filters={mode:variant==='card'?'all':'extras',kind:'both',query:catalogCard.name,upgradable:false,role:'',rarity:''};
+      const inventory=e.all("SELECT * FROM inventory WHERE player='a'");
+      return {filters,expectedItems:batchSaleQuote(inventory,id=>e.catalogStore.card(id),filters).items};
+    };
+    const perform=b=>e.mutate('a:'+action,b.variant||b.filters.mode,b,()=>e.action('a',action,b));
+    act('assign',0);advance(2*hour);
+    perform(body('extra'));
+    assert.ok(view().shifts[0].working);
+    assert.equal(e.one("SELECT count(*) AS n FROM ledger WHERE reason='Credit Mine'").n,0);
+    const earned=view().shifts[0].available;
+    assert.equal(earned,24);
+    const removal=body('card');
+    assert.deepEqual(perform(removal),perform(removal));
+    assert.deepEqual(view().shifts,[]);
+    assert.equal(e.one("SELECT sum(delta) AS total FROM ledger WHERE player='a' AND reason='Credit Mine' AND reward=1").total,earned);
+    act('assign',1);
+    assert.equal(view().shifts.length,1);
+  }
+});
+test('a failed Alchemy batch rolls back the mining payout and slot release',()=>{
+  const {e,act,advance,view}=fixture();
+  act('assign',0);advance(hour);
+  const original=view().shifts[0],before=e.player('a').balance;
+  const material=(card,expectedRarity)=>({card,variant:'card',expectedLevel:1,expectedRarity});
+  const b={expectedVersion:0,enhancementRevision:ENHANCEMENT_REVISION,confirmed:true,
+    materials:[material(original.card,'AG'),material('community-mine1','D')]};
+  assert.throws(()=>e.mutate('a:alchemy-feed','invalid-batch',b,()=>e.action('a','alchemy-feed',b)),/rarity/);
+  assert.equal(e.player('a').balance,before);
+  assert.deepEqual(view().shifts,[original]);
 });
 test('a higher-level acquisition preserves the former working base as worn spares and keeps fresh copies separate',()=>{
   const {act,e,advance}=fixture(),card='community-mine0';

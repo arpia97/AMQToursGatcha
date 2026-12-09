@@ -55,7 +55,7 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
         <dl class="mine-shift-rules">
           <div><dt>Earnings</dt><dd>Each working card rolls once per second, even while you’re offline. Each find pays ${rules.creditsPerFind} credit.</dd></div>
           <div><dt>Scaling</dt><dd>Higher rarity and level increase the chance of finding a credit. A fully rested level 1 AG starts at ${percent.format(rules.agRestedPercent)} per second, or one find every ${Math.round(100/rules.agRestedPercent)} seconds on average while fully rested.</dd></div>
-          <div><dt>Collection</dt><dd>Collect All pays out your crew and keeps cards mining. Recall collects a card’s earnings and returns it to inventory.</dd></div>
+          <div><dt>Collection</dt><dd>Collect All pays out your crew and keeps cards mining. Recall collects a card’s earnings and returns it to inventory. Selling, listing or refining an assigned copy collects its earnings and frees the slot.</dd></div>
           <div><dt>Fatigue</dt><dd>Each card shows its current chance per second, including fatigue. A level 1 card reaches 0% efficiency after 48 hours of work and still rolls at ${percent.format(rules.residualPercent)} of its rested chance (${percent.format(rules.agRestedPercent*rules.residualPercent/100)} per second for a level 1 AG).</dd></div>
           <div><dt>Leveling</dt><dd>Each extra level adds 12 more working hours before hitting the efficiency floor.</dd></div>
           <div><dt>Recovery</dt><dd>5 hours of rest undoes 1 hour of work.</dd></div>
