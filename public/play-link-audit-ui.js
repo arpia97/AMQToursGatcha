@@ -1,9 +1,10 @@
 import {pagination} from './pagination.js';
 
 export function linkAuditPanel(){
-  return `<details class="missing-songs" data-link-audit>
+  return `<details class="coverage-drawer missing-songs" data-link-audit>
     <summary>Broken audio links</summary>
-    <p>Links appear when EU, NAE and NAW all fail playback. Fix the upload in the listed source, then recheck it. If you replace the URL, refresh that source and scan again.</p>
+    <div class="coverage-content">
+    <p class="muted">Links appear when EU, NAE and NAW all fail playback. Fix the upload in the listed source, then recheck it. If you replace the URL, refresh that source and scan again.</p>
     <div class="link-audit-toolbar">
       <input type="search" class="search" aria-label="Search broken audio links" placeholder="Search song, anime, artist, AMQ ID or file">
       <button type="button" class="button secondary" data-scan>Scan library</button>
@@ -11,6 +12,7 @@ export function linkAuditPanel(){
     <p role="status"></p>
     <div class="missing-table-wrap" hidden><table><thead><tr><th>Recording</th><th>Source</th><th>Audio link</th><th>Last check</th><th></th></tr></thead><tbody></tbody></table></div>
     <div data-audit-pages></div>
+    </div>
   </details>`;
 }
 

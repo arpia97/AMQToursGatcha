@@ -32,13 +32,13 @@ export class OfficialReferenceStore {
   }
   async check(fetcher) {
     const previous=this.status();
-    const headers=previous.etag?{'If-None-Match':previous.etag}:{};
+    const headers=previous.etag && previous.coverageDetails?{'If-None-Match':previous.etag}:{};
     let response;
     try {
       response=await fetcher(masterUrl,{headers,cache:'no-store',signal:AbortSignal.timeout(20000)});
     } catch { /* Check the project mirror when the upstream connection is unavailable. */ }
     let ref, manifest, etag=null;
-    if (response?.status===304 && previous.etag) {
+    if (response?.status===304 && headers['If-None-Match']) {
       return this.confirm(previous,'direct',Date.now());
     } else if (response?.ok) {
       ref=buildOfficialReference(await libraryJSON(response,32000000));
@@ -62,7 +62,8 @@ export class OfficialReferenceStore {
     const revision=Array.from(digest,byte=>byte.toString(16).padStart(2,'0')).join('');
     if (manifest && manifest.revision!==revision) throw Error('AMQ reference checksum mismatch. Try again shortly.');
     const checkedAt=Date.now();
-    const current={version:ref.version,revision,checkedAt,etag,source:manifest?'mirror':'direct',sourceCheckedAt:manifest?.sourceCheckedAt??checkedAt};
+    const current={version:ref.version,revision,checkedAt,etag,source:manifest?'mirror':'direct',sourceCheckedAt:manifest?.sourceCheckedAt??checkedAt,
+      coverageDetails:!!ref.animeNames&&Array.isArray(ref.notUploaded)};
     const db=this.core.db;
     db.tx(()=>{
       if (revision!==previous.revision) {

@@ -45,6 +45,8 @@ export function compactLibrarySong(row, working = []) {
     artist: String(row.songArtist || row.artist || "").slice(0, 200),
     ...(artistNames.length ? {artistNames} : {}),
     audio: resolveQuizAudio(row.audio),
+    ...([row.HQ,row.MQ,row.videoUrl,row.audio].some(value=>typeof value==='string' && /\.(?:webm|mp4)(?:[?#].*)?$/i.test(value.trim()))?{hasVideo:true}:{}),
+    ...(typeof row.songCategory==='string'||Number.isInteger(row.songCategory)?{songCategory:String(row.songCategory).slice(0,40)}:{}),
     ...(songIsDub(row) ? {isDub:true} : {}),
     titles: libraryTitles([
       working,

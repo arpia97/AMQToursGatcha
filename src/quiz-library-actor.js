@@ -5,7 +5,7 @@ import { SongbookCatalog } from './songbook-catalog.js';
 import { HostSongCatalogue } from './host-song-catalogue.js';
 import {PlayAnswerRegistry} from './play-answer-registry.js';
 import {PlayLinkAudit,auditInventory} from './play-link-audit.js';
-import {libraryCoverage,missingSongList} from './official-song-coverage.js';
+import {coverageSongPage,libraryCoverage,missingSongList} from './official-song-coverage.js';
 import {OfficialReferenceStore,officialActorName} from './official-reference-store.js';
 import {SheetRefresh,currentSheet} from "./play-sheet.js";
 export class QuizLibrary extends DurableObject {
@@ -107,6 +107,7 @@ export class QuizLibrary extends DurableObject {
       if (raw.length > (path==='/songbook' ? 8000000 : path==='/play-register-amq' ? 5000000 : 1000000))
         return new Response("Request Too Large", { status: 413 });
       const body = JSON.parse(raw);
+      if(path==='/play-coverage-songs')return Response.json(coverageSongPage(this.core,body));
       if(path==='/host-song-catalogue'){
         const data=await this.play.load();
         if(!data.hostCatalogue){

@@ -315,6 +315,18 @@ test('multiplayer Workers authenticate sockets, form all formats, preload, score
   assert.equal(missingList.version,refreshedInventory.coverage.listVersion);
   assert.equal(missingList.songs.length,refreshedInventory.coverage.remaining);
   assert.equal(missingList.songs.filter(song=>song.eligible).length,refreshedInventory.coverage.eligible);
+  const gapsRequest={...missingRequest,body:JSON.stringify({view:'coverage-songs',list:'missing',facets:true})};
+  const extrasRequest={...missingRequest,body:JSON.stringify({view:'coverage-songs',list:'extras',facets:true})};
+  assert.equal((await mf.dispatchFetch(inventoryURL,{...extrasRequest,headers:{'Content-Type':'application/json'}})).status,401);
+  const gapsResponse=await mf.dispatchFetch(inventoryURL,gapsRequest);
+  assert.equal(gapsResponse.status,200,await gapsResponse.clone().text());
+  const gaps=await gapsResponse.json();
+  assert.equal(gaps.total,refreshedInventory.coverage.remaining+refreshedInventory.coverage.noPlayableAudio);
+  const extrasResponse=await mf.dispatchFetch(inventoryURL,extrasRequest);
+  assert.equal(extrasResponse.status,200,await extrasResponse.clone().text());
+  const extras=await extrasResponse.json();
+  assert.equal(extras.total,refreshedInventory.coverage.playOnly);
+  assert.ok(extras.songs.every(song=>song.sources.length));
   const listUpdate=(body,cookie)=>mf.dispatchFetch(base+'/api/play-anime-list',{method:'POST',headers:{'Content-Type':'application/json',...(cookie?{Cookie:cookie}:{})},body:JSON.stringify(body)});
   const listBody={provider:'myanimelist',username:'https://myanimelist.net/animelist/Local'};
   assert.equal((await listUpdate(listBody)).status,401);

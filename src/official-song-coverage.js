@@ -1,4 +1,8 @@
-import {fileKey} from './master-song-answers.js';
+import {unavailableQuizAudio} from '../public/quiz-rules.js';
+import animeLabels from './song-anime-labels.json' with {type:'json'};
+import {bestMasterRecord,fileKey,sheetRecording} from './master-song-answers.js';
+import {playAudioSource} from './play-media.js';
+import {playSongInventory} from './play-song-inventory.js';
 import {libraryJSON,libraryShards} from './quiz-library.js';
 
 const normalize = value => String(value ?? '').normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
@@ -36,32 +40,73 @@ function recordingResolver(reference,official,media) {
   };
 }
 
-export async function compareAmqPlus(reference,batches) {
-  const official=new Set(reference.ids.map(Math.abs)), media=Object.create(null);
-  const resolve=recordingResolver(reference,official,media);
-  const plus = new Set(), unmatched = new Set(), matched = new Set();
-  for await (const [,rows] of batches) for (const row of Object.values(rows)) {
-    const file = fileKey(row.audio)?.toLowerCase();
-    const key = row.amqSongId ? 'a:'+row.amqSongId : file || 'n:'+row.annSongId;
-    const id = resolve([row.amqSongId],[row.annSongId],[],[row.annId],row.title,row.artist);
-    if (!id) { unmatched.add(key); continue; }
-    matched.add(key);
-    plus.add(id);
-    if (file) {
-      const prior = media[file];
-      if (!prior) media[file]=id;
-      else if (prior!==id) media[file]=Array.from(new Set([].concat(prior,id)));
-    }
-  }
-  for (const key of matched) unmatched.delete(key);
-  return {missing:reference.ids.filter(id=>!plus.has(Math.abs(id))),media,plusOnly:unmatched.size};
+const idsFor=value=>Array.isArray(value)?value:value==null?[]:[value];
+const unique=values=>[...new Set(values.filter(Boolean))];
+const MP3=1, VIDEO=2, UNSUPPORTED=4, UNAVAILABLE=8;
+const PLUS='AMQ+', SHEETS='Google Sheets', QUIZ='Published Quizzes';
+const categories=['Instrumental','Chanting','Character','Standard'];
+export function coverageCategory(value) {
+  return categories[Number(value)-1]||categories.find(name=>normalize(name)===normalize(value))||'';
 }
 
-export function compareLocalSources(reference,comparison,master,quizzes) {
-  const official=new Set(reference.ids.map(Math.abs));
-  const resolve=recordingResolver(reference,official,comparison.media);
-  const missing=new Set(comparison.missing.map(Math.abs)), sheet=new Set(), quiz=new Set();
-  // The importer retains duplicate source identifiers as aliases on one recording.
+function mediaFlags(row) {
+  const audio=playAudioSource(row.audio);
+  if (audio) return unavailableQuizAudio(audio)?UNAVAILABLE:MP3;
+  if (/\.mp3(?:[?#].*)?$/i.test(row.audio||'')) return UNSUPPORTED;
+  return row.hasVideo || /\.(?:mp4|webm)(?:[?#].*)?$/i.test(row.audio||'')?VIDEO:0;
+}
+function audioReason(flags) {
+  if (flags&UNAVAILABLE) return 'unavailable-mp3';
+  if (flags&UNSUPPORTED) return 'unsupported-mp3';
+  return flags&VIDEO?'video-only':'no-mp3';
+}
+function namesFor(ann,reference) {
+  const legacy=animeLabels[ann];
+  return reference.animeNames?.[ann] || (legacy?unique([legacy[2],legacy[0]]):[]);
+}
+
+export async function compareSongCoverage(reference,batches,master,quizzes,studio={}) {
+  const official=new Set(reference.ids.map(Math.abs)), media=Object.create(null);
+  const resolve=recordingResolver(reference,official,media);
+  const inventory=playSongInventory(master,quizzes);
+  const plusRecords=new Map(), groups=new Map(), amqPlus=new Set(), sheets=new Set(), covered=new Map();
+  function add(target,record,source,id,row,amq,ann,anime) {
+    if (!target.has(record)) target.set(record,{ids:new Set(),sources:new Set(),flags:0});
+    const entry=target.get(record);
+    entry.sources.add(source);
+    entry.flags|=mediaFlags(row);
+    if (id) entry.ids.add(id);
+    // Matched rows use official labels. Keep source details for potential Play-only rows.
+    else if (!entry.details?.title || (!entry.details.anime && (row.titles?.length || row.answers?.length))) {
+      const names=anime.map(id=>namesFor(id,reference));
+      entry.details={title:row.title||'',artist:row.artist||'',
+        anime:unique(names.map(titles=>titles[0])).join(' · ')||row.titles?.[0]||row.answers?.[0]||'',
+        names:unique([...names.flat(),row.titles?.[0],row.answers?.[0]]),
+        category:coverageCategory(row.songCategory)||ann.map(id=>studio[id]?.[1]).find(Boolean)||'',
+        id:amq.find(id=>Number(id)>0)||null,annId:ann.find(id=>Number(id)>0)||null};
+    }
+  }
+  for await (const [,rows] of batches) for (const row of Object.values(rows)) {
+    const amq=[row.amqSongId],ann=[row.annSongId],anime=[row.annId];
+    const id=resolve(amq,ann,[],anime,row.title,row.artist);
+    const record=inventory.addAmqPlus(row,bestMasterRecord(master,[row]),bestMasterRecord(quizzes,[row]));
+    add(plusRecords,record,PLUS,id,row,amq,ann,anime);
+    if (!id) continue;
+    amqPlus.add(id);
+    const file=fileKey(row.audio)?.toLowerCase();
+    if (file) media[file]=unique([...idsFor(media[file]),id]);
+  }
+  for (const [record,entry] of plusRecords) {
+    const root=inventory.root(record),prior=groups.get(root);
+    if (!prior) groups.set(root,entry);
+    else {
+      for (const id of entry.ids) prior.ids.add(id);
+      prior.flags|=entry.flags;
+      prior.details??=entry.details;
+    }
+  }
+  plusRecords.clear();
+  // The sheet retains aliases even where the chosen row has only one upload.
   const aliases = new Map();
   for (const key in master.keys) {
     const index=master.keys[key],prefix=key.slice(0,2);
@@ -71,60 +116,138 @@ export function compareLocalSources(reference,comparison,master,quizzes) {
     if (prefix==='f:') entry.files.push(key.toLowerCase());
     else (prefix==='a:'?entry.amq:entry.ann).push(Number(key.slice(2)));
   }
-  for (const [i,recording] of (master.recordings||[]).entries()) {
-    const [title,artist,anime] = recording || [];
-    const keys=aliases.get(i);
-    const id=resolve(keys?.amq||[],keys?.ann||[],keys?.files||[],[anime],title,artist);
-    if (missing.has(id)) sheet.add(id);
+  for (const [index,record] of master.records.entries()) {
+    const row=sheetRecording(master,index)||{titles:record.slice(1)};
+    const {amq=[],ann=[],files=[]}=aliases.get(index)||{};
+    const anime=[row.annId], id=resolve(amq,ann,files,anime,row.title,row.artist);
+    if (id && !amqPlus.has(id)) sheets.add(id);
+    add(groups,inventory.root(inventory.sheet(index)),SHEETS,id,row,amq,ann,anime);
   }
-  for (const row of quizzes.rows) {
-    const ids=row.sourceIds||{};
-    const id=resolve(ids.amqSongIds||[],ids.annSongIds||[],[fileKey(row.audio)?.toLowerCase()],ids.annIds||[],row.title,row.artist);
-    if (missing.has(id) && !sheet.has(id)) quiz.add(id);
+  for (const [index,row] of quizzes.rows.entries()) {
+    const {amqSongIds:amq=[],annSongIds:ann=[],annIds:anime=[]}=row.sourceIds||{};
+    const id=resolve(amq,ann,[fileKey(row.audio)?.toLowerCase()],anime,row.title,row.artist);
+    add(groups,inventory.root(inventory.quiz(quizzes.recordingIds[index])),QUIZ,id,row,amq,ann,anime);
   }
-  const rows=new Map();
-  for (const signed of comparison.missing) {
-    const id=Math.abs(signed);
-    if (sheet.has(id) || quiz.has(id)) continue;
-    const [title='',artist='']=reference.labels?.[id] || [];
-    rows.set(id,{id,title,artist,eligible:signed>0});
+  const extras=[];
+  let plusOnly=0;
+  for (const entry of groups.values()) {
+    if (entry.ids.size) {
+      for (const id of entry.ids) covered.set(id,(covered.get(id)||0)|entry.flags);
+    } else {
+      if (entry.sources.has(PLUS)) plusOnly++;
+      extras.push({...entry.details,sources:[QUIZ,SHEETS,PLUS].filter(source=>entry.sources.has(source))});
+    }
   }
-  // Older stored and bundled references retain names in their exact match keys.
-  if (rows.size && !reference.labels) {
+  const notUploaded=new Set(reference.notUploaded), dubOnly=new Set(reference.dubOnly);
+  const songs=[], audio=[], pendingMetadata=new Map();
+  for (const signed of reference.ids) {
+    const id=Math.abs(signed),flags=covered.get(id);
+    if (flags&MP3) continue;
+    const [title='',artist='',category='',anime=[]]=reference.labels?.[id]||[];
+    const reason=flags!==undefined?audioReason(flags):dubOnly.has(id)?'dub-only':
+      notUploaded.has(id)?'no-upload':signed>0?'not-imported':'upload-unknown';
+    const row={id,title,artist,category,eligible:signed>0,reason};
+    pendingMetadata.set(id,{row,anime:new Set(anime)});
+    (flags===undefined?songs:audio).push(row);
+  }
+  // Older bundled and mirrored references can recover placements from exact keys.
+  if (!reference.animeNames) {
     for (const key in reference.exact) {
-      const ids=reference.exact[key];
-      for (const id of Array.isArray(ids)?ids:[ids]) {
-        const row=rows.get(id);
-        if (!row || row.title) continue;
-        [,row.title,row.artist]=key.split('\t');
+      let parts;
+      for (const id of idsFor(reference.exact[key])) {
+        const entry=pendingMetadata.get(id);
+        if (!entry) continue;
+        parts??=key.split('\t');
+        const [ann,title,artist]=parts;
+        entry.anime.add(Number(ann));
+        entry.row.title||=title;
+        entry.row.artist||=artist;
       }
     }
   }
-  const songs=[...rows.values()].sort((a,b)=>a.title.localeCompare(b.title)||a.artist.localeCompare(b.artist)||a.id-b.id);
-  const counts={officialVersion:reference.version,missing:missing.size,sheets:sheet.size,
-    remaining:songs.length,eligible:songs.filter(song=>song.eligible).length,plusOnly:comparison.plusOnly};
-  return {counts,songs};
+  for(const [ann,ids] of Object.entries(reference.ann)) {
+    const category=studio[ann]?.[1];
+    if (!category) continue;
+    for (const id of idsFor(ids)) {
+      const entry=pendingMetadata.get(id);
+      if (entry) entry.row.category||=category;
+    }
+  }
+  for(const {row,anime} of pendingMetadata.values()) {
+    const names=[...anime].map(ann=>namesFor(ann,reference));
+    row.anime=unique(names.map(aliases=>aliases[0])).join(' · ');
+    row.names=unique(names.flat());
+  }
+  const compare=(a,b)=>(a.title||'').localeCompare(b.title||'')||(a.artist||'').localeCompare(b.artist||'')||(a.id||0)-(b.id||0);
+  for(const list of [songs,audio,extras])list.sort(compare);
+  const counts={officialVersion:reference.version,missing:official.size-amqPlus.size,sheets:sheets.size,
+    remaining:songs.length,eligible:songs.filter(song=>song.eligible).length,plusOnly,noPlayableAudio:audio.length,playOnly:extras.length};
+  return {counts,songs,audio,extras};
 }
 
 const coverageKey='host-official-coverage-v2';
-const chunkSize=200;
-const chunkKey=i=>'host-missing-songs-'+i;
+const schema=3, chunkSize=200;
+const pageCache=new WeakMap();
+const chunkKeys={songs:'host-missing-songs-',audio:'host-coverage-audio-',extras:'host-coverage-extra-'};
+const chunkKey=(list,i)=>chunkKeys[list]+i;
+const savedChunks=(saved,list)=>(list==='songs'?saved?.chunks:saved?.reportChunks?.[list])||0;
 
-export function saveCoverage(core,key,{counts,songs}) {
-  const chunks=Math.ceil(songs.length/chunkSize);
+export function saveCoverage(core,key,{counts,songs,audio=[],extras=[]}) {
   core.db.tx(()=>{
-    const previous=core.get(coverageKey);
-    for (let i=0;i<chunks;i++) core.set(chunkKey(i),songs.slice(i*chunkSize,(i+1)*chunkSize));
-    for (let i=chunks;i<(previous?.chunks||0);i++) core.db.run('DELETE FROM library_meta WHERE key=?',chunkKey(i));
-    core.set(coverageKey,{key,chunks,counts});
+    const previous=core.get(coverageKey), chunks={};
+    for (const [list,rows] of Object.entries({songs,audio,extras})) {
+      const total=Math.ceil(rows.length/chunkSize);
+      for (let i=0;i<total;i++) core.set(chunkKey(list,i),rows.slice(i*chunkSize,(i+1)*chunkSize));
+      const prior=savedChunks(previous,list);
+      for (let i=total;i<prior;i++) core.db.run('DELETE FROM library_meta WHERE key=?',chunkKey(list,i));
+      chunks[list]=total;
+    }
+    core.set(coverageKey,{key,chunks:chunks.songs,reportChunks:{audio:chunks.audio,extras:chunks.extras},counts,schema});
   });
+  pageCache.set(core,{key,missing:[...songs,...audio],extras});
 }
-export function missingSongList(core) {
+function readRows(core,saved,list) {
+  const rows=[];
+  const chunks=savedChunks(saved,list);
+  for (let i=0;i<chunks;i++) rows.push(...core.get(chunkKey(list,i)));
+  return rows;
+}
+function savedCoverage(core) {
   const saved=core.get(coverageKey);
   if (!saved) throw Error('Refresh Song Library to compare the official export first.');
-  const songs=[];
-  for (let i=0;i<saved.chunks;i++) songs.push(...core.get(chunkKey(i)));
-  return {version:saved.key,songs};
+  return saved;
+}
+export function missingSongList(core) {
+  const saved=savedCoverage(core);
+  return {version:saved.key,songs:readRows(core,saved,'songs')};
+}
+export function coverageSongPage(core,input) {
+  const saved=savedCoverage(core);
+  if (saved.schema!==schema) throw Error('Reopen Song Library to load the updated comparison.');
+  const extras=input.list==='extras';
+  let cached=pageCache.get(core);
+  if (cached?.key!==saved.key) {
+    cached={key:saved.key,missing:[...readRows(core,saved,'songs'),...readRows(core,saved,'audio')],extras:readRows(core,saved,'extras')};
+    pageCache.set(core,cached);
+  }
+  const all=extras?cached.extras:cached.missing;
+  const filters=['title','anime','artist','id','category',extras?'source':'reason'];
+  const active=filters.map(field=>[field,normalize(input[field]).slice(0,150)]).filter(([,term])=>term);
+  const rows=all.filter(song=>active.every(([field,term])=>{
+    if (field==='category') return normalize(song.category||'Unknown')===term;
+    if (field==='reason') return song.reason===term;
+    if (field==='source') return song.sources.some(value=>normalize(value)===term);
+    if (field==='anime') return [song.anime,...(song.names||[])].some(value=>normalize(value).includes(term));
+    if (field==='id') return [song.id,song.annId].some(value=>value!=null&&String(value)===term);
+    return normalize(song[field]).includes(term);
+  }));
+  const pageSize=40, pages=Math.max(1,Math.ceil(rows.length/pageSize));
+  const page=Math.min(pages,Math.max(1,Number.isSafeInteger(input.page)?input.page:1));
+  const facets=input.facets===true?{
+    categories:unique(all.map(row=>row.category||'Unknown')).sort(),
+    statuses:unique(all.flatMap(row=>extras?row.sources:[row.reason])),
+  }:undefined;
+  return {version:saved.key,page,pages,total:rows.length,songs:rows.slice((page-1)*pageSize,page*pageSize),facets};
 }
 
 export async function libraryCoverage(play,source,readSnapshot) {
@@ -133,19 +256,15 @@ export async function libraryCoverage(play,source,readSnapshot) {
   const key=JSON.stringify([referenceKey,manifest.version,master.version,play.quizVersion]);
   if (play.comparing?.key === key) return play.comparing.result;
   const saved=core.get(coverageKey);
-  if (saved?.key===key) return {...saved.counts,listVersion:key};
+  if (saved?.schema===schema && saved.key===key) return {...saved.counts,listVersion:key};
   const result=(async()=>{
     const url='https://quiz-assets.invalid/quiz-library/official-coverage.json';
-    const ref=source.revision ? JSON.parse(await readSnapshot()) : await libraryJSON(await core.assets.fetch(new Request(url)),16000000);
+    const [ref,metadata]=await Promise.all([
+      source.revision?Promise.resolve(readSnapshot()).then(JSON.parse):core.assets.fetch(new Request(url)).then(response=>libraryJSON(response,16000000)),
+      play.studioInfo().catch(()=>null),
+    ]);
     if (ref.version!==source.version) throw Error('Official export is updating.');
-    const plusCacheKey='host-amq-plus-comparison-v1',plusVersion=JSON.stringify([referenceKey,manifest.version]);
-    let plus=core.get(plusCacheKey);
-    if (plus?.version!==plusVersion) {
-      const comparison=await compareAmqPlus(ref,libraryShards(core,manifest,manifest.shards));
-      plus={version:plusVersion,comparison};
-      core.set(plusCacheKey,plus);
-    }
-    const report=compareLocalSources(ref,plus.comparison,master,quizzes);
+    const report=await compareSongCoverage(ref,libraryShards(core,manifest,manifest.shards),master,quizzes,metadata?.songs);
     if (play.comparing?.key===key) saveCoverage(core,key,report);
     return {...report.counts,listVersion:key};
   })();
