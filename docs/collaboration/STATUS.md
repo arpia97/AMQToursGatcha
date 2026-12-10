@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Google Sheets export controls and Quiz Practice close icon
+
+Tour Host source `59853b0` is live on `amq-tours-host-production` version `801a93bf-2a77-4e66-90ec-e7f4701c31eb`. Data & Exports includes CSV links and copyable IMPORTDATA formulas for completed tours, player totals, and per-tour statistics. Completed site and archive statistics have copy controls. Site statistics pages load older completed tours by ID when they fall outside the recent list. All 137 Host tests passed. Chromium verified the clipboard on live export and tour pages, and all four deployed portal assets matched the release. The four CSV endpoint checks returned 200 with text/csv.
+
+Gacha/Play source `1d4bd33` was pushed to main and is live on `amqtours-gatcha` Worker version `555e9fa8-0cdc-475b-8eca-2a2fcb13b6c9`. The Quiz Practice setup close button centers its SVG icon. All 59 focused quiz tests, the JavaScript syntax checks, and the Wrangler dry build passed. Chromium verified centering and dismissal at 320, 390, and 1440 pixels. The live Play/Gacha entry points and Practice assets were checked against the build.
+
 ## Public Tour CSV feeds and settings layout
 
 Gacha runtime `28d8cb8` is live on Worker `2e211923-f975-4397-9467-f88c2e2a64d7`. The trade picker groups search and dropdowns above the checkbox filters. Play uses the shared Gacha-style settings tabs for General, Watched List, and Notifications. All 836 tests, JavaScript parsing and the Wrangler dry build passed. Chromium checked keyboard navigation, tab switching, notification volume, Watched List saving, and filter bounds from 320 to 1440 pixels. The live Play and Shop pages served the new entry points and seven assets matched the build.
