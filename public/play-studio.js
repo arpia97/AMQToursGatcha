@@ -38,7 +38,7 @@ function validation(){return validateStudio(s)}
 function button(label,attrs,cls=''){return '<button type="button" class="'+cls+'" '+attrs+'>'+label+'</button>'}
 function field(label,content){return '<label class="field"><span>'+label+'</span>'+content+'</label>'}
 function input(key,label,min,max,unit='',step='1',placeholder=''){return field(label,'<span class="control"><input aria-label="'+label+'" data-k="'+key+'" value="'+escapeHtml(s[key])+'" type="number" min="'+min+'" '+(max!==''?'max="'+max+'"':'')+' step="'+step+'" placeholder="'+placeholder+'"><span class="unit">'+unit+'</span></span>')}
-function capacity(){return '<div class="field"><span>Max players <small class="limit">1–8</small></span><div class="control steps">'+button('−','data-step="-1" aria-label="Fewer players"','step')+'<input aria-label="Max players" data-k="players" type="number" min="1" max="8" value="'+escapeHtml(s.players)+'">'+button('+','data-step="1" aria-label="More players"','step')+'</div></div>'}
+function capacity(){return '<div class="field"><span>Max players <small class="limit">1–8</small></span><div class="control steps">'+button(icon('M6 12h12'),'data-step="-1" aria-label="Fewer players"','step')+'<input aria-label="Max players" data-k="players" type="number" min="1" max="8" value="'+escapeHtml(s.players)+'">'+button(icon('M6 12h12M12 6v12'),'data-step="1" aria-label="More players"','step')+'</div></div>'}
 function seg(key,values,small=false){return '<div class="seg '+(small?'small':'')+'" role="group" aria-label="'+key+'">'+values.map(v=>button(v,'data-choice="'+key+'" data-val="'+v+'" aria-pressed="'+(v===s[key])+'"',v===s[key]?'on':'')).join('')+'</div>'}
 function section(title,body,action=''){return '<section class="section"><div class="sectionhead"><h3>'+title+'</h3>'+action+'</div>'+body+'</section>'}
 const methods={
@@ -148,7 +148,7 @@ function readPresets(){
 function choosePreset(saving){
  const dialog=document.createElement('dialog');dialog.className='accessmodal presetmodal';
  const title=saving?'Save settings':'Load settings';dialog.setAttribute('aria-label',title);
- dialog.innerHTML='<div class="pagehead"><h2>'+title+'</h2>'+button('×','aria-label="Close" data-close','quiet')+'</div>'+(saving?
+ dialog.innerHTML='<div class="pagehead"><h2>'+title+'</h2>'+button(icon('M6 6l12 12M18 6 6 18'),'aria-label="Close" data-close','closeicon')+'</div>'+(saving?
  '<form>'+field('Preset name','<input type="text" maxlength="60" required>')+'<p class="error" role="alert"></p><button class="primary" type="submit">Save preset</button></form>':
  '<div class="presetlist"></div><p class="error" role="alert"></p>');
  function listPresets(){
@@ -198,7 +198,7 @@ function inspectRoom(c){
  const song=c.types.length?c.types.map(t=>[t,c.categories[t].join(', ')||'None']):[['Song types','None']];
  song.push(['Difficulty / popularity',c.difficultyFrom+'–'+c.difficultyTo+' / '+c.popFrom+'–'+c.popTo],['Modifiers',[c.dupes&&'Duplicate shows',c.rebroadcast&&'Rebroadcasts',c.dubs&&'Dubs'].filter(Boolean).join(', ')||'None']);
  const anime=[['Vintage',seasonName(+c.from)+' – '+seasonName(+c.to)],['Anime types',c.animeTypes.join(', ')],['Most popular shows',c.top?'Top '+c.top:'Any'],['MAL score',c.scoreFrom+'–'+c.scoreTo]];
- dialog.innerHTML='<header class="rulemodalhead"><div><span class="roomlabel">'+escapeHtml(c.name)+'</span><h2>Lobby settings</h2></div>'+button('×','id="close-inspect" aria-label="Close"','closeicon')+'</header><div class="ruledetails">'+detailBlock('Match rules','sliders',ruleStats(c)+rows(basics))+detailBlock('Audio & timing','audio',rows(audio))+detailBlock('Song filters','pool',rows(song))+detailBlock('Anime filters','film',rows(anime)+taxa(c))+'</div>';
+ dialog.innerHTML='<header class="rulemodalhead"><div><span class="roomlabel">'+escapeHtml(c.name)+'</span><h2>Lobby settings</h2></div>'+button(icon('M6 6l12 12M18 6 6 18'),'id="close-inspect" aria-label="Close"','closeicon')+'</header><div class="ruledetails">'+detailBlock('Match rules','sliders',ruleStats(c)+rows(basics))+detailBlock('Audio & timing','audio',rows(audio))+detailBlock('Song filters','pool',rows(song))+detailBlock('Anime filters','film',rows(anime)+taxa(c))+'</div>';
  root.append(dialog);dialog.showModal();
 }
 const isLocked=()=>Boolean(draftPassword||(!clearPassword&&oldLock()));

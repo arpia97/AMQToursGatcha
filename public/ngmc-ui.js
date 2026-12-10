@@ -23,7 +23,7 @@ export function createCounterDialog(send) {
     dialog.innerHTML = `
       <header class="ngmc-counter-dialog-header">
         <span class="ngmc-counter-dialog-team"><span class="ngmc-counter-dialog-icon">${counterIcon}</span>Your Team</span>
-        <button type="button" class="ngmc-counter-dialog-close" aria-label="Dismiss counter selection">×</button>
+        <button type="button" class="ngmc-counter-dialog-close" aria-label="Dismiss counter selection" data-button-icon="close"></button>
       </header>
       <div class="ngmc-counter-dialog-intro">
         <h2 id="ngmc-counter-title" tabindex="-1">Choose a Counter</h2>

@@ -55,7 +55,7 @@ export function openSongTypeBoard(type,quizzes,{fetchRanks,renderRanks,signedIn,
   dialog.className='st-board-dialog st-'+type;
   dialog.setAttribute('aria-labelledby','st-board-title');
   dialog.innerHTML=`<header><h2 id="st-board-title">${typeNames[type]} leaderboard</h2>
-    <button type="button" data-close aria-label="Close leaderboard">×</button></header>
+    <button type="button" data-close aria-label="Close leaderboard" data-button-icon="close"></button></header>
     <div class="st-board-tools"><div class="tabs" role="tablist" aria-label="Quiz difficulty">
     ${variants.map(q=>`<button class="tab" role="tab" type="button" id="st-tab-${q.difficulty}" aria-controls="st-ranks" data-variant="${q.id}">${difficultyNames[q.difficulty]}</button>`).join('')}</div>
     <label class="check-label"><input type="checkbox" ${signedIn?'':'disabled'}> Friends Only</label></div>

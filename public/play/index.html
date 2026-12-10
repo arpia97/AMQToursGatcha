@@ -7,7 +7,7 @@
     <meta name="description" content="Play AMQ Tours. Find live matches and join AMQ Tours Play matchmaking.">
     <title>Play · AMQ Tours</title>
     <link rel="icon" href="amq-tours-logo.png" type="image/png">
-    <link rel="stylesheet" href="styles.css?v=responsive-desktop">
+    <link rel="stylesheet" href="styles.css?v=centered-icons">
     <link rel="stylesheet" href="features.css">
     <link rel="stylesheet" href="card-frames.css">
     <link rel="stylesheet" href="inbox.css?v=volume">
@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="quiz-result.css?v=quiz-mode-toggles" />
     <link rel="stylesheet" href="quiz-player.css?v=achievement-date" />
     <link rel="stylesheet" href="quiz-practice.css?v=center-close">
-    <script type="module" src="play/app.js?v=official-reports"></script>
+    <script type="module" src="play/app.js?v=centered-icons"></script>
   <link rel="stylesheet" href="weekly-streak.css?v=calendar">
   <link rel="stylesheet" href="pagination.css">
   </head>
@@ -35,7 +35,7 @@
         <div class="play-header-actions">
           <div id="play-current-queue" hidden>
             <button type="button" data-action="view-queue" title="View matchmaking"><strong id="play-queue-mode"></strong><small id="play-queue-status" role="status"></small></button>
-            <button type="button" data-action="leave-queue" aria-label="Leave queue" title="Leave queue">×</button>
+            <button type="button" data-action="leave-queue" aria-label="Leave queue" title="Leave queue" data-button-icon="close"></button>
           </div>
           <div id="play-account" class="top-actions">
             <div class="inbox-anchor" hidden>
@@ -81,7 +81,7 @@
     <dialog id="play-mobile-menu" aria-labelledby="play-mobile-menu-title">
       <div class="play-menu-heading">
         <h2 id="play-mobile-menu-title">More</h2>
-        <form method="dialog"><button type="submit" aria-label="Close menu">×</button></form>
+        <form method="dialog"><button type="submit" aria-label="Close menu" data-button-icon="close"></button></form>
       </div>
       <div class="play-menu-scroll">
         <nav id="play-mobile-links" aria-label="More Play Tabs"></nav>
@@ -92,7 +92,7 @@
         </a>
       </div>
     </dialog>
-    <dialog id="modal"><button type="button" class="dialog-close" aria-label="Close dialog">×</button><div id="modal-body"></div></dialog>
+    <dialog id="modal"><button type="button" class="dialog-close" aria-label="Close dialog" data-button-icon="close"></button><div id="modal-body"></div></dialog>
     <div id="toast" role="status" aria-live="polite"></div>
   </body>
 </html>

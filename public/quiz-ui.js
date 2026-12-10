@@ -829,7 +829,7 @@ export function createQuizUI({
   function boardHTML(){
     if(!boardQuiz)return '';
     const board=boardDetails(boardQuiz);
-    return '<dialog closedby="any" class="st-board-dialog" data-quiz-board-dialog aria-labelledby="quiz-board-heading"><header><h2 id="quiz-board-heading">'+e(board.name)+' leaderboard</h2><button type="button" data-close data-quiz-board-close aria-label="Close leaderboard">×</button></header><div data-quiz-board-content>'+leaderboardHTML(leaderboardData,board.count,false,false,board.kind)+'</div></dialog>';
+    return '<dialog closedby="any" class="st-board-dialog" data-quiz-board-dialog aria-labelledby="quiz-board-heading"><header><h2 id="quiz-board-heading">'+e(board.name)+' leaderboard</h2><button type="button" data-close data-quiz-board-close aria-label="Close leaderboard" data-button-icon="close"></button></header><div data-quiz-board-content>'+leaderboardHTML(leaderboardData,board.count,false,false,board.kind)+'</div></dialog>';
   }
   function mountBoard(){
     const dialog=document.querySelector('[data-quiz-board-dialog]');

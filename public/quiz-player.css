@@ -302,7 +302,7 @@
 .st-board-dialog {width:min(540px,calc(100% - 24px));max-height:85dvh;padding:18px;border:1px solid var(--border);border-top:2px solid var(--st-ink);background:var(--panel);color:inherit}
 .st-board-dialog>header,.st-board-tools {display:flex;align-items:center;justify-content:space-between;gap:10px}
 .st-board-dialog>header h2 {margin:0}
-.st-board-dialog [data-close] {background:transparent;color:var(--muted);border:0;font-size:22px;cursor:pointer}
+.st-board-dialog [data-close] {--button-icon-size:16px;flex:none;width:28px;height:28px;background:transparent;color:var(--muted);border:0;cursor:pointer}
 .st-board-dialog .st-board-tools {margin:16px 0 8px;flex-wrap:wrap}
 .st-board-dialog .tabs {margin:0}
 .st-board-dialog .quiz-leaderboard {border:none;background:transparent;padding:0}

@@ -55,8 +55,8 @@ export function songAddButton(song,escape,addToList){
   const target = addToList===undefined
     ? `data-action="music-pick" data-track="${song.id}"`
     : `data-music="add-direct" data-id="${song.id}" ${addToList?'disabled':''}`;
-  return `<button type="button" class="song-add" ${target}
-    title="${addToList?'Already in playlist':'Add to playlist'}" aria-label="${addToList?'Already in playlist':`Add ${escape(musicSongTitle(song))} to playlist`}">${addToList?'✓':'＋'}</button>`;
+  return `<button type="button" class="song-add" data-button-icon="${addToList?'check':'add'}" ${target}
+    title="${addToList?'Already in playlist':'Add to playlist'}" aria-label="${addToList?'Already in playlist':`Add ${escape(musicSongTitle(song))} to playlist`}"></button>`;
 }
 
 export function songTile(song, {escape, badge = '', dock = false, listingVenue = 'shop', catalogue = false, packResult = false, exchange = false, notes = 0, version = ''}){

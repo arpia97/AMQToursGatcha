@@ -49,6 +49,42 @@ textarea {
 button {
   cursor: pointer;
 }
+button[data-button-icon]:not([hidden]) {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+}
+button[data-button-icon]::before {
+  content: "";
+  width: var(--button-icon-size, 14px);
+  height: var(--button-icon-size, 14px);
+  background: currentColor;
+  mask: var(--button-icon) center / contain no-repeat;
+}
+[data-button-icon="add"] {
+  --button-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8M8 4v8' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+[data-button-icon="check"] {
+  --button-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 8 3 3 7-6' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+[data-button-icon="close"] {
+  --button-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m4 4 8 8m0-8-8 8' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+[data-button-icon="previous"], [data-button-icon="next"] {
+  --button-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m10 4-4 4 4 4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+[data-button-icon="next"]::before {
+  transform: scaleX(-1);
+}
+[data-button-icon="play"] {
+  --button-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5 4v8l7-4z'/%3E%3C/svg%3E");
+}
+@media (forced-colors: active) {
+  button[data-button-icon]::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}
 button:disabled {
   cursor: not-allowed;
   opacity: 0.45;
@@ -977,8 +1013,8 @@ dialog.wide {
   position: absolute;
   top: 12px;
   right: 12px;
+  --button-icon-size: 16px;
   color: var(--muted);
-  font-size: 25px;
   width: 28px;
   height: 28px;
   background: transparent;

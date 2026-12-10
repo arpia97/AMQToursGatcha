@@ -57,5 +57,5 @@ export function updateArtistChips(root,match,disabled,esc){
 }
 
 export function artistChipsHTML(list,editable,esc){
-  return list.map((name,i)=>'<span class="sa-artist-chip">'+esc(name)+(editable?'<button type="button" data-sa-remove-artist="'+i+'" aria-label="Remove '+esc(name)+'">×</button>':'')+'</span>').join('');
+  return list.map((name,i)=>'<span class="sa-artist-chip">'+esc(name)+(editable?'<button type="button" data-button-icon="close" data-sa-remove-artist="'+i+'" aria-label="Remove '+esc(name)+'"></button>':'')+'</span>').join('');
 }

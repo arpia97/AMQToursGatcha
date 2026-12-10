@@ -45,7 +45,7 @@ export function mountPlayOverview(root,{esc,join,leave,viewQueue,watch,watchPriv
   root.innerHTML=`<div class="overview-page">
     <div class="play-directory"><div class="play-directory-main"><section id="overview-live-matches" aria-labelledby="live-matches-title">
       <header class="overview-section-head"><h2 id="live-matches-title">Live Matches <span class="overview-total">—</span></h2>
-        <div class="overview-arrows" hidden><button type="button" data-slide="-1" aria-label="Previous matches">‹</button><button type="button" data-slide="1" aria-label="Next matches">›</button></div>
+        <div class="overview-arrows" hidden><button type="button" data-slide="-1" aria-label="Previous matches" data-button-icon="previous"></button><button type="button" data-slide="1" aria-label="Next matches" data-button-icon="next"></button></div>
       </header>
       <div class="overview-match-space"><ul class="overview-match-list" aria-label="Live match scorecards" tabindex="0"></ul>
       <p class="overview-empty overview-match-empty" role="status">Loading…</p></div>

@@ -195,7 +195,7 @@ dialog.play-lobby-dialog {width:min(370px,calc(100vw - 24px));}
 .sa-field-claims .sa-answer-row[data-answer-state]:not([data-answer-state=""]) .sa-combobox input { color:var(--answer-color); }
 .sa-artist-list { display:flex; flex-wrap:wrap; gap:7px; margin-top:8px; }.sa-artist-list:empty { display:none; }
 .sa-artist-chip { position:relative; display:inline-flex; align-items:center; padding:7px 21px 7px 9px; border:1px solid color-mix(in srgb,var(--answer-color) 45%,transparent); color:var(--answer-color); background:color-mix(in srgb,var(--answer-color) 7%,transparent); border-radius:7px; font-size:12px; overflow-wrap:anywhere; max-width:100%; }
-.sa-artist-chip button { position:absolute; right:2px; top:0; width:20px; height:20px; padding:0; border:0; background:transparent; color:inherit; font-size:15px; cursor:pointer; }
+.sa-artist-chip button { --button-icon-size: 11px; position:absolute; right:2px; top:0; width:20px; height:20px; padding:0; border:0; background:transparent; color:inherit; font-size:15px; cursor:pointer; }
 .sa-artist-chip:not(:has(button)) { padding-right:9px; }
 .sa-artist-add { margin-top:8px; font-size:11px; }
 

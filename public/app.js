@@ -1305,7 +1305,7 @@ function openFusionReview(body, content = null) {
   fusionReviewOpen = true;
   const overlay = $("#fusion-picker");
   overlay.innerHTML =
-    '<section class="fusion-picker-dialog fusion-review-dialog" role="dialog" aria-modal="true" aria-labelledby="fusion-review-title" tabindex="-1"><button type="button" class="fusion-review-close" data-action="alchemy-close" aria-label="Close Alchemy Review">×</button>' +
+    '<section class="fusion-picker-dialog fusion-review-dialog" role="dialog" aria-modal="true" aria-labelledby="fusion-review-title" tabindex="-1"><button type="button" class="fusion-review-close" data-action="alchemy-close" data-button-icon="close" aria-label="Close Alchemy Review"></button>' +
     (content || alchemyUI.confirmation(body)) +
     "</section>";
   overlay.hidden = false;
@@ -1318,7 +1318,7 @@ function openFusionReview(body, content = null) {
 function showRefinementResult() {
   const dialog = $("#fusion-picker .fusion-review-dialog");
   dialog.innerHTML =
-    '<button type="button" class="fusion-review-close" data-action="alchemy-close" aria-label="Close Alchemy Result">×</button>' +
+    '<button type="button" class="fusion-review-close" data-action="alchemy-close" data-button-icon="close" aria-label="Close Alchemy Result"></button>' +
     alchemyUI.refinementResult();
   dialog.querySelector(".fusion-review-actions button").focus();
 }
@@ -1326,7 +1326,7 @@ function showAlchemyDrawResult() {
   const dialog = $("#fusion-picker .fusion-review-dialog");
   dialog.classList.add("alchemy-draw-dialog");
   dialog.innerHTML =
-    '<button type="button" class="fusion-review-close" data-action="alchemy-close" aria-label="Close Alchemy Result">×</button>' +
+    '<button type="button" class="fusion-review-close" data-action="alchemy-close" data-button-icon="close" aria-label="Close Alchemy Result"></button>' +
     alchemyUI.drawResult();
   (
     dialog.querySelector('[data-action="alchemy-draw-reveal"]') ||

@@ -216,7 +216,7 @@ export function ballotHTML(match,esc){
           '<span class="one-team-choice"><strong title="'+esc(choice.answer)+'">'+esc(choice.answer)+'</strong><small>'+esc(active.get(choice.owner))+'</small></span>'+
           '<span class="one-team-votes">'+count+' '+(count===1?'vote':'votes')+'</span></button>'+
           (choice.owner===match.me?'<button type="button" class="ballot-withdraw" data-withdraw="anime" data-choice="'+id+
-            '" aria-label="Withdraw guess: '+esc(choice.answer)+'" title="Withdraw your guess">×</button>':'')+'</div>';
+            '" aria-label="Withdraw guess: '+esc(choice.answer)+'" title="Withdraw your guess" data-button-icon="close"></button>':'')+'</div>';
       }).join('')+'</div>':'<small class="muted">Submitted guesses appear here.</small>')+'</section>';
   }
   return '<div class="lobby-ballot" data-guess-count="'+matchGuessFields(match).length+'">'+matchGuessFields(match).map(field=>{
@@ -224,7 +224,7 @@ export function ballotHTML(match,esc){
     const options=match.ballot?.[field]||[];
     return '<section><h3>'+label+'</h3>'+options.map(o=>{
       const selected=match.myVotes?.[field]===o.id;
-      const remove=o.owner===match.me?'<button type="button" class="ballot-withdraw" data-withdraw="'+field+'" data-choice="'+esc(o.id)+'" aria-label="Withdraw guess: '+esc(o.answer)+'" title="Withdraw your guess">×</button>':'';
+      const remove=o.owner===match.me?'<button type="button" class="ballot-withdraw" data-withdraw="'+field+'" data-choice="'+esc(o.id)+'" aria-label="Withdraw guess: '+esc(o.answer)+'" title="Withdraw your guess" data-button-icon="close"></button>':'';
       return '<div class="ballot-option"><button type="button" class="button secondary" data-ballot="'+field+'" data-choice="'+esc(o.id)+'" aria-pressed="'+selected+'">'+esc(o.answer)+' <small>'+esc(match.players.find(p=>p.id===o.owner)?.name)+' · '+match.voteCounts[o.id]+'</small></button>'+remove+'</div>';
     }).join('')+(options.length?'':'<small class="muted">No guesses yet</small>')+'</section>';
   }).join('')+'</div>';

@@ -171,7 +171,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
       const series=musicAnimeTitle(song.anime?.[0]);
       const badges=songTypeBadges(song);
       return `<li>
-        <button type="button" class="music-row-play" data-music="single" data-id="${song.id}" aria-label="Play ${e(musicSongTitle(song))}">▶</button>
+        <button type="button" class="music-row-play" data-music="single" data-id="${song.id}" aria-label="Play ${e(musicSongTitle(song))}" data-button-icon="play"></button>
         <div class="music-track-summary">${songPoster(song)}<div class="music-track"><div class="music-track-heading"><strong>${e(musicSongTitle(song))}</strong>${badges?`<span class="music-track-types">${badges}</span>`:''}</div><small>${songLength(song,e)} · ${e(song.artist)}${series?' · '+e(series):''}</small></div></div>
         <button class="music-row-more" aria-label="Options for ${e(musicSongTitle(song))}" aria-expanded="false">•••</button><div class="music-list-actions">
         ${songQuickActions(song,e)}${songAddButton(song,e,inPlaylist?.has(song.id))}${songCollectionButton(song,e)}${songListButton(song,e)}${songSellButton(song,e)}</div>
@@ -212,7 +212,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     const idle=first?`${songPoster(first)}<div class="music-track"><strong>${e(musicSongTitle(first))}</strong><small>${e(first.artist)} · ${songLength(first,e)}</small></div>
       <button class="music-start-play" data-music="listen" aria-label="Play playlist">${playerIcon('play')}</button>`:`<p class="subtext">${list.automatic?(list.id==='favorite'?'Favorite':'Protect')+' a song to see it here.':'Add songs to play this playlist.'}</p>`;
     return `<header class="music-playlist-heading">
-      <div class="playlist-identity"><button class="playlist-back" title="All playlists" aria-label="All playlists" data-music="back">‹</button><h2>${e(list.name)}</h2>
+      <div class="playlist-identity"><button class="playlist-back" title="All playlists" aria-label="All playlists" data-music="back" data-button-icon="previous"></button><h2>${e(list.name)}</h2>
         <small>${list.tracks.length} ${list.tracks.length===1?'song':'songs'}</small></div>
       <div class="music-playlist-tools">${list.automatic?'':btn('to-book','+ Add songs')}${btn('start','Jam Party',!first||home.room?'disabled':'')}
         <details class="music-options"><summary aria-label="Playlist options" title="Playlist options">•••</summary><div class="playlist-options-list">

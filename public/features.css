@@ -3461,8 +3461,10 @@ html[data-pack-motion="reduced"] .pack-results .portrait::after {
   top: 12px;
   background: transparent;
   border: 0;
+  --button-icon-size: 16px;
+  width: 28px;
+  height: 28px;
   color: var(--muted);
-  font-size: 25px;
   cursor: pointer;
   z-index: 1;
 }

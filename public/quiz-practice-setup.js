@@ -46,7 +46,7 @@ export function openPracticeSetup({escape:e,directory,fetchPool,initial,defaults
     el('tbody').innerHTML=slice.map(s=>`<tr><td><label class="practice-song-check"><input type="checkbox" data-song="${e(s.id)}" aria-label="Select ${e(s.title)}" ${excluded.has(s.id)? '':'checked'}></label></td><td>${e(s.title||'—')}</td><td>${e(s.answers[0]||'—')}</td><td>${e(s.artist||'—')}</td><td>${[...s.types].map(t=>`<span class="practice-type" data-kind="${e(t)}">${e(t)}</span>`).join(' ')||'—'}</td></tr>`).join('')||
       `<tr><td colspan="5" class="practice-empty">${pending.size?'Loading songs…':rows.length?'No songs match these filters.':'Choose a quiz to see its songs.'}</td></tr>`;
     el('[data-matches]').textContent=visible.length.toLocaleString()+' matching';
-    el('[data-pages]').innerHTML=pages===1?'':`<button data-step="-1" aria-label="Previous song page" ${page===0?'disabled':''}>‹</button> ${page+1} / ${pages} <button data-step="1" aria-label="Next song page" ${page===pages-1?'disabled':''}>›</button>`;
+    el('[data-pages]').innerHTML=pages===1?'':`<button data-step="-1" aria-label="Previous song page" data-button-icon="previous" ${page===0?'disabled':''}></button> ${page+1} / ${pages} <button data-step="1" aria-label="Next song page" data-button-icon="next" ${page===pages-1?'disabled':''}></button>`;
     updateSummary();
   }
   function rebuild(){

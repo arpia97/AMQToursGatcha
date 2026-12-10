@@ -57,7 +57,7 @@
 .song-dock-play {width:auto;padding:0 .6rem;display:inline-flex;gap:.35rem;}
 .song-play span {border:solid transparent;border-width:5px 0 5px 8px;border-left-color:currentColor;margin-left:2px;}
 .song-tile.is-listening .song-play span {margin:0;width:8px;height:10px;border:solid currentColor;border-width:0 2px;}
-.song-add {margin-left:auto;font-size:1.25rem;line-height:1;}
+.song-add {margin-left:auto;}
 .song-play:hover,.song-add:hover,.song-dock-play:hover {filter:brightness(1.16);}
 .song-preview input[type="range"] {appearance:none;min-width:0;flex:1;margin:0;height:4px;border:0;border-radius:8px;background:linear-gradient(90deg,var(--song-accent) var(--played,0%),#454958 var(--played,0%));padding:0;}
 .song-preview input[type="range"]::-webkit-slider-thumb {appearance:none;width:10px;height:10px;border-radius:50%;background:var(--song-accent);}
