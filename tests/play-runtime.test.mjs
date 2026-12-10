@@ -221,6 +221,37 @@ test('integrated catalogue samples sheet-only and published recordings and updat
   assert.ok(refreshed.anime.includes('Plus 2')&&!refreshed.anime.includes('Quiz 2'));
   assert.deepEqual((await lib.sample('song-artist',4)).songs.find(song=>song.anime==='Sheet 1').animeTitles,['Sheet 1','Sheet 1: Encore!']);
 });
+test('Play drops unofficial AMQ+ entries and applies official updates to existing catalogues',async()=>{
+  const audio=id=>'https://naedist.animemusicquiz.com/official-pool-'+id+'.mp3';
+  const plus=[1,2,3,4,5].map(id=>({annSongId:id,amqSongId:id,annId:10+id,type:'OP',audio:audio(id),
+    title:'Track '+id,artist:'Artist',titles:['AMQ+ '+id]}));
+  const reference={ids:[-1,20,30],ann:{2:20},exact:{'13\ttrack 3\tartist':30},loose:{}};
+  const sheet={version:'sheet',records:[[0,'Independent Sheet']],recordings:[['Independent track','Artist',18,'OP','official-pool-8.mp3']],keys:{}};
+  const quizzes=[{type:'OP',audio:audio(9),title:'Independent quiz',artist:'Artist',answers:['Independent Quiz'],sourceIds:{annIds:[19]}}];
+  const core={active:async()=>({version:'base',shards:[0]}),shard:async()=>plus,
+    lookup:async({annSongIds})=>({songs:plus.filter(song=>annSongIds.includes(song.annSongId))}),
+    assets:{fetch:async req=>Response.json(req.url.endsWith('artist-names.json')?[]:{names:[],songs:{},rules:{}})}};
+  let revision='v1';
+  const lib=new PlayLibrary(core,undefined,old=>old?null:{version:'quiz',rows:quizzes},()=>sheet,undefined,
+    async()=>({revision,reference:()=>reference}));
+  lib.verifiedSource=async url=>url;
+
+  assert.equal((await lib.inventory()).amqPlusExcluded,2);
+  const first=await lib.catalog();
+  assert.equal(first.coverage.playableRecordings,5);
+  const {songs}=await lib.sample('song-artist',5);
+  assert.deepEqual(songs.map(song=>song.audio).sort(),[1,2,3,8,9].map(audio));
+  assert.ok(!first.anime.includes('AMQ+ 4'));
+
+  revision='v2';
+  reference.ids.push(4);
+  assert.equal((await lib.inventory(true)).amqPlusExcluded,1);
+  const next=await lib.catalog();
+  assert.notEqual(next.version,first.version);
+  assert.equal(next.coverage.playableRecordings,6);
+  assert.ok(next.anime.includes('AMQ+ 4'));
+  assert.ok(!next.anime.includes('AMQ+ 5'));
+});
 test('Play sampling excludes Dubs before counting Watched anime, choosing tracks and checking replacement audio',async()=>{
   const audio=name=>'https://naedist.animemusicquiz.com/'+name+'.mp3';
   const base=[

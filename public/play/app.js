@@ -466,7 +466,7 @@ async function openMode(id, push = true, createLobby = false) {
           (state.me?'':'<button class="button mint" data-action="account">Sign In</button>')+'</section>';
         return;
       }
-      const [{mountPlayConsole},access]=await Promise.all([import('../play-console.js?v=coverage-filters'),api('host/console-access')]);
+      const [{mountPlayConsole},access]=await Promise.all([import('../play-console.js?v=official-amq'),api('host/console-access')]);
       if(version===viewVersion)closeConsole=mountPlayConsole($('#main'),api,escape,format=>labels[format]||format,access.canReviewQuizAlerts);
     } else if(id==='custom-lobby'){
       const [{mountCustomLobby}]=await Promise.all([import('../play-custom-lobby.js?v=studio'),accountReady,

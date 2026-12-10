@@ -3,7 +3,7 @@ import {linkAuditPanel,mountLinkAudit} from './play-link-audit-ui.js?v=coverage-
 const sources = [
   ['quiz','Published Quizzes','Quiz','Checks for newly published and updated quizzes.'],
   ['sheets','Google Sheets','Sheets','Refreshes weekly on Sundays at 04:12 UTC.'],
-  ['amqPlus','AMQ+ DB','AMQ+','Refreshes the AMQ+ masterlist and song metadata.'],
+  ['amqPlus','AMQ+ DB','AMQ+','Uses AMQ+ song metadata for recordings on the official AMQ songlist.'],
 ];
 
 const coverageRows = [
@@ -20,7 +20,7 @@ export function libraryPanel() {
     <div class="console-library-sources">${sources.map(([source,name,short,caption])=>`<section class="console-library-source">
       <h3>${name}</h3>
       <dl><div><dt>Songs in source</dt><dd data-inventory="${source}">—</dd></div>
-        <div><dt>Added to combined DB</dt><dd data-inventory="${source}Added">—</dd></div></dl>
+        <div><dt>Added to combined DB</dt><dd data-inventory="${source}Added">—</dd></div>${source==='amqPlus'?'<div><dt>Entries outside official AMQ</dt><dd data-inventory="amqPlusExcluded">—</dd></div>':''}</dl>
       <p class="source-caption">${caption}</p>
       <p data-source-status="${source}" role="status"></p>
       <button type="button" class="button secondary" data-refresh="${source}">Update ${short}</button>

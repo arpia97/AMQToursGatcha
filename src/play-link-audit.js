@@ -1,4 +1,5 @@
 import {libraryShards} from './quiz-library.js';
+import {officialAmqShards} from './official-song-coverage.js';
 import {sheetRecording} from './master-song-answers.js';
 import {playAudioSource,playableMirror} from './play-media.js';
 
@@ -26,8 +27,10 @@ export async function auditInventory(play) {
   const sheet=await play.sheetSource();
   for (let i=0;i<(sheet.recordings?.length||0);i++) add(sheetRecording(sheet,i),'Google Sheets');
   const manifest=await play.core.active();
-  for await (const [,rows] of libraryShards(play.core,manifest,manifest.shards))
-    for (const row of Object.values(rows)) add(row,'AMQ+');
+  const official=await play.officialSource?.();
+  const batches=officialAmqShards(libraryShards(play.core,manifest,manifest.shards),await official?.reference());
+  for await (const [,rows] of batches)
+    for (const row of rows) add(row,'AMQ+');
   return [...uploads.values()];
 }
 

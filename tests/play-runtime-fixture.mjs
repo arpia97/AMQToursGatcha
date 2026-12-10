@@ -2,6 +2,7 @@ import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
+import bundledOfficial from '../src/official-coverage-version.json' with {type:'json'};
 const require=createRequire(import.meta.url),{Miniflare,Response}=createRequire(require.resolve('wrangler/package.json'))('miniflare');
 export async function playRuntimeFixture({groups=false,media,beforeAudio,songCount=40,endingSongs=false,paypal,patreon}={}){
   const bundle=await build({stdin:{resolveDir:fileURLToPath(new URL('../',import.meta.url)),contents:`
@@ -91,6 +92,9 @@ export async function playRuntimeFixture({groups=false,media,beforeAudio,songCou
     });
     if(path==='/quiz-library/manifest.json')return Response.json(manifest);
     if(path==='/quiz-library/0.json')return Response.json(songs);
+    if(path==='/quiz-library/official-coverage.json')return Response.json({
+      version:bundledOfficial.version,ids:Object.values(songs).map(song=>song.amqSongId),ann:{},exact:{},loose:{},
+    });
     if(path==='/quiz-library/artist-names.json')return Response.json(['Featured Singer']);
     if(path==='/play-artists.json')return Response.json({names:Object.values(songs).flatMap(s=>groups?[s.artist,'Singer A '+s.annSongId,'Singer B '+s.annSongId]:[s.artist]),rules:groups?Object.fromEntries(Object.values(songs).map(s=>[s.annSongId+' group',{names:[s.annSongId+' group'],members:[[s.annSongId+' a singer'],[s.annSongId+' b singer']],composition:['Singer A '+s.annSongId,'Singer B '+s.annSongId]}])):{},songs:{}});
     const local=path==='/play/'?'play/index.html':path.slice(1);
@@ -111,8 +115,12 @@ export async function playRuntimeFixture({groups=false,media,beforeAudio,songCou
       return new Response(body,{status:response.status,headers:Object.fromEntries(response.headers)});
     }
     if(url.href==='https://animemusicquiz.com/libraryMasterList')
-      return Response.json({masterListId:'20990101000000-1',songMap:{1:{name:'Track',songArtistId:1}},artistMap:{1:{name:'Artist'}},groupMap:{},
-        animeMap:{1:{annId:1,songLinks:{OP:[{songId:1,annSongId:999999,uploaded:true}]}}}});
+      return Response.json({masterListId:'20990101000000-1',artistMap:{1:{name:'Artist'}},groupMap:{},
+        songMap:{1:{name:'Missing track',songArtistId:1},
+          ...Object.fromEntries(Object.values(songs).map(song=>[song.amqSongId,{name:song.title,songArtistId:1}]))},
+        animeMap:{999999:{annId:999999,songLinks:{OP:[{songId:1,annSongId:999999,uploaded:true}]}},
+          ...Object.fromEntries(Object.values(songs).map(song=>[song.annId,{annId:song.annId,
+            songLinks:{OP:[{songId:song.amqSongId,annSongId:song.annSongId,uploaded:true}]}}]))}});
     if(url.hostname==='myanimelist.net' && ['/animelist/Local/load.json','/animelist/Wide/load.json'].includes(url.pathname)){
       const rows=url.searchParams.get('offset')==='0'?[{anime_id:1003,status:2,num_watched_episodes:0},{anime_id:1004,status:6,num_watched_episodes:0}]:[];
       if(url.pathname.includes('/Wide/')&&url.searchParams.get('offset')==='0')

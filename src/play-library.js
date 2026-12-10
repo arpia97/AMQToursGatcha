@@ -10,6 +10,7 @@ import {watchedRigOwners, watchedWeights, weightedAnimeOrder, watchedRecordings,
 import {randomRecordings} from './play-random-selection.js';
 import {createRandomSource,shuffleRandom} from '../public/random.js';
 import { libraryJSON, libraryShards } from './quiz-library.js';
+import {OFFICIAL_AMQ_POOL,officialAmqShards} from './official-song-coverage.js';
 import { animeTitleKey, titleKey, artistKey, artistAliasLabels, recordingArtistRules } from './play-artists.js';
 import {songIsDub,unavailableQuizAudio} from "../public/quiz-rules.js";
 import dubIndex from "../public/quiz-library/dub-recordings.json" with {type:"json"};
@@ -36,14 +37,16 @@ import {SONG_TYPE_LENGTH} from '../public/quiz-rules.js';
 import {yearPools,eligibleYear,drawYear} from './year-quiz-selection.js';
 import {selectStudio} from './play-studio-selection.js';
 export class PlayLibrary {
-  constructor(core,fetcher=(...args)=>globalThis.fetch(...args),quizSource=()=>null,sheetSource=()=>loadMasterSongAnswers(core.assets),answerSource=()=>null) {
+  constructor(core,fetcher=(...args)=>globalThis.fetch(...args),quizSource=()=>null,sheetSource=()=>loadMasterSongAnswers(core.assets),answerSource=()=>null,officialSource=()=>null) {
     this.answerSource=answerSource;
+    this.officialSource=officialSource;
     this.sheetSource=sheetSource;
     this.core=core;this.fetcher=fetcher;this.audioChecks=new Map();this.quizSource=quizSource;
     this.quizzes=indexQuizRecordings([]);this.quizVersion='';this.nextCheck=0;
   }
   async refreshQuizzes() {
-    const update=await this.quizSource(this.quizRevision);
+    const [update,official]=await Promise.all([this.quizSource(this.quizRevision),this.officialSource()]);
+    this.official=official;
     if(update){
       const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(update.version));
       this.quizVersion=Array.from(new Uint8Array(digest).slice(0,8),b=>b.toString(16).padStart(2,'0')).join('');
@@ -52,23 +55,24 @@ export class PlayLibrary {
     this.nextCheck=Date.now()+60000;
   }
   async load(progress,{refreshQuizzes=false,refreshSheet=false}={}) {
-    if(refreshQuizzes||Date.now()>=this.nextCheck){
+    if(refreshQuizzes||refreshSheet||Date.now()>=this.nextCheck){
       this.refreshing??=this.refreshQuizzes().finally(()=>{this.refreshing=null;});
       await this.refreshing;
     }
     const manifest=await this.core.active();
     const master=await this.sheetSource(refreshSheet);
     const registrations=this.answerSource();
-    const version=manifest.version+'+'+this.quizVersion+'+'+master.version+'+'+(registrations?.revision||'');
+    const official=this.official;
+    const version=JSON.stringify([manifest.version,this.quizVersion,master.version,registrations?.revision,official?.revision]);
     if(this.version!==version){this.version=version;this.loading=null;this.songTypes=null;this.years=null;}
     if(!this.loading){
       this.catalogBuild={done:0,total:manifest.shards.length};
-      this.loading=this.build(manifest,this.quizzes,this.quizVersion,master,this.catalogBuild,registrations).catch(error=>{if(this.version===version)this.loading=null;throw error;});
+      this.loading=this.build(manifest,this.quizzes,this.quizVersion,master,this.catalogBuild,registrations,official).catch(error=>{if(this.version===version)this.loading=null;throw error;});
     }
     if(progress)progress.catalog=this.catalogBuild;
     return this.loading;
   }
-  async build(manifest,quizzes,quizVersion,master,catalogBuild,registrations) {
+  async build(manifest,quizzes,quizVersion,master,catalogBuild,registrations,official) {
     const hasRegistrations=!!registrations?.rows.size;
     const readAsset=async (file,limit)=>libraryJSON(await this.core.assets.fetch(new Request('https://quiz-assets.invalid/'+file)),limit);
     const [artist,creditedNames]=await Promise.all([
@@ -119,8 +123,11 @@ export class PlayLibrary {
       if(!playable.has(key))playable.set(key,{ids:[],ngmc:[],audio:[],quizClips:[],quizId:undefined,sheetId:undefined,amqTitles:[]});
       return playable.get(key);
     }
-    for await(const [,rows] of libraryShards(this.core,manifest,manifest.shards)) {
-      for(const row of Object.values(rows)){
+    let amqPlusExcluded=0;
+    const amqPlusRows=libraryShards(this.core,manifest,manifest.shards);
+    for await(const [,rows,excluded] of officialAmqShards(amqPlusRows,await official?.reference())) {
+      amqPlusExcluded+=excluded;
+      for(const row of rows){
         const sheetId=bestMasterRecord(master,[row]),quizId=bestMasterRecord(quizzes,[row]);
         const record=inventory.addAmqPlus(row,sheetId,quizId);
         if(isDubRecording(row)){recordDub(row,'AMQ+');continue;}
@@ -234,9 +241,11 @@ export class PlayLibrary {
     // Names are independent lists. No per-song answer mapping goes to clients.
     for(const song of Object.values(artist.songs))if(song.title)songs.add(song.title);
     const registrationVersion=hasRegistrations?'+answers-'+registrations.revision:'';
-    const version=manifest.version+'+'+master.version+'+quiz-'+quizVersion+registrationVersion+'+no-dubs+'+PLAY_SONG_SOURCE_ORDER;
+    const officialVersion=official?'+amq-'+official.revision+'+'+OFFICIAL_AMQ_POOL:'';
+    const version=manifest.version+'+'+master.version+'+quiz-'+quizVersion+registrationVersion+'+no-dubs+'+PLAY_SONG_SOURCE_ORDER+officialVersion;
     const coverage={playableRecordings:groups.length,sheetAdded,quizAdded,seedArtistNames:creditedNames.length};
     const counts=inventory.counts();
+    if(official)counts.amqPlusExcluded=amqPlusExcluded;
     if(registrations)Object.assign(counts,{registeredAnswers:registrations.rows.size,registeredMatches});
     return {version,inventory:counts,artist,extras,ngmcRows,occurrenceAnime,linkedAnime,animeLabels,alternates,sources,preferred,groups,typeQuizClips,catalogueOnly,catalogueDubs,
       catalog:{version,coverage,anime:[...anime].sort(),artist:[...artists].sort(),song:[...songs].sort()}};

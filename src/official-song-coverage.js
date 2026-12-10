@@ -41,6 +41,34 @@ function recordingResolver(reference,official,media) {
   };
 }
 
+export const OFFICIAL_AMQ_POOL='official-amq-v1';
+
+export function officialAmqSongMatcher(reference) {
+  const official=new Set(reference.ids.map(Math.abs));
+  const resolve=recordingResolver(reference,official,{});
+  return row => Boolean(
+    official.has(Number(row.amqSongId)) ||
+    resolve([], [row.annSongId], [], [row.annId], row.title, row.artist)
+  );
+}
+
+export async function* officialAmqShards(batches, reference) {
+  const matches=reference && officialAmqSongMatcher(reference);
+  for await (const [bucket, rows] of batches) {
+    const songs=Object.values(rows);
+    const eligible=matches?songs.filter(matches):songs;
+    yield [bucket,eligible,songs.length-eligible.length];
+  }
+}
+
+export async function readOfficialReference(core,source,readSnapshot) {
+  const url='https://quiz-assets.invalid/quiz-library/official-coverage.json';
+  const reference=source.revision?JSON.parse(await readSnapshot()):
+    await libraryJSON(await core.assets.fetch(new Request(url)),16000000);
+  if (reference.version!==source.version) throw Error('Official export is updating.');
+  return reference;
+}
+
 const idsFor=value=>Array.isArray(value)?value:value==null?[]:[value];
 const unique=values=>[...new Set(values.filter(Boolean))];
 const MP3=1, VIDEO=2, UNSUPPORTED=4, UNAVAILABLE=8;
@@ -255,18 +283,17 @@ export function coverageSongPage(core,input) {
 export async function libraryCoverage(play,source,readSnapshot) {
   const referenceKey=source.revision||source.version;
   const core=play.core, master=await play.sheetSource(), manifest=await core.active(), quizzes=play.quizzes;
-  const key=JSON.stringify([referenceKey,manifest.version,master.version,play.quizVersion]);
+  const key=JSON.stringify([referenceKey,manifest.version,master.version,play.quizVersion,OFFICIAL_AMQ_POOL]);
   if (play.comparing?.key === key) return play.comparing.result;
   const saved=core.get(coverageKey);
   if (saved?.schema===schema && saved.key===key) return {...saved.counts,listVersion:key};
   const result=(async()=>{
-    const url='https://quiz-assets.invalid/quiz-library/official-coverage.json';
     const [ref,metadata]=await Promise.all([
-      source.revision?Promise.resolve(readSnapshot()).then(JSON.parse):core.assets.fetch(new Request(url)).then(response=>libraryJSON(response,16000000)),
+      readOfficialReference(core,source,readSnapshot),
       play.studioInfo().catch(()=>null),
     ]);
-    if (ref.version!==source.version) throw Error('Official export is updating.');
-    const report=await compareSongCoverage(ref,libraryShards(core,manifest,manifest.shards),master,quizzes,metadata?.songs);
+    const batches=officialAmqShards(libraryShards(core,manifest,manifest.shards),ref);
+    const report=await compareSongCoverage(ref,batches,master,quizzes,metadata?.songs);
     if (play.comparing?.key===key) saveCoverage(core,key,report);
     return {...report.counts,listVersion:key};
   })();

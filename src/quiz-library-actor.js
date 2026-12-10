@@ -5,7 +5,7 @@ import { SongbookCatalog } from './songbook-catalog.js';
 import { HostSongCatalogue } from './host-song-catalogue.js';
 import {PlayAnswerRegistry} from './play-answer-registry.js';
 import {PlayLinkAudit,auditInventory} from './play-link-audit.js';
-import {coverageSongPage,libraryCoverage,missingSongList} from './official-song-coverage.js';
+import {coverageSongPage,libraryCoverage,missingSongList,OFFICIAL_AMQ_POOL,readOfficialReference} from './official-song-coverage.js';
 import {OfficialReferenceStore,officialActorName} from './official-reference-store.js';
 import {SheetRefresh,currentSheet} from "./play-sheet.js";
 export class QuizLibrary extends DurableObject {
@@ -28,7 +28,11 @@ export class QuizLibrary extends DurableObject {
     this.officialSource=()=>env.QUIZ_LIBRARY.getByName(officialActorName);
     this.sheetSource=currentSheet(env);
     this.play = new PlayLibrary(this.core,undefined,version=>
-      env.GAME.getByName('amqtours-economy-v1').publishedQuizSongs(version),this.sheetSource,()=>this.answerRegistry().snapshot());
+      env.GAME.getByName('amqtours-economy-v1').publishedQuizSongs(version),this.sheetSource,()=>this.answerRegistry().snapshot(),async()=>{
+        const source=this.officialSource(), status=await source.officialStatus();
+        return {revision:status.revision||status.version,
+          reference:()=>readOfficialReference(this.core,status,()=>source.officialSnapshot(status.revision))};
+      });
   }
   answerRegistry(){return this.registrations??=new PlayAnswerRegistry(this.core);}
   linkAudit(){return this.audit??=new PlayLinkAudit(this.core);}
@@ -95,9 +99,9 @@ export class QuizLibrary extends DurableObject {
       }
       if (request.method === 'GET' && path === '/play-catalog') {
         const catalog = await this.play.catalog();
-        const current = catalog.version?.endsWith('+quiz-sheets-amq-plus');
         return Response.json(catalog, {headers: {
-          'Cache-Control': current ? 'public,max-age=600' : 'no-store',
+          'X-Play-Catalog-Policy': OFFICIAL_AMQ_POOL,
+          'Cache-Control': 'public,max-age=600',
           'X-Content-Type-Options': 'nosniff',
         }});
       }

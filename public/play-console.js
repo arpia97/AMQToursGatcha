@@ -1,4 +1,4 @@
-import {libraryPanel,mountPlayLibrary} from './play-library-ui.js?v=coverage-filters';
+import {libraryPanel,mountPlayLibrary} from './play-library-ui.js?v=official-amq';
 import {playReviewPanel,mountPlayReview} from './play-review-ui.js?v=host-page';
 
 export function mountPlayConsole(main,api,esc,formatName,canReviewQuizAlerts=false){

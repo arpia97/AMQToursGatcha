@@ -45,6 +45,7 @@ import { resolveQuizImport } from "./quiz-import.js";
 import { prepareQuizSongs,quizImportRows,quizRowAudio } from "../public/quiz-rules.js";
 import {libraryQuery} from '../public/quiz-library-data.js';
 import {quizLibraryRequest, quizLibraryResponse} from './quiz-library-actor.js';
+import {OFFICIAL_AMQ_POOL} from './official-song-coverage.js';
 import {backfillAnimeTitles,collectionRecordings,decorateProgress,settleAnimeTitles} from './anime-completion.js';
 import {loadGallery,galleryView,changePortrait,indexGallery,nextGallery} from './card-gallery.js';
 import {songListingPage} from './song-market.js';
@@ -2322,13 +2323,14 @@ export default {
           return publicPlaySnapshot(url,env.PLAY_QUEUE,globalThis.caches?.default,ctx);
       }
       if(url.pathname==='/api/play-catalog'&&request.method==='GET'){
-        const cache=globalThis.caches?.default,key=new Request(url.origin+'/api/play-catalog?source=quiz-sheets-amq-plus');
+        const cache=globalThis.caches?.default,key=new Request(url.origin+'/api/play-catalog?source='+OFFICIAL_AMQ_POOL);
         const saved=await cache?.match(key);if(saved)return saved;
         try {
           const source = await quizLibraryResponse(env, '/play-catalog');
           if (!source?.ok) return json({error:'Song library unavailable.'},503);
           // Older library actors omit this policy while a release is propagating.
-          const policy = source.headers.get('Cache-Control') || 'no-store';
+          const policy = source.headers.get('X-Play-Catalog-Policy')===OFFICIAL_AMQ_POOL
+            ? source.headers.get('Cache-Control') || 'no-store' : 'no-store';
           const response = new Response(source.body, {headers: {
             'Content-Type':'application/json', 'Cache-Control':policy, 'X-Content-Type-Options':'nosniff',
           }});
