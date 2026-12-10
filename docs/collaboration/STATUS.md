@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Official AMQ songlist filter in Play
+
+Source `3a2dc02` is live on Worker `219cc386-fb04-4b56-a564-78ac301d46f2`. Play uses AMQ+ entries that match the official AMQ export by song ID, ANN ID, or unambiguous anime, title and artist. Independent Sheets and published quiz sources remain available. The filter applies to the shared catalogue, song pools, coverage and new link audits. The Play Host Song Library displays the excluded AMQ+ entry count.
+
+The bundled reference `20261207224755-143` matched the direct AMQ export. All 837 tests passed, along with syntax checks, the Wrangler dry run and a full local Worker catalogue build. Production served the new filter after Durable Object rollout. With other source revisions unchanged, the live playable catalogue went from 34,291 to 34,284 recordings. The Play entry point and updated Song Library asset matched the release.
+
 ## Google Sheets export controls and Quiz Practice close icon
 
 Tour Host source `59853b0` is live on `amq-tours-host-production` version `801a93bf-2a77-4e66-90ec-e7f4701c31eb`. Data & Exports includes CSV links and copyable IMPORTDATA formulas for completed tours, player totals, and per-tour statistics. Completed site and archive statistics have copy controls. Site statistics pages load older completed tours by ID when they fall outside the recent list. All 137 Host tests passed. Chromium verified the clipboard on live export and tour pages, and all four deployed portal assets matched the release. The four CSV endpoint checks returned 200 with text/csv.
