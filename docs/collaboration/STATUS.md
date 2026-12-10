@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Centered icon buttons
+
+Source `545962e` is live on Worker `dbb83ae1-a454-4f36-acf8-e58b41c4804b`. The song marketplace and playlist add buttons use centred icons. The shared button treatment also covers the updated close, navigation and playback controls, with centered SVG controls in the Lobby Studio.
+
+All 120 focused tests, syntax checks and the Wrangler dry run passed. Local Chromium checked icon placement from 320 to 2560 pixels, playlist keyboard activation, and dismissal. The live Shop and Play Quiz entry points and seven production assets matched the release. Wrangler reports 100% traffic.
+
 ## Official AMQ filter for Song Library reports
 
 Source `80683cc` is live on Worker `e9ac6235-5637-4fca-a31c-fad2bd5ce62b`. Broken Links reconciles cached failures against the current eligible uploads before reporting or rechecking. Shared uploads keep eligible source labels and prior probe results. Old scan batches are replaced without waiting for completion. Missing Songs, Audio Gaps and Play-only reports rebuild stale coverage from the official reference and accepted sources.
