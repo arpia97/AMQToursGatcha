@@ -118,9 +118,9 @@ export async function compareSongCoverage(reference,batches,master,quizzes,studi
   for await (const [,rows] of batches) for (const row of Object.values(rows)) {
     const amq=[row.amqSongId],ann=[row.annSongId],anime=[row.annId];
     const id=resolve(amq,ann,[],anime,row.title,row.artist);
+    if (!id) continue;
     const record=inventory.addAmqPlus(row,bestMasterRecord(master,[row]),bestMasterRecord(quizzes,[row]));
     add(plusRecords,record,PLUS,id,row,amq,ann,anime);
-    if (!id) continue;
     amqPlus.add(id);
     const file=fileKey(row.audio)?.toLowerCase();
     if (file) media[file]=unique([...idsFor(media[file]),id]);
@@ -158,13 +158,11 @@ export async function compareSongCoverage(reference,batches,master,quizzes,studi
     add(groups,inventory.root(inventory.quiz(quizzes.recordingIds[index])),QUIZ,id,row,amq,ann,anime);
   }
   const extras=[];
-  let plusOnly=0;
   for (const entry of groups.values()) {
     if (entry.ids.size) {
       for (const id of entry.ids) covered.set(id,(covered.get(id)||0)|entry.flags);
     } else {
-      if (entry.sources.has(PLUS)) plusOnly++;
-      extras.push({...entry.details,sources:[QUIZ,SHEETS,PLUS].filter(source=>entry.sources.has(source))});
+      extras.push({...entry.details,sources:[QUIZ,SHEETS].filter(source=>entry.sources.has(source))});
     }
   }
   const notUploaded=new Set(reference.notUploaded), dubOnly=new Set(reference.dubOnly);
@@ -210,12 +208,12 @@ export async function compareSongCoverage(reference,batches,master,quizzes,studi
   const compare=(a,b)=>(a.title||'').localeCompare(b.title||'')||(a.artist||'').localeCompare(b.artist||'')||(a.id||0)-(b.id||0);
   for(const list of [songs,audio,extras])list.sort(compare);
   const counts={officialVersion:reference.version,missing:official.size-amqPlus.size,sheets:sheets.size,
-    remaining:songs.length,eligible:songs.filter(song=>song.eligible).length,plusOnly,noPlayableAudio:audio.length,playOnly:extras.length};
+    remaining:songs.length,eligible:songs.filter(song=>song.eligible).length,plusOnly:0,noPlayableAudio:audio.length,playOnly:extras.length};
   return {counts,songs,audio,extras};
 }
 
 const coverageKey='host-official-coverage-v2';
-const schema=3, chunkSize=200;
+const schema=4, chunkSize=200;
 const pageCache=new WeakMap();
 const chunkKeys={songs:'host-missing-songs-',audio:'host-coverage-audio-',extras:'host-coverage-extra-'};
 const chunkKey=(list,i)=>chunkKeys[list]+i;
@@ -243,7 +241,7 @@ function readRows(core,saved,list) {
 }
 function savedCoverage(core) {
   const saved=core.get(coverageKey);
-  if (!saved) throw Error('Refresh Song Library to compare the official export first.');
+  if (saved?.schema!==schema) throw Error('Refresh Song Library to compare the official export first.');
   return saved;
 }
 export function missingSongList(core) {
@@ -252,7 +250,6 @@ export function missingSongList(core) {
 }
 export function coverageSongPage(core,input) {
   const saved=savedCoverage(core);
-  if (saved.schema!==schema) throw Error('Reopen Song Library to load the updated comparison.');
   const extras=input.list==='extras';
   let cached=pageCache.get(core);
   if (cached?.key!==saved.key) {
@@ -283,7 +280,7 @@ export function coverageSongPage(core,input) {
 export async function libraryCoverage(play,source,readSnapshot) {
   const referenceKey=source.revision||source.version;
   const core=play.core, master=await play.sheetSource(), manifest=await core.active(), quizzes=play.quizzes;
-  const key=JSON.stringify([referenceKey,manifest.version,master.version,play.quizVersion,OFFICIAL_AMQ_POOL]);
+  const key=JSON.stringify([referenceKey,manifest.version,master.version,play.quizVersion,OFFICIAL_AMQ_POOL,schema]);
   if (play.comparing?.key === key) return play.comparing.result;
   const saved=core.get(coverageKey);
   if (saved?.schema===schema && saved.key===key) return {...saved.counts,listVersion:key};
@@ -292,8 +289,7 @@ export async function libraryCoverage(play,source,readSnapshot) {
       readOfficialReference(core,source,readSnapshot),
       play.studioInfo().catch(()=>null),
     ]);
-    const batches=officialAmqShards(libraryShards(core,manifest,manifest.shards),ref);
-    const report=await compareSongCoverage(ref,batches,master,quizzes,metadata?.songs);
+    const report=await compareSongCoverage(ref,libraryShards(core,manifest,manifest.shards),master,quizzes,metadata?.songs);
     if (play.comparing?.key===key) saveCoverage(core,key,report);
     return {...report.counts,listVersion:key};
   })();

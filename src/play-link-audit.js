@@ -3,9 +3,10 @@ import {officialAmqShards} from './official-song-coverage.js';
 import {sheetRecording} from './master-song-answers.js';
 import {playAudioSource,playableMirror} from './play-media.js';
 
-const jobKey='play-link-scan';
+const jobKey='play-link-scan', scanSchema=2;
 const chunkSize=120, batchSize=6;
 const chunkKey=index=>'play-link-batch-'+index;
+const audioFile=audio=>audio.slice(audio.lastIndexOf('/')+1);
 
 // Work from the registered sources, including uploads already excluded from draws.
 export async function auditInventory(play) {
@@ -13,7 +14,7 @@ export async function auditInventory(play) {
   function add(row,source) {
     const audio=playAudioSource(row?.audio);
     if (!audio) return;
-    const file=audio.slice(audio.lastIndexOf('/')+1);
+    const file=audioFile(audio);
     const entry=uploads.get(file) || {audio,title:'',artist:'',anime:'',sources:[],amqId:null};
     entry.title ||= row.title || '';
     entry.artist ||= row.artist || '';
@@ -40,17 +41,35 @@ export class PlayLinkAudit {
     this.probe=probe;
     core.db.run('CREATE TABLE IF NOT EXISTS play_link_failures(file TEXT PRIMARY KEY, data TEXT NOT NULL, scan TEXT NOT NULL)');
   }
-  async start(inventory, version=this.core.get(jobKey)?.version) {
-    if (this.core.get(jobKey)?.running) return;
-    this.starting ??= this.prepare(inventory,version).finally(()=>{this.starting=null;});
+  needsScopeUpdate(version) {
+    const job=this.core.get(jobKey);
+    return job?.schema!==scanSchema || (version!==undefined && job.version!==version);
+  }
+  async start(inventory, version=this.core.get(jobKey)?.version, force=true) {
+    if (this.starting) {
+      await this.starting;
+      return this.start(inventory,version,false);
+    }
+    if (!this.needsScopeUpdate(version) && (!force || this.core.get(jobKey)?.running)) return;
+    this.starting=this.prepare(inventory,version).finally(()=>{this.starting=null;});
     await this.starting;
   }
   async prepare(inventory,version) {
     const songs=await inventory(), now=this.core.now();
+    const byFile=new Map(songs.map(song=>[audioFile(song.audio),song]));
     this.core.db.tx(()=>{
+      for (const row of this.core.db.all('SELECT file,data FROM play_link_failures')) {
+        const current=byFile.get(row.file);
+        if (!current) {
+          this.core.db.run('DELETE FROM play_link_failures WHERE file=?',row.file);
+          continue;
+        }
+        const updated=JSON.stringify({...JSON.parse(row.data),...current});
+        if (updated!==row.data) this.core.db.run('UPDATE play_link_failures SET data=? WHERE file=?',updated,row.file);
+      }
+      this.core.db.run("DELETE FROM library_meta WHERE key GLOB 'play-link-batch-[0-9]*'");
       for (let i=0;i<songs.length;i+=chunkSize) this.core.set(chunkKey(i/chunkSize),songs.slice(i,i+chunkSize));
-      if (!songs.length) this.core.db.run('DELETE FROM play_link_failures');
-      this.core.set(jobKey,{id:crypto.randomUUID(),version,total:songs.length,checked:0,started:now,
+      this.core.set(jobKey,{id:crypto.randomUUID(),version,schema:scanSchema,total:songs.length,checked:0,started:now,
         running:!!songs.length,completed:songs.length?null:now,next:now});
     });
   }
@@ -77,7 +96,7 @@ export class PlayLinkAudit {
   }
   async step() {
     const job=this.core.get(jobKey);
-    if (!job?.running || job.next>this.core.now()) return;
+    if (!job?.running || job.schema!==scanSchema || job.next>this.core.now()) return;
     const chunk=Math.floor(job.checked/chunkSize), offset=job.checked%chunkSize;
     const songs=this.core.get(chunkKey(chunk)).slice(offset,offset+batchSize);
     const results=await Promise.all(songs.map(song=>this.inspect(song)));
@@ -85,7 +104,7 @@ export class PlayLinkAudit {
       const latest=this.core.get(jobKey);
       if (latest.id!==job.id || latest.checked!==job.checked) return;
       for (const [i,entry] of results.entries()) {
-        const file=songs[i].audio.split('/').pop();
+        const file=audioFile(songs[i].audio);
         if (entry) this.core.db.run('INSERT OR REPLACE INTO play_link_failures VALUES(?,?,?)',file,JSON.stringify(entry),job.id);
         else this.core.db.run('DELETE FROM play_link_failures WHERE file=?',file);
       }

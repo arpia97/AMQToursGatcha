@@ -1,5 +1,5 @@
 import {coveragePanel,mountCoverageList} from './play-coverage-ui.js?v=coverage-filters';
-import {linkAuditPanel,mountLinkAudit} from './play-link-audit-ui.js?v=coverage-layout';
+import {linkAuditPanel,mountLinkAudit} from './play-link-audit-ui.js?v=official-reports';
 const sources = [
   ['quiz','Published Quizzes','Quiz','Checks for newly published and updated quizzes.'],
   ['sheets','Google Sheets','Sheets','Refreshes weekly on Sundays at 04:12 UTC.'],
@@ -87,6 +87,7 @@ export function mountPlayLibrary(root, host) {
         field.textContent=counts.coverage?.[field.dataset.coverage]?.toLocaleString()??'—';
       }
       for(const list of lists)list.sync(counts.coverage);
+      linkAudit.sync(counts.coverage?.listVersion);
       root.querySelector('[data-official-export]').textContent=counts.coverage
         ? 'AMQ export '+counts.coverage.officialVersion+(counts.coverage.checkedAt?' · Last checked '+date(counts.coverage.checkedAt):'')
           +(counts.coverage.source==='mirror'?' · Copy verified against AMQ '+date(counts.coverage.sourceCheckedAt):'')

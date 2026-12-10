@@ -308,6 +308,18 @@ test('multiplayer Workers authenticate sockets, form all formats, preload, score
   const host=await connect(0),visitor=await connect(1);
   assert.equal((await mf.dispatchFetch(base+'/api/host/play-sheet',{headers:{Cookie:cookies[0]}})).status,401);
   const inventoryURL=base+'/api/host/play-library';
+  await mf.dispatchFetch(base+'/api/__legacy-song-reports');
+  const hostReport=body=>mf.dispatchFetch(inventoryURL,{method:'POST',
+    headers:{Authorization:'Bearer local-only-test-host-token-123456789','Content-Type':'application/json'},body:JSON.stringify(body)});
+  const freshMissing=await (await hostReport({view:'missing-songs'})).json();
+  assert.notEqual(freshMissing.version,'legacy');
+  assert.ok(freshMissing.songs.every(song=>song.id!==999999));
+  const freshExtras=await (await hostReport({view:'coverage-songs',list:'extras'})).json();
+  assert.ok(freshExtras.songs.every(song=>!song.sources.includes('AMQ+')));
+  const freshFailures=await (await hostReport({view:'broken-links',action:'report'})).json();
+  assert.notEqual(freshFailures.job.id,'legacy');
+  assert.deepEqual(freshFailures.songs.map(song=>song.amqId),[1001]);
+  assert.equal(freshFailures.count,1);
   assert.equal((await mf.dispatchFetch(inventoryURL,{headers:{Cookie:cookies[0]}})).status,401);
   const inventoryResponse=await mf.dispatchFetch(inventoryURL,{headers:{Authorization:'Bearer local-only-test-host-token-123456789'}});
   assert.equal(inventoryResponse.status,200);

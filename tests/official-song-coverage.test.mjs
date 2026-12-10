@@ -17,6 +17,7 @@ test('report separates missing recordings, video-only and metadata-only entries,
   const plus=[[0,[{amqSongId:1,audio:mp3('one')},
     {amqSongId:99,annSongId:100,title:'Early release',audio:mp3('early'),titles:['Future anime']},
     {amqSongId:99,annSongId:101,title:'Early release',audio:mp3('early')},
+    {amqSongId:98,annSongId:98,title:'AMQ+ exclusive',audio:mp3('exclusive')},
     compactLibrarySong({annSongId:44,songName:'Video song',HQ:'big.webm'}),
   ]]];
   const master={records:[[0,'Show'],[0,'Show'],[0,'Future anime']],recordings:[
@@ -33,9 +34,9 @@ test('report separates missing recordings, video-only and metadata-only entries,
   assert.ok(songs.find(row=>row.id===7).names.includes('English title'));
   assert.deepEqual(audio.map(row=>[row.id,row.reason,row.category]),[[3,'no-mp3',''],[4,'video-only','Instrumental']]);
   assert.deepEqual(extras.map(row=>[row.title,row.sources]),[
-    ['Early release',['Published Quizzes','Google Sheets','AMQ+']],['Quiz exclusive',['Published Quizzes']]
+    ['Early release',['Published Quizzes','Google Sheets']],['Quiz exclusive',['Published Quizzes']]
   ]);
-  assert.deepEqual(counts,{officialVersion:'example',missing:6,sheets:2,remaining:3,eligible:1,plusOnly:1,noPlayableAudio:2,playOnly:2});
+  assert.deepEqual(counts,{officialVersion:'example',missing:6,sheets:2,remaining:3,eligible:1,plusOnly:0,noPlayableAudio:2,playOnly:2});
 });
 
 test('host refresh publishes the new reference once and retains it after failed or conditional requests',async()=>{

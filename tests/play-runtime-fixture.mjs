@@ -11,7 +11,19 @@ export async function playRuntimeFixture({groups=false,media,beforeAudio,songCou
     import {PlayMatch as OriginalMatch} from './src/play-match.js';
     export {QuizSession} from './src/worker.js';
     import {QuizLibrary as OriginalLibrary} from './src/quiz-library-actor.js';
-    export class QuizLibrary extends OriginalLibrary {}
+    export class QuizLibrary extends OriginalLibrary {
+      seedLegacyReports(){
+        this.linkAudit();
+        const failure=(title,amqId)=>({title,amqId,audio:'https://eudist.animemusicquiz.com/'+title+'.mp3',sources:['AMQ+'],reason:'Previous failure',checkedAt:1});
+        const failures=[failure('local-1',1001),failure('excluded',999999)];
+        for(const row of failures)this.core.db.run('INSERT INTO play_link_failures VALUES(?,?,?)',row.title+'.mp3',JSON.stringify(row),'legacy');
+        this.core.set('play-link-scan',{id:'legacy',version:'legacy',running:true,checked:0,total:2,next:Date.now()});
+        this.core.set('play-link-batch-0',failures);
+        this.core.set('host-official-coverage-v2',{schema:3,key:'legacy',chunks:1,reportChunks:{extras:1},counts:{remaining:1}});
+        this.core.set('host-missing-songs-0',[{id:999999,title:'Old unofficial gap',reason:'not-imported'}]);
+        this.core.set('host-coverage-extra-0',[{id:999999,title:'Old unofficial extra',sources:['AMQ+']}]);
+      }
+    }
     import {PlayQueue as OriginalQueue} from './src/play-queue.js';
     export class PlayQueue extends OriginalQueue{
       async ageReview(id){this.ctx.storage.sql.exec('UPDATE match_reviews SET created=? WHERE id=?',Date.now()-60*86400000,id);await this.alarm();}
@@ -66,6 +78,10 @@ export async function playRuntimeFixture({groups=false,media,beforeAudio,songCou
     export default {async fetch(request,env,ctx){
       const url=new URL(request.url);
       if(url.pathname==='/api/__age-queue'){await env.PLAY_QUEUE.getByName('play-queues-v1').ageQueue(url.searchParams.get('format'),url.searchParams.get('pool'),Number(url.searchParams.get('ms')));return Response.json({ok:true});}
+      if(url.pathname==='/api/__legacy-song-reports'){
+        await env.QUIZ_LIBRARY.getByName('quiz-song-library-v1').seedLegacyReports();
+        return Response.json({ok:true});
+      }
       if(url.pathname==='/api/__slow-setup')return Response.json(await env.PLAY_MATCHES.getByName('slow-test').fixtureSetupTimeout());
       if(url.pathname==='/api/__stall-last-reveal'){await env.PLAY_MATCHES.getByName(url.searchParams.get('match')).stallLastReveal();return Response.json({ok:true});}
       if(url.pathname==='/api/__advance'){await env.PLAY_MATCHES.getByName(url.searchParams.get('match')).forcePhase(url.searchParams.has('timeout'));return Response.json({ok:true});}

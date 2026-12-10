@@ -20,7 +20,7 @@ export function mountLinkAudit(root,host){
   const panel=root.querySelector('[data-link-audit]'), search=panel.querySelector('input');
   const scan=panel.querySelector('[data-scan]'), status=panel.querySelector('[role=status]');
   const table=panel.querySelector('.missing-table-wrap'), pages=panel.querySelector('[data-audit-pages]');
-  let visible=false, page=1, timer, revision=0, busy=false;
+  let visible=false, page=1, timer, revision=0, busy=false, scope;
   function draw(report){
     const {job,count,songs}=report;
     page=report.page;
@@ -74,5 +74,12 @@ export function mountLinkAudit(root,host){
     else if(button.dataset.auditPage){page=Number(button.dataset.auditPage);void load();}
   };
   search.oninput=()=>{page=1;clearTimeout(timer);timer=setTimeout(()=>void load(),250);};
-  return {setVisible(value){visible=value;revision++;busy=false;clearTimeout(timer);if(value&&panel.open)void load();}};
+  return {
+    sync(version){
+      if(scope===version)return;
+      scope=version;page=1;table.hidden=true;pages.replaceChildren();
+      void load();
+    },
+    setVisible(value){visible=value;revision++;busy=false;clearTimeout(timer);if(value&&panel.open)void load();},
+  };
 }

@@ -54,11 +54,14 @@ export class PlayLibrary {
     }
     this.nextCheck=Date.now()+60000;
   }
-  async load(progress,{refreshQuizzes=false,refreshSheet=false}={}) {
-    if(refreshQuizzes||refreshSheet||Date.now()>=this.nextCheck){
+  async prepareSources(force=false) {
+    if(force||Date.now()>=this.nextCheck){
       this.refreshing??=this.refreshQuizzes().finally(()=>{this.refreshing=null;});
       await this.refreshing;
     }
+  }
+  async load(progress,{refreshQuizzes=false,refreshSheet=false}={}) {
+    await this.prepareSources(refreshQuizzes||refreshSheet);
     const manifest=await this.core.active();
     const master=await this.sheetSource(refreshSheet);
     const registrations=this.answerSource();
