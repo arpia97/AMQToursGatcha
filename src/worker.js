@@ -1968,6 +1968,11 @@ export class Game extends DurableObject {
       });
     }
     if (path === "trades" && !post) {
+      if(url.searchParams.get("view")==="seller-wishlist"){
+        if(!session)fail("Sign in to build a trade offer.",401);
+        this.bursts.take("read:" + session.player, 60, 5);
+        return json({cards:e.economy.trades.sellerWishlist(session.player,integer(Number(url.searchParams.get("listing")),1))});
+      }
       this.bursts.take("read:" + (session?.player || ip), 60, 5);
       return json(
         e.economy.trades.page(session?.player, {

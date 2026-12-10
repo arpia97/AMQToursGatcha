@@ -7,8 +7,8 @@ import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=song-length';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-length';
-import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-length';
-import {mountCreditMine} from './credit-mine-ui.js?v=copy-shifts';
+import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=listings-sort';
+import {mountCreditMine} from './credit-mine-ui.js?v=yield-sort';
 import {createMusicUI} from './music-ui.js?v=repeat-one';
 import {installSongPreviews} from './song-tiles.js?v=song-length';
 import { applyMarketNotice } from "./market-notice-link.js";
@@ -59,7 +59,7 @@ import { createTitleOrderEditor } from "./title-order.js?v=title-visibility";
 import { loadOnce, loadStylesheet } from "./route-resources.js";
 import { loadQuizTitleDisplay, quizAnimeTitle } from "./quiz-title-display.js";
 import { pageErrorHTML } from "./page-error.js";
-import { createTradesUI } from "./trades-ui.js?v=song-length";
+import { createTradesUI } from "./trades-ui.js?v=picker-search";
 import { createShowcaseEditor } from "./showcase-order.js?v=compact-showcase";
 import {
   createWishlistEditor,
@@ -105,10 +105,10 @@ import { applyAlchemyPatch } from "./alchemy-rules.js";
 import { listingModalHTML } from "./listing-form.js";
 import { createPackDialog } from "./pack-dialog.js";
 import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from "./pack-reveal.js?v=list-first";
-import { createFeatures } from "./features.js?v=showcase-collection";
+import { createFeatures } from "./features.js?v=listings-sort";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
-import { installNotificationSound } from "./notification-sound.js?v=mute";
-import { createInbox, settingTabs, inboxSettings } from "./inbox-ui.js";
+import { installNotificationSound } from "./notification-sound.js?v=volume";
+import { createInbox, settingTabs, inboxSettings } from "./inbox-ui.js?v=volume";
 import { noticePanel } from "./player-notices.js?v=market-notice-links";
 import { applyGameState } from "./game-state.js";
 import { auctionRefreshIds, applyAuctionRefresh, syncBidForm } from "./auction-live.js";
@@ -741,6 +741,7 @@ function ownedCardActions(c, item, copy) {
   const target = !copy || variant === (currentTarget?.copy || "card") ||
     (copy.lastSpare && currentTarget?.copy === "new") ? currentTarget : null;
   const cost = target && enhancementCost(target.level);
+  const shownCost = target ? cost : copy && enhancementCost(copy.level);
   const next = target && levelLabel(target.level + 1);
   const copies = item.enhancedCopies || [];
   const maxCount = Number(item.level === MAX_CARD_LEVEL) + copies.filter(copy => copy.level === MAX_CARD_LEVEL).length;
@@ -749,7 +750,7 @@ function ownedCardActions(c, item, copy) {
   const info = copy?.owned > 1 ? `Copy ${copy.position} of ${copy.owned}` : [maxCount ? `${maxCount} MAX` : '',copyInfo].filter(Boolean).join(' · ');
   const label = !target ? ((copy?.level ?? item.level) === MAX_CARD_LEVEL ? 'MAX' : 'Enhance') : (target.copy ? 'Enhance copy ' + target.number : 'Enhance') + ' → ' + next;
   const showcased = state.showcase?.includes(c.id) ?? false;
-  return `<div class="card-copy-info"><span>${target?.available ?? (item.copies-1)} Extra Copies</span><span>${info || (cost ? cost + " to Enhance" : "")}</span></div>
+  return `<div class="card-copy-info"><span>${target?.available ?? (item.copies-1)} Extra Copies</span><span>${[info,shownCost ? shownCost+(shownCost===1?" copy":" copies")+" to Enhance" : ""].filter(Boolean).join(" · ")}</span></div>
     <div class="card-action-grid owned-card-grid">
       <button class="bid-button" data-action="enhance" data-id="${id}" data-level="${target?.level ?? item.level}" ${target?.copy ? `data-copy="${escape(target.copy)}"` : ""} ${canEnhance ? "" : "disabled"}>${label}</button>
       ${primary ? `<button class="text-button" data-action="set-avatar" data-id="${id}" aria-pressed="${state.me?.avatar_card === c.id}">Profile Pic</button>
@@ -811,7 +812,7 @@ const workingTitlePopovers = installDetailPopovers(document);
 let quizUI, arcadePage;
 const quizPlaying = () => page() === "quiz" && quizUI?.active();
 const loadQuizUI = loadOnce(async () => {
-  const { createQuizUI } = await import("./quiz-ui.js?v=practice-1");
+  const { createQuizUI } = await import("./quiz-ui.js?v=picker-search");
   return quizUI = createQuizUI({
     gachaLayout: true,
     api,
@@ -1177,12 +1178,26 @@ document.addEventListener("input", (event) => {
   input.focus();
   input.setSelectionRange(position, position);
 });
-document.addEventListener("change", (event) => {
+document.addEventListener("change", async (event) => {
   if (busy) return;
   if (event.target.id === "trade-offer-credits") {
     tradesUI.setCredits?.(event.target.value);
     const btn = document.querySelector("#trade-card-form button[type='submit']");
     if (btn && tradesUI.submitLabel) btn.textContent = tradesUI.submitLabel();
+    return;
+  }
+  if (event.target.id === "trade-picker-seller-wishlist") {
+    const input=event.target;
+    input.disabled=true;
+    try{
+      if(input.checked)await tradesUI.loadSellerWishlist(api);
+      if(!input.isConnected)return;
+      tradesUI.filter("sellerWishlistOnly",input.checked);
+      await refreshTradePicker();
+      document.getElementById(input.id)?.focus({preventScroll:true});
+    }catch(error){
+      if(input.isConnected){input.checked=false;toast(error.message,true);}
+    }finally{input.disabled=false;}
     return;
   }
   if (event.target.id === "trade-picker-kind") {
@@ -4928,6 +4943,12 @@ document.addEventListener("change", async (ev) => {
       id,
       id === state.me.avatar_card ? state.me.avatar_crop : null,
     );
+  }
+  if(ev.target.id==="my-listings-sort"){
+    ui.myListingsSort=ev.target.value;
+    render();
+    document.getElementById("my-listings-sort")?.focus({preventScroll:true});
+    return;
   }
   if (["market-sort", "market-wishlist-only", "market-rarity"].includes(ev.target.id)) {
     if (ev.target.id === "market-rarity") ui.marketRarity = ev.target.value;

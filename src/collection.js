@@ -1,4 +1,5 @@
 import {songSeries} from './anime-completion.js';
+import { titleSearchMatcher } from "../public/search.js";
 import { searchSql } from "./search.js";
 import { MAX_PINNED_ANIME } from "../public/site-defaults.js";
 import { integer, text, fail } from "./engine.js";
@@ -296,6 +297,22 @@ export class AnimeCollection {
       ...search.args,
       ...search.args,q,q,
     );
+    if(rows.length<20){
+      const seen=new Set(rows.map(row=>row.series_key));
+      const matches=titleSearchMatcher(q);
+      const keys=[];
+      for(const row of this.e.all(`SELECT DISTINCT series_key,romaji,english FROM (${animeLinks("1")}) ORDER BY romaji`)){
+        if(seen.has(row.series_key)||(!matches(row.romaji)&&!matches(row.english)))continue;
+        seen.add(row.series_key);
+        keys.push(row.series_key);
+        if(rows.length+keys.length===20)break;
+      }
+      if(keys.length){
+        const selected=JSON.stringify(keys);
+        rows.push(...this.e.all(`SELECT series_key,min(romaji) AS series_romaji,max(english) AS series_english,count(*) AS total
+          FROM (${animeLinks("s.series_key IN (SELECT value FROM json_each(?))")}) GROUP BY series_key ORDER BY series_romaji`,selected,selected));
+      }
+    }
     return {
       series: player
         ? rows.map((c) => this.progress(player, c.series_key))

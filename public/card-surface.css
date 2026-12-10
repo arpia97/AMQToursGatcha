@@ -193,6 +193,7 @@
 }
 .card-copy-info {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px;
   color: #d2d5df;

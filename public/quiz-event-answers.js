@@ -17,7 +17,7 @@ export function createEventAnswers({root,escape,submit,onState}) {
     close();
     const failed=()=>{close();error='Could not load the Play answer lists.';onState();};
     try {
-      worker=new Worker(new URL('./play-answer-worker.js?v=event-extras',import.meta.url),{type:'module'});
+      worker=new Worker(new URL('./play-answer-worker.js?v=punctuation',import.meta.url),{type:'module'});
       worker.onerror=failed;
       worker.onmessage=({data})=>{
         if(data.type==='ready'){ready=true;onState();}

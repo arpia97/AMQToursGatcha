@@ -127,7 +127,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
   function startWorker(){
     answerListStatus='Loading answer lists…';
     worker?.terminate();searchReady=false;searchError='';
-    worker=new Worker(new URL('./play-answer-worker.js',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./play-answer-worker.js?v=punctuation',import.meta.url),{type:'module'});
     worker.onmessage=({data})=>{if(!active)return;if(data.type==='progress'){
       answerListStatus=data.label;
       const status=root.querySelector('.sa-status');

@@ -1,4 +1,5 @@
-import {quizAnswerOptions} from './quiz-autocomplete.js';
+import {quizAnswerOptions} from './quiz-autocomplete.js?v=punctuation';
+import {titleSearchKey} from './search.js';
 import {relevantAnswers} from './answer-relevance.js';
 export const searchKey=value=>String(value||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[’'`]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 export function answerSearchIndex(catalog) {
@@ -6,7 +7,7 @@ export function answerSearchIndex(catalog) {
   for (const kind of ['artist', 'song']) {
     index[kind] = [...new Set(catalog[kind] || [])].map(value => {
       const key = searchKey(value);
-      return {value, key, words: key.split(/\s+/)};
+      return {value, key, compact:titleSearchKey(value), words: key.split(/\s+/)};
     }).sort((a,b) => a.value.length-b.value.length || a.value.localeCompare(b.value));
   }
   return index;
@@ -29,6 +30,13 @@ export function searchAnswers(index,kind,query,limit,session){
   const key=searchKey(raw);
   if(!key)return rows.filter(row=>row.value.includes(raw)).slice(0,limit).map(row=>row.value);
   const results=relevantAnswers(rows,key,limit);
+  if(kind==='song' && results.length<limit){
+    const needle=titleSearchKey(raw),seen=new Set(results);
+    for(const row of rows){
+      if(needle && !seen.has(row.value) && row.compact.includes(needle))results.push(row.value);
+      if(results.length===limit)break;
+    }
+  }
   if(results.length||key.length<4||key.includes(' '))return results;
   for(const row of rows){
     if(row.words.some(word=>nearWord(word,key)))results.push(row.value);

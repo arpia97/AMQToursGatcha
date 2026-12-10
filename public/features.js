@@ -8,7 +8,7 @@ import { cardSurface } from "./card-surface.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
 
 import { roleBadge } from "./role-label.js";
-import { createShopUI } from "./shop-ui.js?v=flash-song-grid";
+import { createShopUI } from "./shop-ui.js?v=listings-sort";
 export function createFeatures(h, ui) {
   const {
     escape: e,

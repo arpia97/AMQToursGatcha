@@ -1,3 +1,4 @@
+import {titleSearchMatcher} from './search.js';
 import {createRandomSource,shuffleRandom} from './random.js';
 
 export const practiceDefaults={count:20,seconds:20,infinite:false,repeats:false,sample:'random',start:0,continueAudio:false,suddenDeath:false,competitive:false};
@@ -34,11 +35,9 @@ export function selectedPool(pools) {
   }
   return [...rows.values()];
 }
-const fold=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().trim();
 export function filterPracticeSongs(songs,filters){
-  const [title,anime,artist]=['title','anime','artist'].map(k=>fold(filters[k]));
-  return songs.filter(s=>(!title||fold(s.title).includes(title))&&
-    (!anime||s.answers.some(a=>fold(a).includes(anime)))&&(!artist||fold(s.artist).includes(artist))&&
+  const [title,anime,artist]=['title','anime','artist'].map(k=>titleSearchMatcher(filters[k]));
+  return songs.filter(s=>title(s.title)&&(!filters.anime||s.answers.some(anime))&&artist(s.artist)&&
     (!filters.type||s.types.has(filters.type)));
 }
 export function practiceType(value){

@@ -37,6 +37,7 @@ test('AMQ anime suggestions support contiguous text, sound marks, punctuation an
   assert.deepEqual(amqAnimeOptions(titles,'tokyo esp'),['Tōkyō★ESP']);
   assert.deepEqual(amqAnimeOptions(titles,'kuns revenge'),["Masamune-kun's Revenge R"]);
   assert.deepEqual(amqAnimeOptions(titles,'shna'),[]);
+  assert.deepEqual(amqAnimeOptions(titles,'tōkyō@esp'),['Tōkyō★ESP']);
   assert.deepEqual(amqAnimeOptions(titles,'m',1),['Tokyo Mew Mew']);
   assert.deepEqual(amqAnimeOptions(Array.from({length:30},(_,i)=>'AB '+i),'a').length,25);
 });

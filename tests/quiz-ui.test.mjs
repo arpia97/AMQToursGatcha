@@ -414,7 +414,7 @@ test("title suggestions put shorter matching titles first and normalize accents 
   assert.deepEqual(quizAnswerOptions(revenge,"enge r",1),["Masamune-kun's Revenge R"]);
   assert.deepEqual(quizAnswerOptions(revenge,"revenge",1),["Masamune-kun's Revenge"]);
   assert.deepEqual(quizAnswerOptions(["Kokoro","Oh My Kokoro","Kokoro!!"],"kororo"),["Kokoro","Kokoro!!","Oh My Kokoro"]);
-  assert.deepEqual(quizAnswerOptions(["One Piece!","One Piece!!"],"!!one"),["One Piece!!"]);
+  assert.deepEqual(quizAnswerOptions(["One Piece!","One Piece!!"],"!!one"),["One Piece!!","One Piece!"]);
   assert.deepEqual(quizAnswerOptions(["Kiss×sis","Kiss"],"kissx"),["Kiss×sis"]);
   const bank=["Iwami, Manaka Long Alias","Manaka Iwami"];
   assert.deepEqual(quizAnswerOptions(bank,"iwami manaka"),["Iwami, Manaka Long Alias","Manaka Iwami"]);

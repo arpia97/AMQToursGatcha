@@ -4,12 +4,21 @@ import {findEnhancedCopy} from './enhanced-copies.js';
 import {transferCardState} from './transfer-card-state.js';
 import { pruneFavorite } from "./card-ownership.js";
 import { fail, integer, text } from "./engine.js";
-import { cardMatcher } from "../public/search.js";
+import {matchesSong} from "../public/song-filters.js";
+import { cardMatcher, titleSearchMatcher } from "../public/search.js";
 import { cardComparator } from "../public/card-display.js";
 import { RARITIES } from "../public/card-values.js";
 
 // Listings escrow one copy; offers escrow a bundle. All changes share one transaction.
 export class Trades {
+  sellerWishlist(player,id) {
+    this.e.assertAccountUnlocked(player);
+    const listing=this.e.one("SELECT seller FROM trade_listings WHERE id=? AND status='open'",id);
+    if(!listing || listing.seller===player) fail("Choose another player's open listing.",404);
+    return this.e.all(`SELECT w.card FROM card_wishlist w
+      JOIN inventory i ON i.player=? AND i.card=w.card AND i.copies>0
+      WHERE w.player=?`,player,listing.seller).map(row=>row.card);
+  }
   constructor(e) {
     this.e = e;
     for (const sql of SCHEMA.split(";").filter((s) => s.trim())) e.run(sql);
@@ -509,8 +518,15 @@ export class Trades {
       .trim()
       .slice(0, 100);
     if(songs&&query){
-      where+=" AND (instr(lower(l.song_info),lower(?))>0 OR instr(lower(coalesce(p.display_name,p.name,l.seller)),lower(?))>0 OR EXISTS (SELECT 1 FROM json_each(l.song_info,'$.anime') a WHERE json_extract(a.value,'$.mal') IN (SELECT value FROM json_each(?))))";
-      args.push(query,query,JSON.stringify(matchingAnimeIds(query)));
+      const animeIds=new Set(matchingAnimeIds(query,strict)),matches=titleSearchMatcher(query,strict);
+      const filters={q:query,exact:strict};
+      const ids=this.e.all(`SELECT l.id,l.song_info,coalesce(p.display_name,p.name,l.seller) AS seller_name
+        FROM trade_listings l LEFT JOIN players p ON p.id=l.seller WHERE ${where}`,...args).filter(row=>{
+        const song=JSON.parse(row.song_info);
+        return matches(row.seller_name)||matchesSong(song,filters)||song.anime?.some(a=>animeIds.has(a.mal));
+      }).map(row=>row.id);
+      where+=" AND l.id IN (SELECT value FROM json_each(?))";
+      args.push(JSON.stringify(ids));
     }
     const select = `SELECT l.*,COALESCE(p.display_name,p.name,l.seller) seller_name,(SELECT count(*) FROM trade_offers o WHERE o.listing=l.id AND o.status='open') offer_count FROM trade_listings l LEFT JOIN players p ON p.id=l.seller WHERE ${where}`;
     const hasFilter =

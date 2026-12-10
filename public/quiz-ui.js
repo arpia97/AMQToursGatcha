@@ -1,5 +1,5 @@
 import {openPracticeSetup} from './quiz-practice-setup.js';
-import {createPracticePlayer} from './quiz-practice-player.js';
+import {createPracticePlayer} from './quiz-practice-player.js?v=punctuation';
 import {practiceType} from './quiz-practice-rules.js';
 import {setSongVolume} from './song-normalization.js';
 import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
@@ -8,7 +8,7 @@ import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=playable-years';
 import {songLength} from './song-length.js';
 import {imageControl, tableImageData, copySongImage} from './song-list-image.js';
 import {createEventQuiz} from './quiz-event-ui.js?v=practice-1';
-import {amqAnimeOptions,autolockAnswer,answerSearchControls,answerAutolock,saveAnswerAutolock,fuzzyAnimeSearch,saveFuzzyAnimeSearch} from './amq-anime-search.js';
+import {amqAnimeOptions,autolockAnswer,answerSearchControls,answerAutolock,saveAnswerAutolock,fuzzyAnimeSearch,saveFuzzyAnimeSearch} from './amq-anime-search.js?v=punctuation';
 import {songLoadingBar,updateSongLoadingBar} from './song-loading.js';
 import {songProgressTrigger} from './detail-popover.js';
 import { routeHref } from "./site-navigation.js";
@@ -21,7 +21,7 @@ import {
 } from "./quiz-audio-cache.js?v=quiz-pool-ids";
 import { quizAchievementTime, quizDuration } from "./quiz-time.js?v=achievement-date";
 import { YEAR_QUIZ_LENGTH, quizRarity, QUIZ_SONG_MS, QUIZ_CATEGORIES, SONG_TYPE_QUIZZES, quizCategoryLabel } from "./quiz-rules.js";
-import { quizAnswerOptions } from "./quiz-autocomplete.js";
+import { quizAnswerOptions } from "./quiz-autocomplete.js?v=punctuation";
 import { rarityClass } from "./card-display.js";
 import {
   DEFAULT_QUIZ_HOTKEYS,

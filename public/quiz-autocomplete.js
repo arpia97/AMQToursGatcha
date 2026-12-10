@@ -1,5 +1,6 @@
 // Anime dropdown rules adapted from Juvian's AMQ Autocomplete Improvement 1.41 (MIT).
 import {cleanAnimeTitle, animeSymbols} from './anime-search-characters.js';
+import {titleSearchKey} from './search.js';
 import {similarTitles} from './anime-search-typos.js';
 
 const banks = new WeakMap();
@@ -16,7 +17,7 @@ function indexFor(titles) {
   for (const [order, title] of ordered.entries()) {
     const key = cleanAnimeTitle(title);
     const symbols = animeSymbols(title);
-    const row = {title, key, symbols, words: key.split(' '), order};
+    const row = {title, key, symbols, searchKey:titleSearchKey(title), words: key.split(' '), order};
     if (!byKey.has(key)) byKey.set(key, []);
     byKey.get(key).push(row);
     const identity = JSON.stringify([key, symbols]);
@@ -134,6 +135,14 @@ export function quizAnswerOptions(titles, query, limit = 25, session) {
   partial.push(...newPartial.slice(0, limit - found.length - phrases.length - partial.length));
   const byDisplayOrder = (a, b) => a.order - b.order;
   found.push(...phrases.sort(byDisplayOrder), ...partial.sort(byDisplayOrder));
+  const compact=titleSearchKey(raw);
+  if(compact && found.length<limit){
+    const seen=new Set(found);
+    for(const row of bank.rows){
+      if(!seen.has(row) && row.searchKey.includes(compact))found.push(row);
+      if(found.length===limit)break;
+    }
+  }
   const rows = session ? found.slice() : undefined;
   if (!found.length && key) {
     for (const match of similarTitles(bank, key)) {

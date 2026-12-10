@@ -458,6 +458,8 @@ test('song marketplace filters and sorts before paging, scopes flags to the view
   assert.equal(read('',3).maxPage,3);
   assert.equal(read('order=price-low',2).rows[0].price,121);
   assert.equal(read('q=show+2&exact=1&type=ED').total,1);
+  assert.equal(read('q=show%E2%98%852&exact=1&type=ED').total,1);
+  assert.equal(songListingPage(e,'p','listings',1,new URLSearchParams('order=oldest')).rows[0].title,'Track 1');
   assert.equal(read('favorite=1&protected=1&ownership=owned').rows[0].title,'Track 2');
   assert.equal(read('ownership=missing&hideProtected=1').total,40);
   assert.equal(read('wishlist=1').rows[0].title,'Track 3');

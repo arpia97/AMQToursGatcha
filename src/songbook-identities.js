@@ -1,3 +1,4 @@
+import {titleSearchMatcher} from '../public/search.js';
 import titles from './song-anime-labels.json' with {type:'json'};
 import shared from './songbook-shared-recordings.json' with {type:'json'};
 let aliasIds,names,displayNames;
@@ -21,8 +22,8 @@ function animeNames(){
   return names;
 }
 export function matchingAnimeIds(q,exact=false){
-  const needle=q.toLowerCase(),ids=[];
-  for(const [id,values] of animeNames())if([...values].some(n=>exact?n.toLowerCase()===needle:n.toLowerCase().includes(needle)))ids.push(id);
+  const matches=titleSearchMatcher(q,exact),ids=[];
+  for(const [id,values] of animeNames())if([...values].some(matches))ids.push(id);
   return ids;
 }
 export function sharedRecordingId(aliases){

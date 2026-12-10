@@ -150,6 +150,8 @@ export function createTradesUI(h, ui) {
       sort: "rarity",
       upgradable: false,
       showProtected: ui.tradePickerShowProtected || false,
+      sellerWishlistOnly: false,
+      sellerWishlist: null,
       page: 1,
       selected: null,
       bundle: [],
@@ -184,6 +186,12 @@ export function createTradesUI(h, ui) {
       variant: item.copies > 1 ? "extra" : "card",
       expectedLevel: item.copies > 1 ? 1 : item.level,
     };
+  }
+  async function loadSellerWishlist(api) {
+    const current=picker;
+    if(!current?.listing || current.sellerWishlist)return;
+    const {cards}=await api('trades?view=seller-wishlist&listing='+encodeURIComponent(current.listing.id));
+    if(picker===current)current.sellerWishlist=new Set(cards);
   }
   async function loadSongs(api) {
     const current = picker;
@@ -255,6 +263,7 @@ export function createTradesUI(h, ui) {
         "sort",
         "upgradable",
         "showProtected",
+        "sellerWishlistOnly",
         "page",
       ].includes(key)
     ) {
@@ -421,12 +430,14 @@ export function createTradesUI(h, ui) {
       return pickerLayout(filters + '<div class="trade-picker-grid">'+ (rows.join('') || '<p>No matching songs.</p>') +
         '</div>'+pagination(data.page,{through:data.through,more:data.hasMore,action:'trade-picker-page'}));
     }
+    const sellerWishlist=picker.listing ? `<label class="check-label"><input type="checkbox" id="trade-picker-seller-wishlist" ${picker.sellerWishlistOnly?'checked':''}> Seller’s Wishlist Only</label>` : '';
     const available = (i) =>
       i.copies -
       (picker.listing ? bundle.filter((c) => c.card === i.card).length : 0);
     const items = collectionView(
       s.inventory.filter(
-        (i) => (picker.showProtected || !i.protected) && available(i) > 0,
+        (i) => (picker.showProtected || !i.protected) && available(i) > 0 &&
+          (!picker.sellerWishlistOnly || picker.sellerWishlist?.has(i.card)),
       ),
       cardBy,
       {
@@ -477,7 +488,7 @@ export function createTradesUI(h, ui) {
               )
               .join("")}</select>`
           : ""
-      }<label class="check-label"><input id="trade-picker-upgradable" type="checkbox" ${picker.upgradable ? "checked" : ""}> Upgradable only</label><label class="trade-picker-protected-label check-label"><input id="trade-picker-show-protected" type="checkbox" ${picker.showProtected ? "checked" : ""}> Show Protected Cards</label></div><p class="form-hint">${picker.showProtected ? "Protected cards are included. Unprotect a card to offer it for trade." : "Protected cards are excluded."}</p><div class="trade-picker-grid">${data.items.map((i) => {
+      }<label class="check-label"><input id="trade-picker-upgradable" type="checkbox" ${picker.upgradable ? "checked" : ""}> Upgradable only</label><label class="trade-picker-protected-label check-label"><input id="trade-picker-show-protected" type="checkbox" ${picker.showProtected ? "checked" : ""}> Show Protected Cards</label>${sellerWishlist}</div><p class="form-hint">${picker.showProtected ? "Protected cards are included. Unprotect a card to offer it for trade." : "Protected cards are excluded."}</p><div class="trade-picker-grid">${data.items.map((i) => {
           const avail = available(i);
           const disabled = picker.listing && bundle.length >= 10;
           if (i.protected) {
@@ -501,6 +512,7 @@ export function createTradesUI(h, ui) {
     choose,
     chooseSong,
     loadSongs,
+    loadSellerWishlist,
     listedItem,
     variant,
     filter,

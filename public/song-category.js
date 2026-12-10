@@ -1,5 +1,5 @@
 import { pagination } from './pagination.js';
-import {mountSongMarketplace} from './song-marketplace.js?v=song-length';
+import {mountSongMarketplace} from './song-marketplace.js?v=listings-sort';
 import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js?v=song-length';
 import {reviewSongBatch} from './song-batch-sale.js?v=song-length';
 import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js?v=song-sell-filters';

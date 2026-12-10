@@ -3,7 +3,7 @@ import {practiceDraw,samplePoint} from './quiz-practice-rules.js';
 import {artistKey,artistMatches,titleMatches} from './quiz-artist-grading.js';
 import {animeAnswerKey} from './quiz-rules.js';
 import {setSongVolume} from './song-normalization.js';
-import {amqAnimeOptions,answerAutolock,autolockAnswer} from './amq-anime-search.js';
+import {amqAnimeOptions,answerAutolock,autolockAnswer} from './amq-anime-search.js?v=punctuation';
 
 export function createPracticePlayer({songs,settings,escape:e,volume,setVolume,storage,exit}){
   const root=document.createElement('section');

@@ -1,3 +1,4 @@
+import {titleSearchMatcher} from '../public/search.js';
 import {unavailableQuizAudio} from '../public/quiz-rules.js';
 import animeLabels from './song-anime-labels.json' with {type:'json'};
 import {bestMasterRecord,fileKey,sheetRecording} from './master-song-answers.js';
@@ -233,13 +234,14 @@ export function coverageSongPage(core,input) {
   const all=extras?cached.extras:cached.missing;
   const filters=['title','anime','artist','id','category',extras?'source':'reason'];
   const active=filters.map(field=>[field,normalize(input[field]).slice(0,150)]).filter(([,term])=>term);
+  const matchers=new Map(active.map(([field,term])=>[field,titleSearchMatcher(term)]));
   const rows=all.filter(song=>active.every(([field,term])=>{
     if (field==='category') return normalize(song.category||'Unknown')===term;
     if (field==='reason') return song.reason===term;
     if (field==='source') return song.sources.some(value=>normalize(value)===term);
-    if (field==='anime') return [song.anime,...(song.names||[])].some(value=>normalize(value).includes(term));
+    if (field==='anime') return [song.anime,...(song.names||[])].some(matchers.get(field));
     if (field==='id') return [song.id,song.annId].some(value=>value!=null&&String(value)===term);
-    return normalize(song[field]).includes(term);
+    return matchers.get(field)(song[field]);
   }));
   const pageSize=40, pages=Math.max(1,Math.ceil(rows.length/pageSize));
   const page=Math.min(pages,Math.max(1,Number.isSafeInteger(input.page)?input.page:1));

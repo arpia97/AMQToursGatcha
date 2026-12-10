@@ -1,5 +1,6 @@
 import {matchingAnimeIds,equivalentAliases} from './songbook-identities.js';
-import {songFilters} from '../public/song-filters.js';
+import {titleSearchMatcher} from '../public/search.js';
+import {songFilters,matchesSong} from '../public/song-filters.js';
 import {fail,integer} from './engine.js';
 import {noteSongs} from './anime-completion.js';
 import {DUPLICATE_NOTES,SONG_SELL_PRICE} from '../public/song-pack-rules.js';
@@ -129,12 +130,6 @@ function fixedPricePage(e,player,section,page,params){
   if(section==='listings'){conditions.push('m.seller=?');args.push(player);}
   const title="json_extract(s.recording,'$.title')",artist="json_extract(s.recording,'$.artist')";
   const seller="coalesce(p.display_name,p.name)";
-  if(filters.q){
-    const cmp=x=>filters.exact?`lower(${x})=lower(?)`:`instr(lower(${x}),lower(?))>0`;
-    conditions.push(`(${cmp(title)} OR ${cmp(artist)} OR ${cmp(seller)} OR EXISTS (
-      SELECT 1 FROM json_each(s.recording,'$.anime') a WHERE ${cmp("json_extract(a.value,'$.name')")} OR json_extract(a.value,'$.mal') IN (SELECT value FROM json_each(?))))`);
-    args.push(filters.q,filters.q,filters.q,filters.q,JSON.stringify(matchingAnimeIds(filters.q,filters.exact)));
-  }
   if(filters.type){
     conditions.push("EXISTS (SELECT 1 FROM json_each(s.recording,'$.anime') a JOIN json_each(a.value,'$.types') t WHERE t.value=?)");
     args.push(filters.type);
@@ -154,13 +149,25 @@ function fixedPricePage(e,player,section,page,params){
       JOIN songbook_flags f ON f.player=b.player AND f.owned=b.owned AND f.${flag}=1 WHERE ${same})`);
     args.push(player);
   }
+  if(filters.q){
+    const animeIds=new Set(matchingAnimeIds(filters.q,filters.exact));
+    const matches=titleSearchMatcher(filters.q,filters.exact);
+    const songFilters={q:filters.q,exact:filters.exact};
+    const matching=e.all(`SELECT m.id,s.recording,${seller} AS sellerName ${from} WHERE ${conditions.join(' AND ')}`,...args)
+      .filter(row=>{
+        const song=JSON.parse(row.recording);
+        return matches(row.sellerName)||matchesSong(song,songFilters)||song.anime?.some(a=>animeIds.has(a.mal));
+      }).map(row=>row.id);
+    conditions.push("m.id IN (SELECT value FROM json_each(?))");
+    args.push(JSON.stringify(matching));
+  }
   const clause=from+' WHERE '+conditions.join(' AND ');
   const total=e.one('SELECT count(*) AS n '+clause,...args).n;
   const maxPage=Math.max(1,Math.ceil(total/20));
   page=Math.min(page,maxPage);
   const orders={title:title+' COLLATE NOCASE',artist:artist+' COLLATE NOCASE',anime:"json_extract(s.recording,'$.anime[0].name') COLLATE NOCASE",
     difficulty:"json_extract(s.recording,'$.difficulty') ASC NULLS LAST",popularity:"json_extract(s.recording,'$.popularity') ASC NULLS LAST",
-    'price-low':'m.price ASC','price-high':'m.price DESC'};
+    'oldest':'m.created ASC, m.id ASC','price-low':'m.price ASC','price-high':'m.price DESC'};
   const order=Object.hasOwn(orders,params.get('order'))?orders[params.get('order')]+', ':'';
   const rows=e.all(`SELECT m.id AS listing,m.created,m.price,m.seller,${seller} AS sellerName,s.recording,${wished} AS wishlist,
     (SELECT b.owned ${aliases} JOIN songbook_alias b ON b.player=? AND b.alias=a.alias WHERE ${same} ORDER BY b.owned LIMIT 1) AS id

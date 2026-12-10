@@ -92,3 +92,7 @@ dialog.settings-modal { width:min(660px,calc(100vw - 26px)); scrollbar-width:non
 .inbox-check:disabled { color:var(--muted); opacity:.38; }
 .inbox-tools [data-action="inbox-delete-all"],.inbox-pop [data-action="inbox-delete-all"],.inbox-check[data-action="inbox-delete"] { color:var(--pink,#f08b9e); }
 .inbox-check[data-action="inbox-delete"]:is(:hover,:focus-visible) { border-color:currentColor; }
+
+.inbox-volume span{display:flex;align-items:center;gap:8px}
+.inbox-volume input[type=range]{width:clamp(65px,20vw,140px);min-height:0;margin:0;padding:0;accent-color:var(--mint)}
+.inbox-volume output{min-width:3.5ch;text-align:right;font-variant-numeric:tabular-nums}

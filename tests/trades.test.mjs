@@ -793,3 +793,15 @@ test("credit offers alongside cards escrow, transfer on accept, refund on declin
   assert.equal(e.player("b").balance, 1400);
   assert.deepEqual(f.inv("b", "one"), { copies: 1, level: 3 });
 });
+
+test("seller wishlist filters an offer to matching owned cards on a different player's open listing",(t)=>{
+  const {e,act,card,list}=fixture(t);
+  card("a","one",3);
+  card("b","two");
+  e.run("INSERT INTO card_wishlist(player,card,created) VALUES('a','two',0),('a','three',0),('b','one',0)");
+  const listing=list();
+  assert.deepEqual(e.economy.trades.sellerWishlist("b",listing),["two"]);
+  assert.throws(()=>e.economy.trades.sellerWishlist("a",listing),/open listing/);
+  act("a","trade-cancel",{listing});
+  assert.throws(()=>e.economy.trades.sellerWishlist("b",listing),/open listing/);
+});

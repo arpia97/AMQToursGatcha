@@ -36,3 +36,18 @@ export function cardMatcher(query, strict = false) {
   const matches = searchMatcher(query);
   return (card, seller) => matches([cardSearchText(card || {}), seller]);
 }
+
+// Match through punctuation while keeping the original label for display and submission.
+export const titleSearchKey=value=>String(value??'').normalize('NFKD')
+  .replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+export function titleSearchMatcher(query,exact=false) {
+  const needle=titleSearchKey(query);
+  if(!needle){
+    const raw=String(query??'').trim();
+    return value=>!raw || (exact ? String(value??'')===raw : String(value??'').includes(raw));
+  }
+  return value=>{
+    const key=titleSearchKey(value);
+    return exact?key===needle:key.includes(needle);
+  };
+}

@@ -1,17 +1,15 @@
+import {MINE_HOUR as HOUR,MINE_ROLL_MS as STEP,WORK_PER_FATIGUE,RESIDUAL_SHARE,AG_CHANCE,finds,rateWeight,restedChance,fatigueCapacity,expectedYield} from '../public/mine-yield.js';
+export {fatigueCapacity} from '../public/mine-yield.js';
 import {fail,text,randomInt} from './engine.js';
 import {cardInvestment} from '../public/card-values.js';
 import {mineCopyAt,mineCopyConditions,mineCopyGroups,spareMineCopy,spareMineSlot} from '../public/mine-copies.js';
 
-const HOUR=3600000, STEP=1000, LEGACY_STEP=300000, OPEN=Number.MAX_SAFE_INTEGER;
-const WORK_PER_FATIGUE=2*HOUR, REST_PER_FATIGUE=10*HOUR;
-const OLD_SECOND_CHANCE=.0002, RESIDUAL_SHARE=.01;
-const AG_CHANCE=.025, CREDITS_PER_FIND=1;
+const LEGACY_STEP=300000, OPEN=Number.MAX_SAFE_INTEGER;
+const REST_PER_FATIGUE=10*HOUR;
+const OLD_SECOND_CHANCE=.0002;
+const CREDITS_PER_FIND=1;
 const LEGACY_FLOOR_CHANCE=62500/720000*.05;
-const finds={Pending:8,D:8,C:12,B:17,A:25,S:36,SS:47,SSS:63,Ubers:79,AG:100};
 const stages=['Tired','Sad','Miserable','Despaired','Agonized','Suicidal'];
-const rateWeight=(rarity,level)=>Math.round(finds[rarity]*(1+.12*(level-1)));
-const restedChance=weight=>AG_CHANCE*weight/finds.AG;
-export const fatigueCapacity=level=>24+6*(level-1);
 function recover(e,debt,at,now=e.now()){
   // Escrow snapshots can predate the rebalance. Credit rest at each period's rate.
   const cutoff=Math.min(e.mineBalanceSince,now);
@@ -365,14 +363,6 @@ export function changeMine(e,player,b){
   const available=settleShift(e,row,now,recall);
   if(available)e.wallet(player,available,'Credit Mine',true);
   return {credits:available,message:recall?'Shift ended · '+available+' credits collected.':available+' credits collected.'};
-}
-function expectedYield(rarity,level,debt){
-  // Sum each second's chance, including the residual chance at full fatigue.
-  const ticks=12*HOUR/STEP,capacity=fatigueCapacity(level),wearPerRoll=STEP/WORK_PER_FATIGUE;
-  const declining=Math.max(0,Math.min(ticks,Math.ceil((capacity-debt)/wearPerRoll)));
-  const meanDebt=debt+(declining-1)*wearPerRoll/2;
-  const effectiveRolls=declining*(1-(1-RESIDUAL_SHARE)*meanDebt/capacity)+(ticks-declining)*RESIDUAL_SHARE;
-  return restedChance(rateWeight(rarity,level))*effectiveRolls;
 }
 function copyRestingWear(e,player,card,copy,enhanced){
   if(copy.startsWith('copy:')){

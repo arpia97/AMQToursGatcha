@@ -19,7 +19,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
   const toolbar=root.querySelector('[data-market-toolbar]'), results=root.querySelector('[data-market-results]');
   let lastPopulatedPage=0;
   function renderToolbar(){
-    toolbar.innerHTML=songFilterBar(view.filters,{escape:e,expanded:view.expanded,defaultOrder:'Newest first',catalogue:true,marketplace:true});
+    toolbar.innerHTML=songFilterBar(view.filters,{escape:e,expanded:view.expanded,defaultOrder:'Newest first',catalogue:true,marketplace:true,listingDate:section==='listings'});
   }
   function listingTile(s){
     const own=s.seller===me;
@@ -75,7 +75,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
   function applyFilters(form){
     const params=new URLSearchParams(new FormData(form));
     view.filters=songFilters(params);
-    if(['price-low','price-high'].includes(params.get('order')))view.filters.order=params.get('order');
+    if(['price-low','price-high','oldest'].includes(params.get('order')))view.filters.order=params.get('order');
     view.page=1;void draw();
   }
   root.addEventListener('refresh-song-page',()=>void draw());

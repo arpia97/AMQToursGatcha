@@ -1,8 +1,8 @@
 import {setSongVolume} from './song-normalization.js';
 import {imageControl, copySongImage} from './song-list-image.js';
 import {songProgressTrigger} from './detail-popover.js';
-import {createEventAnswers} from './quiz-event-answers.js';
-import {autolockControl} from './amq-anime-search.js';
+import {createEventAnswers} from './quiz-event-answers.js?v=punctuation';
+import {autolockControl} from './amq-anime-search.js?v=punctuation';
 import {quizRarity} from './quiz-rules.js';
 import {rarityClass} from './card-display.js';
 import {songLoadingBar} from './song-loading.js';

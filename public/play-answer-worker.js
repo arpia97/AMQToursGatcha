@@ -1,5 +1,5 @@
-import {answerSearchIndex,searchAnswers} from './play-answer-search.js';
-import {amqAnimeOptions} from './amq-anime-search.js';
+import {answerSearchIndex,searchAnswers} from './play-answer-search.js?v=punctuation';
+import {amqAnimeOptions} from './amq-anime-search.js?v=punctuation';
 import {percentDone} from './play-setup-progress.js';
 let index, sessionId, fuzzySession;
 self.onmessage=async({data})=>{

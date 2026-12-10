@@ -5,8 +5,8 @@ import {createDonatorCheckout, membershipSettings} from '../donator-checkout.js?
 import { mountQuizHotkeys } from "../quiz-hotkey-settings.js";
 import {readAniListExport} from "../play-anilist-export.js";
 import {watchedListStatuses} from "../play-list-statuses.js";
-import { installPlayAccountMenu } from "../play-account-menu.js?v=donator-menu";
-import { bindNotificationSoundControl, notificationSoundControl } from "../notification-sound.js?v=mute";
+import { installPlayAccountMenu } from "../play-account-menu.js?v=volume";
+import { bindNotificationSoundControl, notificationSoundControl } from "../notification-sound.js?v=volume";
 import { cardSizeControl, installCardSize } from "../card-preferences.js";
 import {playPools} from '../play-pool.js';
 import {DUEL_FORMAT, ONE_TEAM_FORMAT, lobbyGameMode, queueMode as modeForQueue} from '../play-mode-rules.js';
@@ -277,11 +277,11 @@ const loadOverview=loadOnce(async()=>{
   const [module]=await Promise.all([import('../play-overview.js?v=compact-overview-status'),loadOverviewStyles()]);
   return module.mountPlayOverview;
 });
-const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=practice-1"));
+const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=picker-search"));
 const loadMultiplayerStyles = loadOnce(() => loadStylesheet(new URL("../play-song.css?v=versus-answer-rows", import.meta.url)));
 const loadMultiplayer = loadOnce(async () => {
   const [{ createSongArtistUI }] = await Promise.all([
-    import("../play-song-ui.js?v=answer-refocus"), loadMultiplayerStyles(),
+    import("../play-song-ui.js?v=punctuation"), loadMultiplayerStyles(),
   ]);
   return songArtist = createSongArtistUI({
     root: multiplayerRoot, apiBase, getPlayer: () => state.me, escape,

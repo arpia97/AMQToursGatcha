@@ -1,3 +1,5 @@
+import {titleSearchMatcher} from './search.js';
+
 export const SONG_FILTER_DEFAULTS = Object.freeze({
   q:'',type:'',order:'',ownership:'',exact:false,wishlist:false,favorite:false,protected:false,hideProtected:false,
 });
@@ -25,11 +27,7 @@ export function compareSongs(a,b,field){
   return compareSongValues(songSortValue(a,field),songSortValue(b,field));
 }
 export function matchesSong(song, filters){
-  const needle=filters.q.toLowerCase();
-  if(needle && ![song.title,song.titleEnglish,song.titleRomaji,song.artist,...(song.anime||[]).flatMap(a=>[a.name,...(a.names||[])])].some(value=>{
-    const label=String(value||'').toLowerCase();
-    return filters.exact?label===needle:label.includes(needle);
-  }))return false;
+  if(filters.q && ![song.title,song.titleEnglish,song.titleRomaji,song.artist,...(song.anime||[]).flatMap(a=>[a.name,...(a.names||[])])].some(titleSearchMatcher(filters.q,filters.exact)))return false;
   return !filters.type || song.anime?.some(a=>a.types.includes(filters.type));
 }
 
@@ -44,13 +42,13 @@ export function songFilterParams(filters){
 }
 
 const SONG_SORT_OPTIONS=[['title','Song title'],['artist','Artist'],['anime','Anime title'],['difficulty','AMQ difficulty · low to high'],['popularity','MAL popularity · most popular']];
-export function songFilterBar(filters, {escape, expanded, defaultOrder, catalogue=false, marketplace=false, optionsId='song-filter-options', sortOptions=SONG_SORT_OPTIONS, actions=''}){
+export function songFilterBar(filters, {escape, expanded, defaultOrder, catalogue=false, marketplace=false, listingDate=false, optionsId='song-filter-options', sortOptions=SONG_SORT_OPTIONS, actions=''}){
   const field=(key,label,values)=>`<label class="card-filter-field">${label}<select name="${key}">${values.map(([value,name])=>`<option value="${value}" ${filters[key]===value?'selected':''}>${name}</option>`).join('')}</select></label>`;
   const check=(key,label)=>`<label><input type="checkbox" name="${key}" value="1" ${filters[key]?'checked':''}>${label}</label>`;
   return `<form class="collection-toolbar-main song-filter-bar" data-song-filters data-filter-scope="songs">
     ${field('type','Song Type',[['','All songs'],['OP','Openings'],['ED','Endings'],['IN','Inserts']])}
     <input class="search" name="q" type="search" maxlength="120" aria-label="Search songs" placeholder="${marketplace?'Search song, artist, anime or seller…':'Search song, artist or anime…'}" value="${escape(filters.q)}">
-    ${field('order','Sort By',[['',defaultOrder],...(marketplace?[['price-low','Price · low to high'],['price-high','Price · high to low']]:[]),...sortOptions])}
+    ${field('order','Sort By',[['',defaultOrder],...(listingDate?[['oldest','Oldest first']]:[]),...(marketplace?[['price-low','Price · low to high'],['price-high','Price · high to low']]:[]),...sortOptions])}
     <button type="submit" class="card-filter-toggle">Search</button>
     <button type="button" class="card-filter-toggle" data-music="filters" aria-expanded="${expanded}" aria-controls="${escape(optionsId)}">Filters</button>
     ${actions}

@@ -1,3 +1,4 @@
+import {expectedYield} from './mine-yield.js';
 import { pagination } from './pagination.js';
 import {MAX_CARD_LEVEL} from './card-values.js';
 import {cardComparator,rarityOrder} from './card-display.js';
@@ -77,7 +78,7 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
             <input type="search" class="search" placeholder="Search cards or anime…" aria-label="Search cards or anime">
             <label>Type<select name="kind"><option value="">Characters + Seiyuus</option><option value="character">Characters</option><option value="seiyuu">Seiyuus</option></select></label>
             <label>Rarity<select name="rarity"><option value="">All rarities</option>${rarityOrder.map(r=>`<option>${e(r)}</option>`).join('')}</select></label>
-            <label>Sort by<select name="sort"><option value="rarity">Highest rarity</option><option value="rarity-low">Lowest rarity</option><option value="mood">Mood · highest to lowest</option><option value="level">Highest level</option><option value="name">Name</option></select></label>
+            <label>Sort by<select name="sort"><option value="rarity">Highest rarity</option><option value="rarity-low">Lowest rarity</option><option value="yield">Projected credits · next 12 hours</option><option value="fatigue">Lowest current fatigue</option><option value="mood">Mood · highest to lowest</option><option value="level">Highest level</option><option value="name">Name</option></select></label>
             <label><input type="checkbox" name="favorite"> Favorites only</label></div><div data-mine-results></div>`,true);
           const dialog=document.querySelector('#modal'),filters=dialog.querySelector('[data-mine-filters]'),results=dialog.querySelector('[data-mine-results]');
           const sortSelect=filters.querySelector('[name="sort"]'),sortKey='amqtours-mine-sort:'+state.me.id;
@@ -91,22 +92,22 @@ export async function mountCreditMine({root,state,demo,api,execute,escape:e,card
             const value=name=>filters.querySelector('[name="'+name+'"]').value;
             const matches=cardMatcher(filters.querySelector('input.search').value),sort=value('sort');
             const favorites=filters.querySelector('[name="favorite"]').checked?new Set(state.cardFavorites):null;
-            const compare=cardComparator(['level','mood'].includes(sort)?'rarity':sort);
+            const compare=cardComparator(['level','mood','yield','fatigue'].includes(sort)?'rarity':sort);
             const rows=inventory.filter(({item,card})=>(!value('kind')||card.kind===value('kind'))&&
               (!value('rarity')||card.rarity===value('rarity'))&&(!favorites||favorites.has(item.card))&&matches(card))
-              .flatMap(({item,card})=>mineCopyGroups(item,conditions.get(item.card),!!rules.perCopy).map(group=>({group,card})))
-              .sort((a,b)=>(sort==='mood'?b.group.efficiency-a.group.efficiency:sort==='level'?b.group.level-a.group.level:0)||compare(a.card,b.card)||a.group.position-b.group.position);
+              .flatMap(({item,card})=>mineCopyGroups(item,conditions.get(item.card),!!rules.perCopy).map(group=>({group,card,credits:expectedYield(card.rarity,group.level,group.debt)})))
+              .sort((a,b)=>(sort==='mood'?b.group.efficiency-a.group.efficiency:sort==='level'?b.group.level-a.group.level:sort==='yield'?b.credits-a.credits:sort==='fatigue'?a.group.debt-b.group.debt:0)||compare(a.card,b.card)||a.group.position-b.group.position);
             const total=rows.reduce((sum,row)=>sum+row.group.count,0);
             const pages=Math.max(1,Math.ceil(total/24));
             page=Math.min(pages,Math.max(1,page));
             const tiles=[];
             let offset=0;
-            for(const {group,card} of rows){
+            for(const {group,card,credits} of rows){
               for(let i=Math.max(0,(page-1)*24-offset);i<Math.min(group.count,page*24-offset);i++){
                 const copy=mineCopyAt(group,i),label=copy.owned>1?`Copy ${copy.position} of ${copy.owned}`:'';
                 tiles.push(`<article class="alchemy-material-choice"><button type="button" class="alchemy-material-toggle" data-assign="${e(copy.card)}" data-copy="${e(copy.copy)}" aria-label="Assign ${e(card.name)}${label?' · '+label:''}">
                   ${cardHTML(card,null,{preview:true,level:copy.level,portrait:copy.portrait,mineStatus:copy.status})}<span class="alchemy-selection-mark">Assign</span></button>
-                  <small>${label?label+' · ':''}${copy.efficiency}% efficiency</small></article>`);
+                  <small>${label?label+' · ':''}${sort==='yield'?'≈ '+Math.round(credits).toLocaleString()+' credits / 12h':sort==='fatigue'?Number(copy.debt.toFixed(2))+' fatigue · '+copy.efficiency+'% efficiency':copy.efficiency+'% efficiency'}</small></article>`);
               }
               offset+=group.count;
               if(offset>=page*24)break;

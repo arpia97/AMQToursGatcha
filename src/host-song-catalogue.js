@@ -5,6 +5,8 @@ import {playAudioSource} from './play-media.js';
 
 const pageSize=30;
 const seasons=['Winter','Spring','Summer','Fall'];
+import {titleSearchMatcher} from '../public/search.js';
+
 const fold=value=>String(value??'').normalize('NFKC').toLowerCase().trim();
 const unique=items=>[...new Set(items.filter(Boolean))];
 const between=(value,min,max)=>(min===null&&max===null)||(Number.isFinite(value)&&(min===null||value>=min)&&(max===null||value<=max));
@@ -67,7 +69,8 @@ export class HostSongCatalogue {
     const [q,anime,song,performer]=['q','anime','song','artist'].map(k=>fold(input[k]).slice(0,200));
     const [composer,arranger]=['composer','arranger'].map(k=>fold(input[k]).slice(0,200));
     const [from,to,low,high,minScore,top]=['from','to','low','high','minScore','top'].map(k=>number(input[k]));
-    const match=(term,value)=>input.exact==='1'?fold(value)===term:fold(value).includes(term);
+    const matchers=new Map([q,anime,song,performer,composer,arranger].filter(Boolean).map(term=>[term,titleSearchMatcher(term,input.exact==='1')]));
+    const match=(term,value)=>matchers.get(term)(value);
     const name=(r,p)=>this.data.animeLabels.get(r.ann)||animeNames[r.ann]?.[0]||r.extra?.titles?.[0]||p.titles[0]||'';
     const mal=r=>this.data.linkedAnime.get(r.ann)?.myanimelist||r.extra?.linkedIds?.myanimelist||animeNames[r.ann]?.[1];
     const amq=p=>p.amqId||p.quiz?.sourceIds?.amqSongIds?.[0];

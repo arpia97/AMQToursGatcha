@@ -1,5 +1,6 @@
 // AMQ's title dropdown uses contiguous matching, lightweight character
 // equivalences, and shortest-title order. Scoring has its own normalization.
+import {titleSearchKey} from './search.js';
 const alternatives={
   ou:['ou','ō'],oo:['oo','ō'],o:[...'oōóòöôøφ','ou','oo'],
   u:[...'uūûúùüǖ','uu'],a:[...'aä@âàáạåæā'],c:[...'cč'],
@@ -50,7 +51,7 @@ export function amqAnimeOptions(titles,query,limit=25){
   if(!entry||entry.count!==titles.length){
     const values=titles.map(value=>{
       const lower=value.toLowerCase();
-      return {value,lower,withoutApostrophes:lower.includes("'")?lower.replaceAll("'",''):null};
+      return {value,lower,searchKey:titleSearchKey(value),withoutApostrophes:lower.includes("'")?lower.replaceAll("'",''):null};
     })
       .sort((a,b)=>a.value.length-b.value.length||(a.value===b.value?0:a.value<b.value?-1:1));
     entry={count:titles.length,values};
@@ -61,6 +62,15 @@ export function amqAnimeOptions(titles,query,limit=25){
   for(const {value,lower,withoutApostrophes} of entry.values){
     if(matches(lower,spellings,rest)||(withoutApostrophes&&matches(withoutApostrophes,spellings,rest)))found.push(value);
     if(found.length===limit)break;
+  }
+  const needle=titleSearchKey(text);
+  // Preserve AMQ's existing ordering and leading-space operator when it finds matches.
+  if(needle && !/^\s/.test(text) && found.length<limit){
+    const seen=new Set(found);
+    for(const row of entry.values){
+      if(!seen.has(row.value) && row.searchKey.includes(needle))found.push(row.value);
+      if(found.length===limit)break;
+    }
   }
   return found;
 }
@@ -80,7 +90,8 @@ export function saveAnswerAutolock(enabled,storage){
   try{(storage??localStorage).setItem(autolockPreference,enabled?'1':'0');}catch{}
 }
 export function autolockAnswer(value, suggestions, highlighted, enabled){
-  return suggestions[highlighted] ?? (enabled ? suggestions[0] : undefined) ?? value;
+  const exact=String(value??'').normalize('NFKC').trim().toLowerCase();
+  return suggestions[highlighted] ?? (enabled ? suggestions.find(s=>s.normalize('NFKC').trim().toLowerCase()===exact) ?? suggestions[0] : undefined) ?? value;
 }
 
 export function answerSearchControls(storage,options){
