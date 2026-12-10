@@ -1,10 +1,16 @@
 # Shared Status and Handoff
 
+## Practice, marketplace controls and punctuation-tolerant search
+
+Runtime `6529f2c` including Practice `0c9b5ce` was pushed to main and deployed to Worker `amqtours-gatcha` version `0093c504-3012-4e47-943a-5a82b604aaa3` at 100% traffic. The release adds the seller wishlist filter for card offers, mine sorts for projected 12-hour credits and current fatigue, listing sorts for date and card rarity, enhancement copy requirements, a notification-volume preference, and punctuation-tolerant song and anime search.
+
+All 836 tests, syntax checks and the Wrangler dry build passed. Local Chromium at 390 and 1,440 pixels covered the wishlist, listing and mine sorts, volume, and dropdown behavior. The 120-song and disconnected Competitive Practice browser checks passed. Production Play Quiz, Gacha, Shop, and health returned 200 and nine public assets matched the built files. After the Game actor updated, the Practice pool and seller wishlist endpoints returned their expected sign-in errors for signed-out requests. Signed-in behavior was exercised locally.
+
 ## Quiz Practice preview
 
 Local runtime `0c9b5ce` adds a configurable practice pool, cross-category quiz selection and locally graded rounds. Competitive Practice downloads the selected audio before play. Practice uses no ranked run, credit or integrity-alert mutations. Results show ten entries per page with a missed-answer filter. The owner requested a preview before release.
 
-All 835 tests, the syntax checks and the Wrangler dry build passed. Chromium checked the settings and column filters at 1440 and 390 pixels, an offline run including restart and results, offline shared-event grading, and a 120-answer session including page jump and missed-only review. Local preview files are under `outputs/quiz-practice-preview` in the workspace. Awaiting owner review before push and deployment.
+All 835 tests, the syntax checks and the Wrangler dry build passed. Chromium checked the settings and column filters at 1440 and 390 pixels, an offline run including restart and results, offline shared-event grading, and a 120-answer session including page jump and missed-only review. Local preview files are under `outputs/quiz-practice-preview` in the workspace. The owner approved the release. See the deployment entry above.
 
 ## Repeat one song in Music
 
