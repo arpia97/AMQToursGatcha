@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Official AMQ filter for Song Library reports
+
+Source `80683cc` is live on Worker `e9ac6235-5637-4fca-a31c-fad2bd5ce62b`. Broken Links reconciles cached failures against the current eligible uploads before reporting or rechecking. Shared uploads keep eligible source labels and prior probe results. Old scan batches are replaced without waiting for completion. Missing Songs, Audio Gaps and Play-only reports rebuild stale coverage from the official reference and accepted sources.
+
+All 838 tests passed, including seeded legacy report and scan data in the authenticated local Worker. Local Chromium verified report refresh at 390 and 1440 pixels. A full local Worker checked 37,928 eligible probe targets and no unofficial AMQ+ results in Play-only. Syntax checks and the Wrangler dry run passed. Four production assets matched the release and all three report actions rejected signed-out access.
+
 ## Official AMQ songlist filter in Play
 
 Source `3a2dc02` is live on Worker `219cc386-fb04-4b56-a564-78ac301d46f2`. Play uses AMQ+ entries that match the official AMQ export by song ID, ANN ID, or unambiguous anime, title and artist. Independent Sheets and published quiz sources remain available. The filter applies to the shared catalogue, song pools, coverage and new link audits. The Play Host Song Library displays the excluded AMQ+ entry count.
