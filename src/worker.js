@@ -1,4 +1,5 @@
 import {songTypeQuiz} from '../public/quiz-rules.js';
+import {practiceResponse} from './quiz-practice-pool.js';
 import {yearQuizMove} from './year-quiz.js';
 import {Patreon,patreonReady,validSignature} from './patreon.js';
 import {reviewMemberships} from './paypal-membership-review.js';
@@ -448,10 +449,11 @@ export class Game extends DurableObject {
     const quizPreference = ["quiz-favorite", "friend-set"].includes(path) && post;
     const friendsRead = path === "friends" && !post;
     const leaderboardRead = path === "quiz-leaderboard" && !post;
+    const practiceRead = ["quiz-practice-pool","quiz-practice-audio"].includes(path) && !post;
     const playRead = ["play-state", "play-connect", "play-live", "play-history", "play-watch", "play-rankings", "quiz-play-rankings"].includes(path) && !post;
     if(path==="registration-policy-actor" && !post) return json(registrationPolicy);
     const reviewedRepair = ["host/quiz-countdown", "host/paid-special-refunds", "host/bop-xp-compensation"].includes(path);
-    if (!authenticating && !patreonAction && !paypalAction && !quizMove && !quizRun && !quizPreference && !friendsRead && !leaderboardRead && path!=="music" && path!=="credit-mine" && !playRead && !['chat-emojis','chat-emoji-image','login-check-in'].includes(path) && path!=='play-watch-unlock' && !path.startsWith('host/play-review') && !['host/play-library','host/play-register-amq','host/console-access','host/rhythm-leaderboard'].includes(path) && !path.startsWith('host/quiz-master') && !["quiz-event","quiz-event-audio","host/quiz-event"].includes(path) && !reviewedRepair) e.tx(() => e.economy.fundStarters());
+    if (!authenticating && !patreonAction && !paypalAction && !quizMove && !quizRun && !quizPreference && !friendsRead && !leaderboardRead && path!=="music" && path!=="credit-mine" && !practiceRead && !playRead && !['chat-emojis','chat-emoji-image','login-check-in'].includes(path) && path!=='play-watch-unlock' && !path.startsWith('host/play-review') && !['host/play-library','host/play-register-amq','host/console-access','host/rhythm-leaderboard'].includes(path) && !path.startsWith('host/quiz-master') && !["quiz-event","quiz-event-audio","host/quiz-event"].includes(path) && !reviewedRepair) e.tx(() => e.economy.fundStarters());
     if (!["GET", "POST"].includes(request.method))
       fail("Method not allowed.", 405);
     let b = {};
@@ -1614,6 +1616,10 @@ export class Game extends DurableObject {
           },
         },
       );
+    }
+    if(practiceRead){
+      this.bursts.take('practice-read:'+(session?.player||ip),100,10);
+      return practiceResponse(this,session,url,request);
     }
     if(path==='quiz-song-types'&&!post){
       this.bursts.take('quiz-song-types:'+(session?.player||ip),30,5);

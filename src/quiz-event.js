@@ -30,6 +30,9 @@ async function getEvent(storage, id) {
 }
 export async function eventAction(storage, {id, action, revision, index, song, artists}) {
   const event = await getEvent(storage,id);
+  if(action==='practice') return {name:event.name,revision:event.revision,songs:event.songs.map((s,index)=>({
+    id:'event-'+id+'-'+index,index,title:s.title,artist:s.artist,type:'Event',answers:[],songTitles:[s.title,...s.titles],rule:s.rule
+  }))};
   if (action === 'info') {
     const options = values => [...new Set(values)].sort((a,b) => a.localeCompare(b));
     return {name:event.name, count:event.songs.length, revision:event.revision,

@@ -131,8 +131,8 @@ export class QuizLibrary extends DurableObject {
         data.songbook??=new SongbookCatalog(data,await this.play.studioInfo());
         return Response.json(data.songbook.request(body));
       }
-      if(path==='/song-type-quiz')return Response.json(await this.play.songTypeQuiz(body.id));
-      if(path==='/year-quiz')return Response.json(await this.play.yearQuiz(body.year));
+      if(path==='/song-type-quiz')return Response.json(await this.play.songTypeQuiz(body.id,body.practice));
+      if(path==='/year-quiz')return Response.json(await this.play.yearQuiz(body.year,body.practice));
       if(path==='/play-register-amq')return Response.json(this.answerRegistry().register(body.export));
       if(path==='/play-ballot-catalog'){
         const catalog=await this.play.catalog();

@@ -1,10 +1,13 @@
+import {openPracticeSetup} from './quiz-practice-setup.js';
+import {createPracticePlayer} from './quiz-practice-player.js';
+import {practiceType} from './quiz-practice-rules.js';
 import {setSongVolume} from './song-normalization.js';
 import {gameplayVolume,musicVolume,setMusicVolume} from './music-volume.js';
 import {songTypeDirectory,songTypeSleeve,songTypeProgress,songTypeDifficulty,openSongTypeBoard} from './quiz-song-type-ui.js?v=board-dismiss';
 import {yearDirectory,yearProgress} from './quiz-year-ui.js?v=playable-years';
 import {songLength} from './song-length.js';
 import {imageControl, tableImageData, copySongImage} from './song-list-image.js';
-import {createEventQuiz} from './quiz-event-ui.js?v=secure-shuffle';
+import {createEventQuiz} from './quiz-event-ui.js?v=practice-1';
 import {amqAnimeOptions,autolockAnswer,answerSearchControls,answerAutolock,saveAnswerAutolock,fuzzyAnimeSearch,saveFuzzyAnimeSearch} from './amq-anime-search.js';
 import {songLoadingBar,updateSongLoadingBar} from './song-loading.js';
 import {songProgressTrigger} from './detail-popover.js';
@@ -53,6 +56,9 @@ export function createQuizUI({
   animeTitle = (song) => song.anime || song.answer || song.answers?.[0] || "",
 }) {
   const browseCategories = [...QUIZ_CATEGORIES,...(yearTab?["year","song-type"]:[]),"event"];
+  let practiceDialog=null,practicePlayer=null;
+  const sharedEvents=new Map();
+  const practiceButton=()=>getState().me?'<button type="button" class="button secondary quiz-practice-button" data-quiz-practice>Practice</button>':'';
   const categoryTabs = () => `<div class="tabs quiz-categories" role="group" aria-label="Quiz Categories">${browseCategories.map(c => `<button type="button" class="tab ${category === c ? "active" : ""}" data-quiz-category="${c}" aria-pressed="${category === c}">${c === "year" ? "Year" : c === "song-type" ? "Song Type" : c === "event" ? "Event" : quizCategoryLabel(c)}</button>`).join("")}</div>`;
   let fuzzySession = {};
   const hotkeys = () =>
@@ -404,6 +410,52 @@ export function createQuizUI({
     if (pending) pending.then(prepare,()=>{});
     else prepare();
   }
+  async function practiceDirectory(){
+    const [standard,years,types]=await Promise.allSettled([call('quizzes'),call('quiz-years'),call('quiz-song-types')]);
+    const missing=[];
+    if(!standard.value)missing.push('Singers, Composers and Franchise');
+    if(!years.value)missing.push('Year');
+    if(!types.value)missing.push('Song Type');
+    const available=[...(standard.value?.quizzes||[]).filter(q=>q.songs>0).map(q=>({...q,category:q.category||'singers'})),
+      ...(years.value?.years||[]).map(y=>({id:'year-'+y,name:String(y),category:'year'})),
+      ...SONG_TYPE_QUIZZES.filter(q=>types.value?.counts[q.id]>0),...sharedEvents.values()];
+    return {available,missing};
+  }
+  async function practiceSongs(q,signal){
+    if(q.category==='event'){
+      const data=await api('quiz-event',{id:q.event,action:'practice'},undefined,{signal});
+      return data.songs.map(s=>({...s,event:q.event,revision:data.revision,media:'api/quiz-event-audio?'+new URLSearchParams({event:q.event,v:data.revision,song:s.index})}));
+    }
+    const songs=[];
+    let offset=0,version='';
+    do{
+      const query=new URLSearchParams({quiz:q.id,offset,v:version});
+      const data=await api('quiz-practice-pool?'+query,undefined,undefined,{signal:AbortSignal.any([signal,AbortSignal.timeout(60000)])});
+      version=data.version;
+      for(const song of data.songs){
+        songs.push({...song,type:practiceType(song.type),media:'api/quiz-practice-audio?'+new URLSearchParams({quiz:q.id,v:version,offset:song.index,region:server})});
+      }
+      offset=data.next;
+    }while(offset!=null);
+    return songs;
+  }
+  function closePractice(){
+    practiceDialog?.close();
+    practicePlayer?.close();practicePlayer=null;
+  }
+  function openPractice(){
+    if(practiceDialog?.open||preparing||working||!getState().me)return;
+    const initial=selected||(category==='event'&&eventQuiz.current()?'event:'+eventQuiz.current():null);
+    practiceDialog=openPracticeSetup({escape:e,directory:practiceDirectory,fetchPool:practiceSongs,initial,
+      defaults:{competitive,suddenDeath},onClose:()=>{practiceDialog=null;},
+      start:(songs,settings)=>{
+        stop();
+        if(category==='event')eventQuiz.leave();
+        practicePlayer=createPracticePlayer({songs,settings,escape:e,volume:()=>volume,setVolume,storage,
+          exit:()=>{closePractice();onRender();}});
+        onRender();void practicePlayer.start();
+      }});
+  }
   async function loadBank(q) {
     const key = ["year","song-type"].includes(q.category)?"play-anime-titles":q.id + ":" + q.updated;
     if (banks.has(key)) {
@@ -439,6 +491,7 @@ export function createQuizUI({
     }
   }
   async function load() {
+    if(practicePlayer||practiceDialog?.open)return;
     if(yearTab&&["year","song-type"].includes(category)){
       if(category==='year')await loadYears();else await loadSongTypes();
       if(drawnQuiz()&&getState().me){
@@ -507,7 +560,7 @@ export function createQuizUI({
     (preparing ? "disabled" : "") +
     ">" +
     label +
-    "</button>" + secondary +
+    "</button>" + practiceButton() + secondary +
     (drawnQuiz()?modeButton("sudden-death","Sudden Death",skullIcon,suddenDeath,"Restart at Song 1 whenever you miss a song."):modeControls()) +
     '</div>' +
     downloadHTML() +
@@ -817,16 +870,17 @@ export function createQuizUI({
     }
   }
   function render() {
+    if(practicePlayer)return '<div data-practice-player></div>';
     return renderPage()+(boardQuiz&&!document.querySelector('[data-quiz-board-dialog]')?boardHTML():'');
   }
   function renderPage() {
     if (!selected) {
       stop();
-      if(category==='song-type')return '<div class="page-intro quiz-list-header"><h1>Quiz</h1>'+serverControl()+'</div><div class="quiz-toolbar">'+categoryTabs()+'</div>'+
+      if(category==='song-type')return '<div class="page-intro quiz-list-header"><h1>Quiz</h1><div class="quiz-list-controls">'+practiceButton()+serverControl()+'</div></div><div class="quiz-toolbar">'+categoryTabs()+'</div>'+
         songTypeDirectory(typeQuizzes,chanting);
-      if(category==='year')return '<div class="page-intro quiz-list-header"><h1>Quiz</h1>'+serverControl()+'</div><div class="quiz-toolbar">'+categoryTabs()+'</div>'+
+      if(category==='year')return '<div class="page-intro quiz-list-header"><h1>Quiz</h1><div class="quiz-list-controls">'+practiceButton()+serverControl()+'</div></div><div class="quiz-toolbar">'+categoryTabs()+'</div>'+
         (yearsLoaded?yearDirectory(yearQuizzes,yearDecade):'<p class="notice" role="status">Loading years…</p>');
-      if(category === "event")return '<div class="page-intro quiz-list-header"><h1>Quiz</h1></div><div class="quiz-toolbar">'+categoryTabs()+'</div>'+
+      if(category === "event")return '<div class="page-intro quiz-list-header"><h1>Quiz</h1>'+practiceButton()+'</div><div class="quiz-toolbar">'+categoryTabs()+'</div>'+
         (eventQuiz.current()?'<div data-event-holder></div>':'<p class="notice">Open a shared event link to play an event quiz.</p>');
       const visibleQuizzes = quizzes.filter(
         (q) => (q.category || "singers") === category,
@@ -883,7 +937,7 @@ export function createQuizUI({
         completion +
         "</div>" +
         '<div class="quiz-list-controls">' +
-        serverControl() +
+        practiceButton()+serverControl() +
         "</div>" +
         "</div>" +
         '<div class="quiz-toolbar">' +
@@ -1026,7 +1080,7 @@ export function createQuizUI({
       const signedIn = !!getState().me;
       const actions = !signedIn
         ? '<div class="quiz-start-controls"><button class="button mint" data-action="account">Sign In to Play</button>' + songList + '</div>'
-        : q.songs < 20 ? '<p class="notice">At least 20 songs are required to start.</p>' + songList
+        : q.songs < 20 ? '<p class="notice">At least 20 songs are required to start.</p>' + practiceButton() + songList
         : startControls(preview ? "Start Preview →" : "Start Quiz →", songList);
       const tier = rarityClass(quizRarity(q.best));
       return withLeaderboard(
@@ -1638,6 +1692,11 @@ export function createQuizUI({
       attemptPlay();
   }
   function mount({ direct = false, sources } = {}) {
+    if(practicePlayer){
+      const holder=document.querySelector('[data-practice-player]');
+      if(holder&&!holder.contains(practicePlayer.root))holder.replaceChildren(practicePlayer.root);
+      return;
+    }
     mountBoard();
     void loadSideBoard();
     if (category === "event" && !selected) {eventQuiz.mount(document.querySelector("[data-event-holder]"));return;}
@@ -1885,8 +1944,10 @@ export function createQuizUI({
     async openEvent(key) {
       selected=null;closeSongList();useRun(null);stop();category="event";
       if(eventQuiz.current()!==key)await eventQuiz.open(key);
+      if(eventQuiz.name())sharedEvents.set('event:'+key,{id:'event:'+key,event:key,name:eventQuiz.name(),category:'event'});
     },
     leave() {
+      closePractice();
       rolling.clear();
       closeBoard();
       typeBoard?.close();
@@ -1903,7 +1964,7 @@ export function createQuizUI({
       const answer=document.getElementById('quiz-answer');
       if(answer?.value){answer.focus({preventScroll:true});updateInput(answer);}
     },
-    active: () => eventQuiz.active() || !!preparing || !!(selected && run && !run.finished),
+    active: () => !!practicePlayer?.active() || eventQuiz.active() || !!preparing || !!(selected && run && !run.finished),
     openLeaderboard(id) {
       if (!id || working || preparing) return;
       void showBoard(id);
@@ -1962,6 +2023,8 @@ export function createQuizUI({
     },
     closeSuggestions,
     async click(button) {
+      if(button.hasAttribute('data-quiz-practice')){openPractice();return true;}
+      if(practicePlayer||practiceDialog?.open)return true;
       if (button.hasAttribute('data-copy-song-image') && button.closest('.quiz-songs-dialog')) {
         const dialog = button.closest('.quiz-songs-dialog');
         await copySongImage(button, tableImageData(dialog.querySelector('table'), dialog.querySelector('h2').textContent));
@@ -2137,6 +2200,7 @@ export function createQuizUI({
       if (!input.disabled) updateInput(input);
     },
     key(event) {
+      if(practicePlayer||practiceDialog?.open)return;
       if(typeBoard?.open||boardQuiz)return;
       if(category==="event" && eventQuiz.current()){eventQuiz.key(event);return;}
       if (event.key === "Tab" && !event.altKey && !event.ctrlKey && !event.metaKey)

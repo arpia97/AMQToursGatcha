@@ -350,6 +350,19 @@ test("Worker quiz endpoints protect imports and answers, match AMQ, hide answer 
   );
   assert.equal(response.status, 200, await response.clone().text());
   assert.equal((await response.json()).songs, 20);
+  const practiceUrl='http://game/api/quiz-practice-pool?quiz=test';
+  assert.equal((await mf.dispatchFetch(practiceUrl)).status,401);
+  const practice=await mf.dispatchFetch(practiceUrl,{headers:auth});
+  assert.equal(practice.status,200,await practice.clone().text());
+  const practicePool=await practice.json();
+  assert.equal(practicePool.songs.length,20);
+  assert.equal(practicePool.next,null);
+  assert.ok(practicePool.songs.every(s=>s.id && s.answers.length && !s.audio));
+  assert.equal((await mf.dispatchFetch('http://game/api/quiz-practice-audio?quiz=test&offset=0&v=stale',{headers:auth})).status,409);
+  const practiceAudio='http://game/api/quiz-practice-audio?quiz=test&offset=0&v='+encodeURIComponent(practicePool.version);
+  const media=await mf.dispatchFetch(practiceAudio,{headers:auth});
+  assert.equal(media.status,200);assert.equal(media.headers.get('Content-Type'),'audio/mpeg');
+  assert.equal((await mf.dispatchFetch(practiceAudio)).status,401);
   const publishedPreview=await post('host/quiz-preview',{input:[{
     audio:input[0].audio,annSongId:50001,songInfo:{animeNames:{romaji:'Conflicting upload'},altAnimeNamesAnswers:['Explicit merged title']}
   }]},host);

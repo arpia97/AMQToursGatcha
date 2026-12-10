@@ -30,6 +30,7 @@ function preferRecord(index,current,candidate) {
   return difference>0||difference===0&&candidate<current?candidate:current;
 }
 
+import {practiceSlice} from './quiz-practice-page.js';
 import {songTypePools,drawSongTypeEntries} from './song-type-quiz.js';
 import {SONG_TYPE_LENGTH} from '../public/quiz-rules.js';
 import {yearPools,eligibleYear,drawYear} from './year-quiz-selection.js';
@@ -240,7 +241,7 @@ export class PlayLibrary {
     return {version,inventory:counts,artist,extras,ngmcRows,occurrenceAnime,linkedAnime,animeLabels,alternates,sources,preferred,groups,typeQuizClips,catalogueOnly,catalogueDubs,
       catalog:{version,coverage,anime:[...anime].sort(),artist:[...artists].sort(),song:[...songs].sort()}};
   }
-  async songTypeQuiz(id){
+  async songTypeQuiz(id, practice){
     const data=await this.load();
     const metadata=await this.studioInfo();
     if(this.songTypes?.data!==data)this.songTypes={data,pools:songTypePools(data,metadata)};
@@ -248,6 +249,7 @@ export class PlayLibrary {
     if(id==null)return {counts:Object.fromEntries([...pools].map(([key,pool])=>[key,Math.min(pool.length,SONG_TYPE_LENGTH)]))};
     const pool=pools.get(id);
     if(!pool?.length)throw Object.assign(Error('No playable songs for this quiz.'),{status:422});
+    if(practice) return practiceSlice(pool, data.version, practice, entry=>this.quizRecording(data,entry.group,entry.type,entry.audio));
     return {songs:drawSongTypeEntries(pool).map(entry=>this.quizRecording(data,entry.group,entry.type,entry.audio))};
   }
   quizRecording(data,group,type,audio=data.sources[group]){
@@ -255,7 +257,7 @@ export class PlayLibrary {
     return {type,audio,answers:titles,title:quiz?.title||sheet?.title||amqTitle,
       artist:quiz?.artist||sheet?.artist||amqArtist};
   }
-  async yearQuiz(year){
+  async yearQuiz(year, practice){
     const data=await this.load();
     if(this.years?.data!==data){
       const metadata=await this.studioInfo();
@@ -266,6 +268,18 @@ export class PlayLibrary {
     if(year==null)return {years:[...this.years.pools.keys()].filter(y=>y<cutoff).sort((a,b)=>b-a)};
     const pool=year<cutoff&&this.years.pools.get(year);
     if(!pool)throw Object.assign(Error('This year does not have a complete 30-song quiz.'),{status:422});
+    if(practice){
+      this.years.practice ??= new Map();
+      if(!this.years.practice.has(year)){
+        const entries=[];
+        for(const [type,shows] of pool){
+          const groups=new Set([...shows.values()].flatMap(ids=>[...ids]));
+          for(const group of groups) entries.push({group,type});
+        }
+        this.years.practice.set(year,entries);
+      }
+      return practiceSlice(this.years.practice.get(year),data.version,practice,entry=>this.quizRecording(data,entry.group,entry.type));
+    }
     const picks=shuffleRandom(drawYear(pool));
     return {songs:picks.map(({group,type})=>this.quizRecording(data,group,type))};
   }

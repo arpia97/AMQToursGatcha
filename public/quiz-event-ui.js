@@ -206,6 +206,6 @@ export function createEventQuiz({api, escape:e, sleeve, volumeControl, getVolume
        ev.altKey||ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.target?.closest?.('button,a,input,select,textarea,[contenteditable=true]'))return;
     ev.preventDefault();next();
   }
-  return {open,leave,mount,key,setVolume(value){if(audio)setSongVolume(audio,value/100);}, current:()=>id, active:()=>Boolean(event)&&!['lobby','done'].includes(phase)};
+  return {open,leave,mount,key,setVolume(value){if(audio)setSongVolume(audio,value/100);}, current:()=>id, name:()=>event?.name, active:()=>Boolean(event)&&!['lobby','done'].includes(phase)};
 }
 

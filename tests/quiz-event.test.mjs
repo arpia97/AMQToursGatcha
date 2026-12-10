@@ -13,6 +13,10 @@ test('link-only events serve a blind pool and grade titles and full artist compo
   assert.deepEqual(info.artists,['Duo','One','Two']);
   assert.equal(info.songs,undefined);
   await assert.rejects(eventAction(storage,{id:crypto.randomUUID(),action:'info'}),{status:404});
+  const practice=await eventAction(storage,{id,action:'practice'});
+  assert.deepEqual(practice.songs[0].songTitles,['Title','Alt Title']);
+  assert.deepEqual(practice.songs[0].rule,songs[0].rule);
+  assert.equal(practice.songs[0].url,undefined);
   const answer=artists=>eventAction(storage,{id,revision:info.revision,action:'answer',index:0,song:'alt-title',artists});
   assert.deepEqual(await answer(['Two','First']),{title:'Title',artist:'Duo',songCorrect:true,artistCorrect:true});
   assert.equal((await answer(['One'])).artistCorrect,false);

@@ -17,4 +17,9 @@ export function animeGradingKey(value,compact=false){
   const key=animeAnswerKey(value,compact);
   return (compact?playEditions:quizEditions).get(key)??key;
 }
+let practiceEditions;
+export function practiceAnimeAnswers(titles){
+  if(!practiceEditions)practiceEditions=new Map(editions.map(names=>[animeGradingKey(names[0]),names]));
+  return [...new Set(titles.flatMap(name=>[name,...(practiceEditions.get(animeGradingKey(name))||[])]))];
+}
 export const playAnimeGradingKey=value=>animeGradingKey(value,true);
