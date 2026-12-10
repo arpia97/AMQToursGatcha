@@ -59,7 +59,7 @@ import { createTitleOrderEditor } from "./title-order.js?v=title-visibility";
 import { loadOnce, loadStylesheet } from "./route-resources.js";
 import { loadQuizTitleDisplay, quizAnimeTitle } from "./quiz-title-display.js";
 import { pageErrorHTML } from "./page-error.js";
-import { createTradesUI } from "./trades-ui.js?v=picker-search";
+import { createTradesUI } from "./trades-ui.js?v=trade-picker-grid";
 import { createShowcaseEditor } from "./showcase-order.js?v=compact-showcase";
 import {
   createWishlistEditor,
@@ -108,7 +108,7 @@ import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from
 import { createFeatures } from "./features.js?v=listings-sort";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
 import { installNotificationSound } from "./notification-sound.js?v=volume";
-import { createInbox, settingTabs, inboxSettings } from "./inbox-ui.js?v=volume";
+import { createInbox, settingTabs, inboxSettings } from "./inbox-ui.js?v=settings-tabs";
 import { noticePanel } from "./player-notices.js?v=market-notice-links";
 import { applyGameState } from "./game-state.js";
 import { auctionRefreshIds, applyAuctionRefresh, syncBidForm } from "./auction-live.js";

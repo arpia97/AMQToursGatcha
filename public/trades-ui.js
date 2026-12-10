@@ -430,7 +430,7 @@ export function createTradesUI(h, ui) {
       return pickerLayout(filters + '<div class="trade-picker-grid">'+ (rows.join('') || '<p>No matching songs.</p>') +
         '</div>'+pagination(data.page,{through:data.through,more:data.hasMore,action:'trade-picker-page'}));
     }
-    const sellerWishlist=picker.listing ? `<label class="check-label"><input type="checkbox" id="trade-picker-seller-wishlist" ${picker.sellerWishlistOnly?'checked':''}> Seller’s Wishlist Only</label>` : '';
+    const sellerWishlist=picker.listing ? `<label><input type="checkbox" id="trade-picker-seller-wishlist" ${picker.sellerWishlistOnly?'checked':''}> Seller’s Wishlist Only</label>` : '';
     const available = (i) =>
       i.copies -
       (picker.listing ? bundle.filter((c) => c.card === i.card).length : 0);
@@ -452,7 +452,7 @@ export function createTradesUI(h, ui) {
     const data = collectionPage(items, picker.page, 12);
     picker.page = data.page;
     return pickerLayout(
-      `<div class="trade-picker-filters"><input id="trade-picker-query" class="search" aria-label="Search Trade Cards" placeholder="Search your cards…" value="${e(picker.query)}"><select id="trade-picker-kind" aria-label="Card Type">${[
+      `<section class="trade-card-filters" aria-label="Inventory filters"><div class="trade-card-filters-fields"><input id="trade-picker-query" class="search" aria-label="Search Trade Cards" placeholder="Search your cards…" value="${e(picker.query)}"><select id="trade-picker-kind" aria-label="Card Type">${[
         ["", "All Cards"],
         ["character", "Characters"],
         ["seiyuu", "Seiyuus"],
@@ -488,7 +488,7 @@ export function createTradesUI(h, ui) {
               )
               .join("")}</select>`
           : ""
-      }<label class="check-label"><input id="trade-picker-upgradable" type="checkbox" ${picker.upgradable ? "checked" : ""}> Upgradable only</label><label class="trade-picker-protected-label check-label"><input id="trade-picker-show-protected" type="checkbox" ${picker.showProtected ? "checked" : ""}> Show Protected Cards</label>${sellerWishlist}</div><p class="form-hint">${picker.showProtected ? "Protected cards are included. Unprotect a card to offer it for trade." : "Protected cards are excluded."}</p><div class="trade-picker-grid">${data.items.map((i) => {
+      }</div><div class="trade-card-filter-options" role="group" aria-label="Card filters"><label><input id="trade-picker-upgradable" type="checkbox" ${picker.upgradable ? "checked" : ""}> Upgradable only</label><label><input id="trade-picker-show-protected" type="checkbox" ${picker.showProtected ? "checked" : ""}> Show Protected Cards</label>${sellerWishlist}</div><p class="form-hint">${picker.showProtected ? "Protected cards are included. Unprotect a card to offer it for trade." : "Protected cards are excluded."}</p></section><div class="trade-picker-grid">${data.items.map((i) => {
           const avail = available(i);
           const disabled = picker.listing && bundle.length >= 10;
           if (i.protected) {

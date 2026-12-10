@@ -1,3 +1,4 @@
+import {settingsTabs} from './settings-tabs.js';
 import {songPoster} from './song-posters.js';
 import { marketNoticeHref } from "./market-notice-link.js";
 import { bindNotificationSoundControl, notificationSoundControl } from "./notification-sound.js?v=volume";
@@ -29,22 +30,11 @@ function describe(row, card) {
 }
 
 export function settingTabs(form, player, start) {
-  const general=document.createElement("section"), notices=document.createElement("section"), tabs=document.createElement("div");
+  const general=document.createElement("section"), notices=document.createElement("section");
   general.className="stack inbox-general"; general.id="settings-general";
   notices.id="settings-notifications"; notices.className="inbox-prefs";
   for(const child of [...form.children]) if(!child.matches(".form-error,[type=submit]")) general.append(child);
-  tabs.className="inbox-tabs"; tabs.setAttribute("role","tablist"); tabs.setAttribute("aria-label","Settings");
-  const panels=[general,notices];
-  function show(i) {
-    panels.forEach((p,j)=>{p.hidden=i!==j; const tab=tabs.children[j];tab.setAttribute("aria-selected",String(i===j));tab.tabIndex=i===j?0:-1;});
-  }
-  panels.forEach((p,i)=>{
-    const b=document.createElement("button");b.type="button";b.textContent=i?"Notifications":"General";
-    b.id=p.id+"-tab";b.setAttribute("role","tab");b.setAttribute("aria-controls",p.id);p.setAttribute("role","tabpanel");p.setAttribute("aria-labelledby",b.id);
-    b.onclick=()=>show(i);
-    b.onkeydown=e=>{if(["ArrowLeft","ArrowRight","Home","End"].includes(e.key)){e.preventDefault();const n=e.key==="Home"?0:e.key==="End"?1:1-i;show(n);tabs.children[n].focus();}};
-    tabs.append(b);
-  });
+  const {tabs,select}=settingsTabs([[general,"General"],[notices,"Notifications"]],start==="notifications"?1:0);
   const prefs=player.notice_preferences || {};
   function group(key){
     const rows=Object.entries(NOTICE_TYPES).filter(([,v])=>v[0]===key).map(([kind,[,label]])=>{
@@ -56,8 +46,8 @@ export function settingTabs(form, player, start) {
   notices.innerHTML='<section class="inbox-sound-setting">'+notificationSoundControl()+'</section>'+
     [["market","wishlist"],["quiz","social","tour"]].map(col=>'<div>'+col.map(group).join("")+'</div>').join("");
   bindNotificationSoundControl(notices);
-  form.prepend(tabs,general,notices); show(start==="notifications"?1:0);
-  general.addEventListener("invalid",()=>show(0),true);
+  form.prepend(tabs,general,notices);
+  general.addEventListener("invalid",()=>select(0),true);
 }
 export function inboxSettings(form) {
   return Object.fromEntries([...form.querySelectorAll("[data-notice-kind]")].map(el=>[el.dataset.noticeKind,el.checked]));

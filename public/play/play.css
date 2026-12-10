@@ -275,7 +275,21 @@ html:has(> .play-viewport, > .play-site #play-mobile-menu[open]) { overflow:hidd
   .play-console .review-list-tools .button {margin-left:auto}
   .console-library-sources {grid-template-columns:1fr}
 }
-#play-anime-list{border-block:1px solid var(--border);padding:14px 0;margin:14px 0}
+.play-settings-modal [data-play-settings] { display:grid; gap:12px }
+.play-settings-modal .inbox-tabs { margin:0 }
+.play-settings-panel { min-height:0; max-height:58dvh; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain }
+.play-settings-card,#play-anime-list { min-width:0; border:1px solid var(--border); border-radius:10px; padding:14px; background:#191c24 }
+.play-settings-card h3 { margin:0; font-size:14px }
+.play-settings-display { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.play-settings-card .form-hint { margin:0 }
+.play-settings-card .settings-section { margin:0 }
+.play-settings-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px }
+.play-settings-actions > * { margin:0 }
+.play-settings-card .inbox-pref { margin:0 }
+@media(max-width:400px) {
+  .play-settings-card,#play-anime-list { padding:11px }
+  .play-settings-modal .inbox-tabs button { padding-inline:8px; min-width:0 }
+}
 #play-anime-list h3,#play-anime-list p{margin:0}
 #play-anime-list [role=status]:empty{display:none}
 .play-console .review-badge { color:#efc987; }

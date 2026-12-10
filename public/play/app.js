@@ -1,3 +1,4 @@
+import {settingsTabs} from '../settings-tabs.js';
 import {normalizationControl,setNormalization} from '../song-normalization.js';
 import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=earned-packs';
 import {donatorBadge} from '../role-label.js';
@@ -158,15 +159,30 @@ async function saveAnimeList(form,remove=false){
     const result=await api('play-anime-list',body,undefined,{signal:AbortSignal.timeout(100000)});
     if(state.me?.id!==player)return;
     state.animeList=result.animeList;
-    if(form.isConnected && $("#modal").open)settings();
+    if(form.isConnected && $("#modal").open)settings(1);
     toast(remove?'List unlinked.':number(result.animeList.count)+' watched anime imported.');
   }catch(error){status.textContent=error.message;}
   finally{delete form.dataset.busy;for(const c of form.elements)c.disabled=false;}
 }
-function settings() {
-  modal('<h2>Settings</h2>'+(state.me?.unverified ? '<p>Unverified · Awaiting host approval for player listings, auctions and trades.</p>' : '')+membershipSettings(state.patreonEnabled, !!state.me)+cardSizeControl(currentCardSize())+'<label>Anime Titles<select id="play-settings-title-mode"><option value="romaji" ' + (titleMode === "romaji" ? 'selected' : '') + '>Romaji</option><option value="english" ' + (titleMode === "english" ? 'selected' : '') + '>English</option></select></label><p class="form-hint">Your title preference is shared with Gacha.</p>'+(state.me ? '<details class="settings-section"><summary>Quiz Hotkeys</summary><form id="play-quiz-hotkeys" class="stack"></form></details>' : '')+normalizationControl()+notificationSoundControl()+listForm()+'<a class="button secondary space-top" href="' + gachaHref('profile') + '">Gacha Profile ↗</a>', "settings-modal");
-  $("#modal-body").querySelector("[data-normalize-volume]").onchange=event=>setNormalization(event.target.checked);
-  bindNotificationSoundControl($("#modal-body"));
+function settings(tab=0) {
+  const notice=state.me?.unverified?'<p class="form-hint">Unverified · Awaiting host approval for player listings, auctions and trades.</p>':'';
+  const labels='<label>Anime Titles<select id="play-settings-title-mode"><option value="romaji" '+(titleMode==='romaji'?'selected':'')+'>Romaji</option><option value="english" '+(titleMode==='english'?'selected':'')+'>English</option></select></label>';
+  const hotkeys=state.me?'<details class="settings-section"><summary>Quiz Hotkeys</summary><form id="play-quiz-hotkeys" class="stack"></form></details>':'';
+  modal(`<h2>Settings</h2><div data-play-settings>
+    <section id="play-settings-general" class="stack play-settings-panel">
+      ${notice}<div class="play-settings-card stack"><h3>Display</h3><div class="play-settings-display">${cardSizeControl(currentCardSize())}${labels}</div><p class="form-hint">Your title preference is shared with Gacha.</p></div>
+      <div class="play-settings-card stack"><h3>Gameplay</h3>${normalizationControl()}${hotkeys}</div>
+      <div class="play-settings-card"><h3>Account</h3><div class="play-settings-actions">${membershipSettings(state.patreonEnabled,!!state.me)}<a class="button secondary" href="${gachaHref('profile')}">Gacha Profile ↗</a></div></div>
+    </section>
+    <section id="play-settings-watched" class="play-settings-panel">${listForm()}</section>
+    <section id="play-settings-notifications" class="play-settings-panel"><div class="play-settings-card stack"><h3>Notification Audio</h3>${notificationSoundControl()}</div></section>
+  </div>`,"settings-modal play-settings-modal");
+  const body=$("#modal-body"),container=body.querySelector('[data-play-settings]');
+  const panels=[['general','General'],['watched','Watched List'],['notifications','Notifications']]
+    .map(([id,label])=>[body.querySelector('#play-settings-'+id),label]);
+  container.prepend(settingsTabs(panels,tab).tabs);
+  body.querySelector("[data-normalize-volume]").onchange=event=>setNormalization(event.target.checked);
+  bindNotificationSoundControl(body);
   const form = $("#play-quiz-hotkeys"), player = state.me?.id;
   if (form) mountQuizHotkeys(form, state.me.quiz_hotkeys, async (quizHotkeys) => {
     await api("profile", {quizHotkeys});
