@@ -1,5 +1,12 @@
 # Shared Status and Handoff
 
+## Public Tour CSV feeds and settings layout
+
+Gacha runtime `28d8cb8` is live on Worker `2e211923-f975-4397-9467-f88c2e2a64d7`. The trade picker groups search and dropdowns above the checkbox filters. Play uses the shared Gacha-style settings tabs for General, Watched List, and Notifications. All 836 tests, JavaScript parsing and the Wrangler dry build passed. Chromium checked keyboard navigation, tab switching, notification volume, Watched List saving, and filter bounds from 320 to 1440 pixels. The live Play and Shop pages served the new entry points and seven assets matched the build.
+
+Tour Host source `1bb55da` is live on `amq-tours-host-production` version `3c4290ed-1bb0-4e85-a0ac-840071cb5396`. The CSV handler was packaged with the already-deployed Host application and portal assets to preserve unrelated work. All 137 Host tests and the Worker dry build passed. Anonymous production checks verified 1,952 completed tours, 616 player totals, live site and archive per-tour statistics, HEAD and missing-tour responses, and the existing Tour Platform page and JSON endpoint. API usage is in the Host `API.md`.
+
+
 ## Practice, marketplace controls and punctuation-tolerant search
 
 Runtime `6529f2c` including Practice `0c9b5ce` was pushed to main and deployed to Worker `amqtours-gatcha` version `0093c504-3012-4e47-943a-5a82b604aaa3` at 100% traffic. The release adds the seller wishlist filter for card offers, mine sorts for projected 12-hour credits and current fatigue, listing sorts for date and card rarity, enhancement copy requirements, a notification-volume preference, and punctuation-tolerant song and anime search.
