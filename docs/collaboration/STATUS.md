@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Quiz Practice preview
+
+Local runtime `0c9b5ce` adds a configurable practice pool, cross-category quiz selection and locally graded rounds. Competitive Practice downloads the selected audio before play. Practice uses no ranked run, credit or integrity-alert mutations. Results show ten entries per page with a missed-answer filter. The owner requested a preview before release.
+
+All 835 tests, the syntax checks and the Wrangler dry build passed. Chromium checked the settings and column filters at 1440 and 390 pixels, an offline run including restart and results, offline shared-event grading, and a 120-answer session including page jump and missed-only review. Local preview files are under `outputs/quiz-practice-preview` in the workspace. Awaiting owner review before push and deployment.
+
 ## Repeat one song in Music
 
 Runtime `1da6288` is live on Gacha Worker `e4d0ceba-5e27-4ef6-a3ef-053959c1664e`. The shared Music control cycles from off to playlist repeat to repeat-one, which shows a small 1. Repeat-one restarts the track at its natural end and keeps Next available for manual skips.
