@@ -812,7 +812,7 @@ const workingTitlePopovers = installDetailPopovers(document);
 let quizUI, arcadePage;
 const quizPlaying = () => page() === "quiz" && quizUI?.active();
 const loadQuizUI = loadOnce(async () => {
-  const { createQuizUI } = await import("./quiz-ui.js?v=picker-search");
+  const { createQuizUI } = await import("./quiz-ui.js?v=center-close");
   return quizUI = createQuizUI({
     gachaLayout: true,
     api,

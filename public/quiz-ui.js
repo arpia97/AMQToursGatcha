@@ -1,4 +1,4 @@
-import {openPracticeSetup} from './quiz-practice-setup.js';
+import {openPracticeSetup} from './quiz-practice-setup.js?v=center-close';
 import {createPracticePlayer} from './quiz-practice-player.js?v=punctuation';
 import {practiceType} from './quiz-practice-rules.js';
 import {setSongVolume} from './song-normalization.js';

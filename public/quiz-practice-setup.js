@@ -10,7 +10,7 @@ export function openPracticeSetup({escape:e,directory,fetchPool,initial,defaults
   const filters={title:'',anime:'',artist:'',type:''};
   const field=(name,label,min,max,value)=>`<label>${label}<input type="number" data-setting="${name}" min="${min}" max="${max}" value="${value}" required></label>`;
   const toggle=(key,label,hint='')=>`<label class="practice-toggle" title="${e(hint||label)}"><input type="checkbox" data-setting="${key}" ${settings[key]?'checked':''}><span>${label}</span>${key==='competitive'?'<small>Play offline after download</small>':''}</label>`;
-  dialog.innerHTML=`<header class="practice-heading"><div><h2 id="practice-title">Quiz Practice</h2><p>Build a song pool and choose how to practice.</p></div><button type="button" data-close aria-label="Close practice settings">×</button></header>
+  dialog.innerHTML=`<header class="practice-heading"><div><h2 id="practice-title">Quiz Practice</h2><p>Build a song pool and choose how to practice.</p></div><button type="button" data-close aria-label="Close practice settings"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8m0-8-8 8"/></svg></button></header>
     <div class="practice-columns"><main><section class="practice-settings"><h3>Session settings</h3>
     <div class="practice-fields">${field('count','Total songs',1,99999,settings.count)}${field('seconds','Guess time (s)',1,120,settings.seconds)}
     <label>Sample point<select data-setting="sample"><option value="random">Random</option><option value="fixed">Set time</option></select></label>

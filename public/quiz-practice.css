@@ -13,7 +13,8 @@ dialog.practice-dialog[open]{display:flex;flex-direction:column}
 .practice-heading p,.practice-dialog aside p{margin-top:4px;color:var(--pr-muted);font-size:13px}
 .practice-dialog button:not(.button),.practice-player .practice-page button{color:var(--pr-ink);background:var(--pr-surface);border:1px solid var(--pr-line);border-radius:6px;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer}
 .practice-dialog button:disabled{opacity:.5;cursor:default}
-.practice-dialog button[data-close]{width:32px;height:32px;padding:0;font-size:20px;line-height:1}
+.practice-dialog button[data-close]{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0}
+.practice-dialog button[data-close] svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 .practice-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(215px,25%);min-height:0;overflow:auto}
 .practice-columns>main,.practice-columns>aside{min-width:0;padding:18px 20px;align-self:stretch;margin:0;width:auto;max-width:none}
 .practice-columns>aside{background:#151920;border-left:1px solid var(--pr-line);display:flex;flex-direction:column;gap:8px}
