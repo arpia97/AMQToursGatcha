@@ -1,7 +1,6 @@
-import {settingsTabs} from './settings-tabs.js';
 import {songPoster} from './song-posters.js';
 import { marketNoticeHref } from "./market-notice-link.js";
-import { bindNotificationSoundControl, notificationSoundControl } from "./notification-sound.js?v=volume";
+import { notificationSoundControl } from "./notification-sound.js?v=volume";
 import { NOTICE_TYPES, NOTICE_GROUPS, noticeGroup, noticeDefault } from "./notification-types.js";
 import { noticeCopy } from "./player-notices.js?v=market-notice-links";
 import { playQuizHref } from "./play-navigation.js";
@@ -29,25 +28,17 @@ function describe(row, card) {
   }
 }
 
-export function settingTabs(form, player, start) {
-  const general=document.createElement("section"), notices=document.createElement("section");
-  general.className="stack inbox-general"; general.id="settings-general";
-  notices.id="settings-notifications"; notices.className="inbox-prefs";
-  for(const child of [...form.children]) if(!child.matches(".form-error,[type=submit]")) general.append(child);
-  const {tabs,select}=settingsTabs([[general,"General"],[notices,"Notifications"]],start==="notifications"?1:0);
+export function notificationSettingsPanel(player) {
   const prefs=player.notice_preferences || {};
   function group(key){
     const rows=Object.entries(NOTICE_TYPES).filter(([,v])=>v[0]===key).map(([kind,[,label]])=>{
       const friend=kind==="quiz-friend-beaten", on=friend?player.notify_friends_quiz:(prefs[kind]??noticeDefault(kind));
       return '<label class="inbox-pref">'+label+'<input type="checkbox" role="switch" data-notice-kind="'+kind+'" '+(friend?'name="notifyFriendsQuiz" ':'')+(on?'checked':'')+'></label>';
     });
-    return '<section><h3><span style="color:'+color[key]+'">'+glyph[key]+'</span> '+NOTICE_GROUPS[key]+'</h3>'+rows.join("")+'</section>';
+    return '<details class="notice-settings-group"><summary><span aria-hidden="true" style="color:'+color[key]+'">'+glyph[key]+'</span>'+NOTICE_GROUPS[key]+'</summary><div>'+rows.join("")+'</div></details>';
   }
-  notices.innerHTML='<section class="inbox-sound-setting">'+notificationSoundControl()+'</section>'+
-    [["market","wishlist"],["quiz","social","tour"]].map(col=>'<div>'+col.map(group).join("")+'</div>').join("");
-  bindNotificationSoundControl(notices);
-  form.prepend(tabs,general,notices);
-  general.addEventListener("invalid",()=>select(0),true);
+  return '<h3>Notifications</h3><div class="inbox-sound-setting play-pref-group"><h4>Notification Audio</h4>'+notificationSoundControl()+'</div>'+
+    Object.keys(NOTICE_GROUPS).map(group).join("");
 }
 export function inboxSettings(form) {
   return Object.fromEntries([...form.querySelectorAll("[data-notice-kind]")].map(el=>[el.dataset.noticeKind,el.checked]));

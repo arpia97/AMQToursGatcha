@@ -44,8 +44,6 @@
 .inbox-empty { padding:28px 4px; text-align:center }
 .inbox-feed footer { justify-content:flex-end; margin:12px 0 }
 dialog.settings-modal { width:min(660px,calc(100vw - 26px)); scrollbar-width:none }
-#profile-form>.inbox-tabs { border-bottom:1px solid #363944; padding-bottom:7px }
-#profile-form>.inbox-general,#profile-form>.inbox-prefs { min-height:0; max-height:57dvh; overflow:auto; overscroll-behavior:contain; scrollbar-width:none; padding:3px }
 .inbox-prefs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
 .inbox-prefs>div { display:grid; gap:10px; align-content:start }
 .inbox-prefs>.inbox-sound-setting { grid-column:1/-1 }
@@ -96,3 +94,114 @@ dialog.settings-modal { width:min(660px,calc(100vw - 26px)); scrollbar-width:non
 .inbox-volume span{display:flex;align-items:center;gap:8px}
 .inbox-volume input[type=range]{width:clamp(65px,20vw,140px);min-height:0;margin:0;padding:0;accent-color:var(--mint)}
 .inbox-volume output{min-width:3.5ch;text-align:right;font-variant-numeric:tabular-nums}
+
+dialog.preferences-modal {
+  width:min(760px,calc(100vw - 24px)); max-width:calc(100vw - 24px); padding:0; overflow:hidden;
+  border:1px solid #434853; border-radius:16px; background:#1b1e26;
+}
+.preferences-header {
+  display:flex; align-items:center; gap:12px; padding:16px 58px 16px 20px;
+  border-bottom:1px solid #363c45; background:linear-gradient(100deg,#243431,#1d242b 58%,#1b1e26);
+}
+.preferences-header img { width:36px; height:36px; border-radius:9px; }
+.preferences-header h2 { margin:0; font-size:21px; }
+.preferences-modal .dialog-close { top:18px; right:16px; width:32px; height:32px; }
+.preferences-modal .preferences-layout { display:grid; grid-template-columns:162px minmax(0,1fr); }
+.preferences-modal .inbox-tabs {
+  display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:5px; margin:0; padding:16px 10px;
+  border-right:1px solid #343944; background:#171a21;
+}
+.preferences-modal .inbox-tabs button {
+  min-width:0; min-height:38px; margin:0; padding:7px 13px; border-radius:7px; text-align:left; font-weight:600;
+}
+.preferences-modal .inbox-tabs button[aria-selected=true] {
+  color:var(--pref-ink,#cdf0d8); background:var(--pref-active,#253a33); border-color:var(--pref-stroke,#3a554a); box-shadow:inset 3px 0 var(--pref-accent,#b6e2c5);
+}
+.preferences-modal .inbox-tabs button:hover { background:#252a34; }
+.preferences-content {
+  min-width:0; height:min(460px,calc(86dvh - 76px)); overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+}
+.preferences-panel { min-width:0; padding:22px 26px 26px; }
+.preferences-panel h3 { margin:0 0 18px; font-size:20px; line-height:1.25; }
+.play-pref-group + .play-pref-group { border-top:1px solid #353944; margin-top:16px; padding-top:16px; }
+.play-pref-group h4 { margin:0 0 10px; color:var(--pref-ink,#a8cebb); font-size:11px; letter-spacing:.09em; text-transform:uppercase; }
+.play-pref-fields { display:grid; gap:9px; }
+.play-pref-fields label, .preferences-panel label.check-label, .preferences-panel label.inbox-pref {
+  display:flex; flex-flow:row wrap; align-items:center; justify-content:space-between; gap:8px; min-height:34px;
+  margin:0; padding:0; border:0; color:var(--text); font-size:13px;
+}
+.play-pref-fields select { width:min(52%,190px); margin:0; }
+.preferences-panel label.check-label input { order:1; margin:0; accent-color:var(--mint); width:18px; height:18px; }
+.preferences-panel .form-hint { margin:8px 0 0; line-height:1.5; }
+.preferences-panel label.inbox-pref + label { margin-top:9px; padding-top:12px; border-top:1px solid var(--border); border-radius:0; }
+.play-settings-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.play-settings-actions > * { margin:0; }
+.preferences-panel form { margin:0; min-width:0; }
+.preferences-panel #play-anime-list { display:grid; gap:14px; }
+#play-anime-list h3,#play-anime-list p { margin:0; }
+#play-anime-list h3 + p { margin-top:-8px; }
+#play-anime-list input, #play-anime-list select { max-width:100%; min-width:0; }
+#play-anime-list [role=status]:empty { display:none; }
+.play-list-statuses { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:0; padding:0; border:0; }
+.play-list-statuses legend { padding:0 0 8px; }
+.play-list-statuses label {
+  display:flex; flex-direction:row; align-items:center; gap:8px; padding:9px; margin:0;
+  border:1px solid var(--border); border-radius:6px; background:#20232c; cursor:pointer;
+}
+.play-list-statuses label:has(:checked) { border-color:#49685a; background:#202c29; }
+.play-list-statuses input[type=checkbox] { width:1rem; height:1rem; margin:0; accent-color:var(--mint); }
+.preferences-panel #play-quiz-hotkeys > p { margin:0; }
+.preferences-panel .hotkey-row { padding:8px 0; }
+.preferences-panel :focus-visible { outline:2px solid #b6e2c5; outline-offset:2px; }
+@media(max-width:600px) {
+  .preferences-modal .preferences-layout { grid-template-columns:minmax(0,1fr); }
+  .preferences-modal .inbox-tabs {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:8px 12px;
+    border-right:none; border-bottom:1px solid #343944;
+  }
+  .preferences-modal .inbox-tabs button { min-height:36px; text-align:center; }
+  .preferences-modal .inbox-tabs button[aria-selected=true] { box-shadow:inset 0 -2px var(--pref-accent,#b6e2c5); }
+  .preferences-content { height:min(460px,calc(88dvh - 168px)); }
+  .preferences-panel { padding:18px 16px; }
+}
+@media(max-height:370px) {
+  dialog.preferences-modal { max-height:95dvh; overflow:auto; }
+  .preferences-content { height:auto; overflow:visible; }
+}
+
+#settings-notifications {display:grid;grid-template-columns:1fr;align-content:start;gap:6px;}
+#settings-notifications .inbox-sound-setting {padding:8px 12px;margin-bottom:4px;}
+#settings-notifications .inbox-sound-setting h3 {padding:0 0 4px;background:none;}
+#settings-notifications .inbox-pref {border:0;border-radius:0;padding:6px 0;gap:12px;margin:0;min-height:32px;}
+#settings-notifications .inbox-pref + .inbox-pref {border-top:1px solid var(--border);}
+.notice-settings-group {border:1px solid var(--border);border-radius:9px;background:var(--panel);}
+.notice-settings-group summary {cursor:pointer;padding:9px 12px;font-weight:650;}
+.notice-settings-group summary span {margin-inline:4px 6px;}
+.notice-settings-group > div {padding:0 12px 5px;}
+
+.gacha-settings-modal { --pref-accent:#f1788c; --pref-ink:#efb7c2; --pref-stroke:#65424e; --pref-active:#382730; }
+.gacha-settings-modal .preferences-header { background:linear-gradient(100deg,#382a32,#28232c 58%,#1b1e26); }
+.gacha-settings-modal #profile-form { margin:0; }
+.gacha-settings-modal .preferences-content { height:min(460px,calc(86dvh - 140px)); }
+.gacha-settings-modal .gacha-settings-footer {
+  display:flex; align-items:center; justify-content:flex-end; gap:12px; padding:10px 16px; margin:0;
+  border-top:1px solid var(--border); background:#1d2029;
+}
+.gacha-settings-footer .form-error { flex:1; margin:0; }
+.gacha-settings-footer .button { flex:none; }
+.gacha-profile-fields > label { display:grid; gap:5px; }
+.gacha-profile-fields > label + p { margin:4px 0 15px; }
+.gacha-settings-modal select { min-width:0; max-width:100%; }
+.gacha-settings-modal .check-label { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+.gacha-settings-modal .check-label input { grid-column:2; grid-row:1; }
+.gacha-settings-modal .play-pref-fields .form-hint { flex-basis:100%; margin:0 0 4px; font-weight:400; }
+.gacha-settings-modal #settings-general > .button { margin-top:12px; }
+#settings-notifications .inbox-sound-setting { padding:0 0 10px; }
+#settings-notifications .inbox-sound-setting h4 { margin-top:0; }
+.gacha-settings-modal .preferences-panel:focus-visible { outline-color:var(--pref-accent); }
+@media(max-width:600px) {
+  .gacha-settings-modal .preferences-content { height:min(460px,calc(88dvh - 225px)); }
+}
+@media(max-height:370px) {
+  .gacha-settings-modal .preferences-content { height:auto; }
+}

@@ -275,23 +275,6 @@ html:has(> .play-viewport, > .play-site #play-mobile-menu[open]) { overflow:hidd
   .play-console .review-list-tools .button {margin-left:auto}
   .console-library-sources {grid-template-columns:1fr}
 }
-.play-settings-modal [data-play-settings] { display:grid; gap:12px }
-.play-settings-modal .inbox-tabs { margin:0 }
-.play-settings-panel { min-height:0; max-height:58dvh; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain }
-.play-settings-card,#play-anime-list { min-width:0; border:1px solid var(--border); border-radius:10px; padding:14px; background:#191c24 }
-.play-settings-card h3 { margin:0; font-size:14px }
-.play-settings-display { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
-.play-settings-card .form-hint { margin:0 }
-.play-settings-card .settings-section { margin:0 }
-.play-settings-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px }
-.play-settings-actions > * { margin:0 }
-.play-settings-card .inbox-pref { margin:0 }
-@media(max-width:400px) {
-  .play-settings-card,#play-anime-list { padding:11px }
-  .play-settings-modal .inbox-tabs button { padding-inline:8px; min-width:0 }
-}
-#play-anime-list h3,#play-anime-list p{margin:0}
-#play-anime-list [role=status]:empty{display:none}
 .play-console .review-badge { color:#efc987; }
 .play-console [data-review-view][aria-pressed=true] { color:var(--mint); border-color:var(--mint); }
 
@@ -311,9 +294,6 @@ html:has(> .play-viewport, > .play-site #play-mobile-menu[open]) { overflow:hidd
 .play-header [hidden] { display:none; }
 .play-header .account-menu { text-align:left; }
 
-.play-list-statuses { display:flex; flex-wrap:wrap; gap:.5rem 1rem; margin:0; padding:.6rem .8rem; border:1px solid var(--line); border-radius:8px; }
-.play-list-statuses label { display:inline-flex; align-items:center; gap:.4rem; }
-.play-list-statuses input[type=checkbox] { width:1rem; height:1rem; margin:0; }
 .play-live[hidden] { display:none; }
 .play-live { margin:0; padding:7px clamp(14px,3vw,40px); background:var(--panel); border-bottom:1px solid var(--border); font-size:12px; }
 .play-live summary { cursor:pointer; width:fit-content; }

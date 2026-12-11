@@ -47,6 +47,7 @@ export class Demo {
       this.s = JSON.parse(localStorage.getItem(KEY));
     } catch {}
     if (!this.s) this.reset();
+    if (this.s.me) this.s.me.login_days ??= 1;
     this.s.cardFavorites = demoFavorites(this.s);
     if((this.s.automaticTradeDefaultsRevision||0)<2){
       if(this.s.automaticTradeDefaultsRevision===1)for(const item of this.s.inventory)item.for_trade=0;
@@ -63,6 +64,7 @@ export class Demo {
       balance: 2800,
       earned: 12500,
       daily: null,
+      login_days: 1,
     };
     me.avatar_card = this.cards[1].id;
     this.s = {
@@ -181,6 +183,21 @@ export class Demo {
   async request(path, b) {
     const s = this.s;
     s.now = Date.now();
+    // Preview the calendar without issuing rewards in the browser sandbox.
+    if (path === "login-check-in") return { ...s.me, streakPacks: s.streakPacks || [] };
+    if (path === "play-state") return {me:structuredClone(s.me),animeList:s.animeList || null};
+    if (path === "play-anime-list") {
+      if(b.remove) s.animeList=null;
+      else {
+        if(b.provider!=="anilist-export") throw Error("Use an AniList JSON export in the local demo.");
+        const file=b.file || s.animeList;
+        if(!file?.groups) throw Error("Choose an AniList JSON export.");
+        const count=new Set(b.statuses.flatMap(key=>file.groups[key])).size;
+        s.animeList={provider:"anilist",source:"export",name:file.name,groups:file.groups,statuses:b.statuses,count,updated:s.now};
+      }
+      this.save();
+      return {animeList:s.animeList};
+    }
     if (path === "my-titles") return { role: s.me?.role || null, titles: [] };
     if (path === "featured")
       return {
@@ -299,6 +316,8 @@ export class Demo {
         packType:special?'special':b.premium?'premium':'normal',cardsPerPack:special?10:5,
       };
     } else if (path === "profile") {
+      if (b.quizHotkeys !== undefined) s.me.quiz_hotkeys=b.quizHotkeys;
+      if (b.noticePreferences !== undefined) s.me.notice_preferences=b.noticePreferences;
       if (b.autosellBelow !== undefined) {
         if (b.autosellBelow && !["D", "C", "B", "A", "S", "SS", "SSS", "Ubers", "AG"].includes(b.autosellBelow))
           throw Error("Choose a valid auto-sell rarity.");

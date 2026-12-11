@@ -2137,6 +2137,11 @@ export class Game extends DurableObject {
       }
       return json(portalIdentity(profile));
     }
+    if (path === "state" && !post && url.searchParams.get("view")==="settings") {
+      if (!session) fail("Sign in to open settings.",401);
+      const inventory=e.all("SELECT card,level FROM inventory WHERE player=? ORDER BY position IS NULL,position",session.player);
+      return json({me:e.player(session.player),inventory,catalog:e.catalogStore.cards(inventory.map(i=>i.card)),patreonEnabled:!!this.patreon});
+    }
     if (path === "state" && !post) {
       if (session)
         e.tx(() => {

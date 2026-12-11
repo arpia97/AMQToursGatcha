@@ -65,7 +65,7 @@ function createMobileNavigation({ bottom, groups, route, brand, secondary, prefe
     const current = route();
     if (previousRoute && current !== previousRoute) close();
     previousRoute = current;
-    const links = [...source.querySelectorAll('a')];
+    const links = [...source.querySelectorAll('a'), ...document.querySelectorAll('.shell-switch [data-mobile-key]')];
     const byKey = new Map(links.map(a => [a.dataset.mobileKey || keyOf(a), a]));
     for (const link of additionalLinks()) {
       const a = document.createElement('a'); a.href = link.href; a.dataset.mobileKey = link.key;

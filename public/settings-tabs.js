@@ -32,3 +32,33 @@ export function settingsTabs(panels,initial=0) {
   select(initial);
   return {tabs,select};
 }
+
+export function preferencesHeader(title) {
+  return `<header class="preferences-header"><img src="amq-tours-logo.png" width="36" height="36" alt=""><h2>${title}</h2></header>`;
+}
+
+export function preferencesLayout(prefix,sections) {
+  return `<div class="preferences-layout"><div class="preferences-content">${sections.map(([key,,content]) =>
+    `<section id="${prefix}-${key}" class="preferences-panel">${content}</section>`).join("")}</div></div>`;
+}
+
+export function mountPreferenceTabs(root,sections,start) {
+  const layout=root.querySelector(".preferences-layout");
+  const content=layout.querySelector(".preferences-content");
+  const panels=sections.map(([,label],i)=>[content.children[i],label]);
+  const {tabs,select}=settingsTabs(panels,Math.max(0,sections.findIndex(([key])=>key===start)));
+  layout.prepend(tabs);
+  tabs.addEventListener("click",()=>{ content.scrollTop=0; });
+  tabs.addEventListener("keydown",event=>{
+    if (["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) content.scrollTop=0;
+    if (!["ArrowUp","ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    const buttons=Array.from(tabs.children);
+    const step=matchMedia("(max-width:600px)").matches ? 2 : 1;
+    const index=buttons.indexOf(event.target)+(event.key==="ArrowDown"?step:-step);
+    const next=buttons[(index+buttons.length)%buttons.length];
+    next.click();
+    next.focus();
+  });
+  panels.forEach(([panel],i)=>panel.addEventListener("invalid",()=>select(i),true));
+}

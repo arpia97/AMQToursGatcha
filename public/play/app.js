@@ -1,14 +1,12 @@
-import {settingsTabs} from '../settings-tabs.js';
-import {normalizationControl,setNormalization} from '../song-normalization.js';
+import {openGachaSettings} from "../gacha-settings.js";
+import {openPlaySettings} from "../play-settings.js";
+import {createAvatarEditor} from "../avatar-editor.js?v=gallery-avatar";
+import {installAccountTabs, loadSettingsHere, consumeAccountDestination, historyChoices} from "../shell-account.js";
 import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=earned-packs';
 import {donatorBadge} from '../role-label.js';
-import {createDonatorCheckout, membershipSettings} from '../donator-checkout.js?v=patreon-page';
-import { mountQuizHotkeys } from "../quiz-hotkey-settings.js";
-import {readAniListExport} from "../play-anilist-export.js";
-import {watchedListStatuses} from "../play-list-statuses.js";
+import {createDonatorCheckout} from '../donator-checkout.js?v=patreon-page';
 import { installPlayAccountMenu } from "../play-account-menu.js?v=volume";
-import { bindNotificationSoundControl, notificationSoundControl } from "../notification-sound.js?v=volume";
-import { cardSizeControl, installCardSize } from "../card-preferences.js";
+import { installCardSize } from "../card-preferences.js";
 import {playPools} from '../play-pool.js';
 import {DUEL_FORMAT, ONE_TEAM_FORMAT, lobbyGameMode, queueMode as modeForQueue} from '../play-mode-rules.js';
 import {ARENA_FORMAT} from '../play-arena-config.js';
@@ -26,7 +24,7 @@ import {preparationLabel,percentDone} from "../play-setup-progress.js";
 import { installTitleMotion } from "../title-motion.js";
 import { installDetailPopovers } from "../detail-popover.js";
 
-installTitleMotion();
+const titleMotion = installTitleMotion();
 installDetailPopovers(document);
 const $ = (selector) => document.querySelector(selector);
 const mobileTabs = new Set(["overview", "ngmc-ranked", "quiz"]);
@@ -89,6 +87,7 @@ function avatarHTML(me = state.me, card = state.avatar) {
   return '<span class="profile-avatar tier-' + rarityClass(card.rarity) + ' ' + cardFrameClass(card.level) + '">' + cardAura(card.level) +
     '<span class="avatar-crop" style="' + avatarCropStyle(me.avatar_crop) + '"><img src="' + escape(avatarArtwork(me.avatar_crop)||card.image) + '" alt=""></span><b>' + levelLabel(card.level) + '</b></span>';
 }
+installAccountTabs($("#account-menu"), "play");
 const accountMenu = installPlayAccountMenu({ $, api, modal, escape, number, avatarHTML, gachaHref, state: () => state });
 const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>state,modal,api,fail);
 function header() {
@@ -116,80 +115,18 @@ function profile() {
   modal('<section class="play-account-summary"><h2>' + escape(me.name) + '</h2>' + hostBadge + donatorBadge(me.donatorTitle ?? me.donator) +
     '<p>AMQ Tours ID · ' + escape(me.id) + '</p><div class="stat-grid"><div class="stat"><span>Available</span><strong>' + number(me.balance) + '</strong></div><div class="stat"><span>Lifetime Earned</span><strong>' + number(me.earned) + '</strong></div></div></section><div class="play-account-actions"><a class="button" href="' + gachaHref('player/' + encodeURIComponent(me.id)) + '">Your Profile ↗</a>'+(me.is_admin?'<button class="button secondary" data-action="play-console">Play Host Console</button>':'')+'<a class="button secondary" href="/tour/profile">Tour Platform ↗</a></div>');
 }
-function listSourceFields(provider, list) {
-  if (provider==='anilist-export') {
-    const saved=list?.source==='export';
-    return '<p class="form-hint">Install the <a href="https://greasyfork.org/en/scripts/370473-automail" target="_blank" rel="noopener noreferrer">Automail script</a> in Tampermonkey to enable JSON exports. In AniList, go to <a href="https://anilist.co/settings/import" target="_blank" rel="noopener noreferrer">Settings → Import Lists</a> and select <strong>Export Anime</strong>. Upload the downloaded JSON file below.</p>'+
-      '<label>AniList JSON File<input type="file" name="exportFile" accept=".json,application/json" '+(saved?'':'required')+'></label>'+
-      (saved?'<small>Choose a new export to replace your list, or change the statuses below.</small>':'');
-  }
-  return '<label>Username or public list URL<input name="username" required maxlength="180" autocomplete="off" placeholder="Username or profile URL" value="'+escape(list?.provider===provider?list.name:'')+'"></label>';
+function setPlayTitle(value) {
+  titleMode = value === "english" ? "english" : "romaji";
+  try { storage.setItem("amqtours-title-mode", titleMode); } catch {}
+  if (mode === "quiz") renderQuiz();
+  if (['song-artist','ngmc-ranked',DUEL_FORMAT].includes(mode)) songArtist?.render();
 }
-function listForm(){
-  const list=state.animeList;
-  const provider=list?.source==='export'?'anilist-export':list?.provider??'myanimelist';
-  return '<form id="play-anime-list" class="stack"><h3>Watched Anime List</h3><p class="form-hint">Choose which entries to include in Watched games.</p>'+
-    '<label>List Source<select name="provider">'+Object.entries({myanimelist:'MyAnimeList',anilist:'AniList Username','anilist-export':'AniList JSON Export'}).map(([key,label])=>'<option value="'+key+'" '+(provider===key?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
-    '<div data-list-fields>'+listSourceFields(provider,list)+'</div>'+
-    '<fieldset class="play-list-statuses"><legend>Include in Watched</legend>'+Object.entries(watchedListStatuses).map(([key,label])=>
-      '<label><input type="checkbox" name="statuses" value="'+key+'" '+(!list?.statuses||list.statuses.includes(key)?'checked':'')+'>'+label+'</label>').join('')+'</fieldset>'+
-    (list?'<small>'+number(list.count)+' anime · Updated '+escape(new Date(list.updated).toLocaleDateString())+'</small>':'')+
-    '<p role="status" aria-live="polite"></p><div><button type="submit" class="button mint">'+(list?'Update List':'Import List')+'</button> '+(list?'<button type="button" class="button secondary" data-list-remove>Unlink</button>':'')+'</div></form>';
-}
-async function saveAnimeList(form,remove=false){
-  const status=form.querySelector('[role=status]'),player=state.me?.id;
-  if(!player||form.dataset.busy)return;
-  const data=new FormData(form);
-  const body=remove?{remove:true}:{provider:data.get('provider')};
-  if(!remove){
-    body.statuses=data.getAll('statuses');
-    if(!body.statuses.length){status.textContent='Select at least one list status.';return;}
-  }
-  form.dataset.busy="1";
-  for(const control of form.elements)control.disabled=true;
-  status.textContent=remove?'Unlinking…':'Importing anime…';
-  try{
-    if (!remove && body.provider==='anilist-export') {
-      const file=form.elements.exportFile.files[0];
-      if (file) {
-        if (file.size>64*1024*1024) throw Error('Choose an AniList export smaller than 64 MB.');
-        body.file=readAniListExport(await file.text());
-      }
-    } else if (!remove) body.username=data.get('username');
-    const result=await api('play-anime-list',body,undefined,{signal:AbortSignal.timeout(100000)});
-    if(state.me?.id!==player)return;
-    state.animeList=result.animeList;
-    if(form.isConnected && $("#modal").open)settings(1);
-    toast(remove?'List unlinked.':number(result.animeList.count)+' watched anime imported.');
-  }catch(error){status.textContent=error.message;}
-  finally{delete form.dataset.busy;for(const c of form.elements)c.disabled=false;}
-}
-function settings(tab=0) {
-  const notice=state.me?.unverified?'<p class="form-hint">Unverified · Awaiting host approval for player listings, auctions and trades.</p>':'';
-  const labels='<label>Anime Titles<select id="play-settings-title-mode"><option value="romaji" '+(titleMode==='romaji'?'selected':'')+'>Romaji</option><option value="english" '+(titleMode==='english'?'selected':'')+'>English</option></select></label>';
-  const hotkeys=state.me?'<details class="settings-section"><summary>Quiz Hotkeys</summary><form id="play-quiz-hotkeys" class="stack"></form></details>':'';
-  modal(`<h2>Settings</h2><div data-play-settings>
-    <section id="play-settings-general" class="stack play-settings-panel">
-      ${notice}<div class="play-settings-card stack"><h3>Display</h3><div class="play-settings-display">${cardSizeControl(currentCardSize())}${labels}</div><p class="form-hint">Your title preference is shared with Gacha.</p></div>
-      <div class="play-settings-card stack"><h3>Gameplay</h3>${normalizationControl()}${hotkeys}</div>
-      <div class="play-settings-card"><h3>Account</h3><div class="play-settings-actions">${membershipSettings(state.patreonEnabled,!!state.me)}<a class="button secondary" href="${gachaHref('profile')}">Gacha Profile ↗</a></div></div>
-    </section>
-    <section id="play-settings-watched" class="play-settings-panel">${listForm()}</section>
-    <section id="play-settings-notifications" class="play-settings-panel"><div class="play-settings-card stack"><h3>Notification Audio</h3>${notificationSoundControl()}</div></section>
-  </div>`,"settings-modal play-settings-modal");
-  const body=$("#modal-body"),container=body.querySelector('[data-play-settings]');
-  const panels=[['general','General'],['watched','Watched List'],['notifications','Notifications']]
-    .map(([id,label])=>[body.querySelector('#play-settings-'+id),label]);
-  container.prepend(settingsTabs(panels,tab).tabs);
-  body.querySelector("[data-normalize-volume]").onchange=event=>setNormalization(event.target.checked);
-  bindNotificationSoundControl(body);
-  const form = $("#play-quiz-hotkeys"), player = state.me?.id;
-  if (form) mountQuizHotkeys(form, state.me.quiz_hotkeys, async (quizHotkeys) => {
-    await api("profile", {quizHotkeys});
-    if (state.me?.id !== player) return;
-    state.me.quiz_hotkeys = quizHotkeys;
-    if (mode === "quiz") renderQuiz();
-  });
+function settings() {
+  openPlaySettings({state, currentPlayer:()=>state.me?.id, modal, escape, number, api, toast, currentCardSize, titleMode,
+    onTitle:setPlayTitle, gachaHref, onList: list => { state.animeList=list; }, onHotkeys: keys => {
+      if (state.me) state.me.quiz_hotkeys=keys;
+      if (mode==="quiz") renderQuiz();
+    }});
 }
 async function refreshAccount(expectedPlayer) {
   try {
@@ -373,11 +310,12 @@ function createQuizController(createQuizUI) {
   });
 }
 function nav() {
+  $("#page-name").textContent = playPage(mode).name;
   document.title = playPage(mode).name + " · AMQ Tours Play";
   document.body.classList.toggle("play-viewport", !["quiz","rankings","host","song-catalogue"].includes(mode));
   $('.play-live').hidden=mode==='overview'||mode==='host';
   const link = (item, compact = false) => '<a href="' + playHref(item.id) + '" data-play-mode="' + item.id + '"' +
-    (mode === item.id ? ' aria-current="page"' : '') + ' aria-label="' + item.name + '">' + icon(item.icon) +
+    (mode === item.id ? ' aria-current="page"' : '') + ' title="' + item.name + '" aria-label="' + item.name + '">' + icon(item.icon) +
     '<span>' + (compact ? item.short : item.name) + '</span></a>';
   const modes = PLAY_MODES.filter(item=>!item.hostOnly || state.me?.is_admin);
   $("#play-nav").innerHTML = modes.map(item => link(item)).join("");
@@ -543,6 +481,7 @@ const accountReady = refreshAccount();
 watchLoginDay(()=>state,()=>refreshAccount(state.me?.id));
 void accountReady.then(async()=>{
   const url=new URL(location.href);
+  if (consumeAccountDestination(["settings"])) settings();
   const action=url.searchParams.get('donator');
   if(!state.donatorCheckout || !['return','pass-return','pass-cancel','cancel'].includes(action))return;
   const order=url.searchParams.get('token');
@@ -637,14 +576,18 @@ document.addEventListener("click", async (event) => {
     if (button.closest("#account-menu")) accountMenu.close(true);
     if(button.dataset.drawerWatch){await watchMatch(button.dataset.drawerWatch,button.dataset.watchTitle);return;}
     if (action === "profile") { profile(); return; }
-    if (action === "play-history" && state.me) {
+    if (action === "account-history" && state.me) {
+      modal(historyChoices(gachaHref() + "?account=pachinko"), "game-history-dialog");
+      return;
+    }
+    if (action === "account-play-history" && state.me) {
       const owner = state.me.id;
       const {openPlayHistory} = await loadPlayHistory();
       if (state.me?.id === owner) openPlayHistory({modal, api, escape, titleMode});
       return;
     }
     if (await accountMenu.action(action, button)) return;
-    if(button.hasAttribute('data-list-remove')){await saveAnimeList(button.form,true);return;}
+
     if(mode==='rankings' && button.dataset.rankFormat){
       if(button.dataset.rankFormat===rankingFormat)return;
       rankingFormat=button.dataset.rankFormat;
@@ -679,6 +622,21 @@ document.addEventListener("click", async (event) => {
       await openMode('host');
     }
     else if (action === "donator-checkout" && state.donatorCheckout) donator.open();
+    else if (action === "edit-profile" && state.me) {
+      const player=state.me.id;
+      await loadSettingsHere({modal,load:()=>api("state?view=settings"),currentPlayer:()=>state.me?.id,player,open:data=>{
+        const cards=new Map(data.catalog.map(card=>[card.id,card]));
+        const cardBy=id=>cards.get(id);
+        const avatarEditor=createAvatarEditor({getState:()=>data,cardBy,avatarHTML:me=>avatarHTML(me,{...cardBy(me.avatar_card),level:me.avatar_level})});
+        openGachaSettings({state:data,cardBy,escape,modal,currentCardSize,titleMode,titleMotion,avatarEditor,onTitle:setPlayTitle,
+          save:async (body,form)=>{
+            await api("profile",body);
+            if (state.me?.id!==player) return;
+            if(form.isConnected) $("#modal").close();
+            await refreshAccount(player);
+          }});
+      }});
+    }
     else if (action === "settings") settings();
     else if (action === "signin-form") auth();
     else if (action === "register-form") auth("register");
@@ -699,7 +657,7 @@ document.addEventListener("click", async (event) => {
 });
 document.addEventListener("submit", async (event) => {
   const form = event.target;
-  if(form.id==="play-anime-list"){event.preventDefault();await saveAnimeList(form);return;}
+
   if (form.id === "quiz-answer-form") { event.preventDefault(); try { await quiz.submit(form); } catch (error) { fail(error); } return; }
   if (form.id !== "auth-form") return;
   event.preventDefault(); const button = form.querySelector('[type="submit"]'); button.disabled = true;
@@ -728,17 +686,6 @@ document.addEventListener("change", async (event) => {
     rankingPage=0;
     await openMode(mode,false);
     return;
-  }
-  if (input.form?.id==='play-anime-list' && input.name==='provider') {
-    input.form.querySelector('[data-list-fields]').innerHTML=listSourceFields(input.value,state.animeList);
-    input.form.querySelector('[role=status]').textContent='';
-    return;
-  }
-  if (input.id === "play-settings-title-mode") {
-    titleMode = input.value === "english" ? "english" : "romaji";
-    try { storage.setItem("amqtours-title-mode", titleMode); } catch {}
-    if (mode === "quiz") renderQuiz();
-    if (['song-artist','ngmc-ranked',DUEL_FORMAT].includes(mode))songArtist?.render(); return;
   }
   if (mode !== "quiz" || !quiz) return;
   try {

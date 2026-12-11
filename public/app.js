@@ -1,11 +1,13 @@
-import {normalizationControl,setNormalization} from './song-normalization.js';
+import {openGachaSettings} from "./gacha-settings.js";
+import {openPlaySettings} from "./play-settings.js";
+import {installAccountTabs, loadSettingsHere, consumeAccountDestination, historyChoices} from "./shell-account.js";
 import {liveSearch,preserveSearch} from './live-search.js';
 import { pickemDirectory } from "./pickem-directory.js";
 import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,packName,installStreakCalendar} from './weekly-streak.js?v=earned-packs';
-import {createDonatorCheckout, membershipSettings} from './donator-checkout.js?v=patreon-page';
+import {createDonatorCheckout} from './donator-checkout.js?v=patreon-page';
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
-import {autoplayControl,createFeaturedPlayer,featuredSongPanel,setProfileAutoplay} from './featured-song.js?v=song-length';
+import {createFeaturedPlayer,featuredSongPanel} from './featured-song.js?v=song-length';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-length';
 import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=listings-sort';
 import {mountCreditMine} from './credit-mine-ui.js?v=yield-sort';
@@ -30,7 +32,7 @@ import { quantityInput, installQuantityInputs } from "./quantity-input.js";
 import { avatarCropStyle, avatarArtwork } from "./avatar-crop.js";
 import { createAvatarEditor } from "./avatar-editor.js?v=gallery-avatar";
 import { catalogProgressHTML } from "./catalog-progress.js";
-import { cardSizeControl, installCardSize } from "./card-preferences.js";
+import { installCardSize } from "./card-preferences.js";
 import {
   cardSurface,
   cardRoleTag,
@@ -41,7 +43,6 @@ import { cardFrameClass, cardAura } from "./card-frames.js";
 import {
   MAX_CARD_LEVEL,
   ENHANCEMENT_REVISION,
-  AUTOSELL_TIERS,
   cardInvestment,
   enhancementCost,
   levelLabel,
@@ -79,7 +80,6 @@ import {
   navigatePlayerLink,
   navigationSection,
 } from "./site-navigation.js?v=showcase-collection";
-import { playHref } from "./play-navigation.js";
 import { pickemTeams } from "./tour-winner.js";
 import {
   createPickemAutosave,
@@ -108,7 +108,7 @@ import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from
 import { createFeatures } from "./features.js?v=listings-sort";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
 import { installNotificationSound } from "./notification-sound.js?v=volume";
-import { createInbox, settingTabs, inboxSettings } from "./inbox-ui.js?v=settings-tabs";
+import { createInbox } from "./inbox-ui.js?v=settings-tabs";
 import { noticePanel } from "./player-notices.js?v=market-notice-links";
 import { applyGameState } from "./game-state.js";
 import { auctionRefreshIds, applyAuctionRefresh, syncBidForm } from "./auction-live.js";
@@ -247,7 +247,6 @@ icons.profile =
   '<circle cx="12" cy="8" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/>';
 icons.notifications = '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 10h18c0-2-3-3-3-10M10 21h4"/>';
 icons.catalog = icons.collection;
-icons.play = '<path d="m8 5 12 7-12 7z"/>';
 const routes = SITE_ROUTES;
 let heroCards = null,
   clockOffset = 0;
@@ -410,7 +409,7 @@ const cardBy = (id) =>
 const inbox = createInbox({escape,cardBy,routeHref});
 const observeNotice = installNotificationSound();
 let inboxWrites = Promise.resolve();
-const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>demo?null:state,modal,api,error=>toast(error.message,true));
+const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>state,modal,api,error=>toast(error.message,true));
 const inboxDropdown = installInboxDropdown({
   anchor: $(".inbox-anchor"), href: routeHref("notifications"), player: () => state?.me?.id,
   load: () => api("inbox"), rememberCards, inbox,
@@ -769,7 +768,9 @@ function cardHTML(c, a = null, item = null, extraActions = "", { packResult = fa
     selling = a?.seller === state.me?.id,
     level = shown?.level || a?.level;
   const auction = a
-    ? `${a.seller || a.rolling ? `<p class="form-hint user-auction-timer">${countdown(a.ends, "Ends in ", true, "Ended", true)}</p>` : ""}<p class="form-hint">${a.seller ? 'By <a href="' + profileURL(a.seller) + '">' + escape(a.seller_name || a.seller) + "</a> " + roleBadge(state.roles?.[a.seller]) + (a.starts ? " · Listed " + escape(new Date(a.starts).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"})) : "") : "Community auction"}</p><div class="bid-label"><span>${a.bid ? "Highest bid" : "Opening bid"}</span></div><div class="card-price"><span class="coin">✦</span> ${number(a.bid || a.reserve || 1)} <span class="subtext">credits</span></div>${a.winner && a.bid ? `<p class="form-hint auction-leader">Highest bidder: <a href="${profileURL(a.winner)}">${escape(a.winner_name || a.winner)}</a> ${roleBadge(state.roles?.[a.winner])}${mine ? " · You" : ""}</p>` : '<p class="form-hint auction-leader">No bids yet</p>'}${selling ? `<p class="form-hint">Your listing</p>${!a.bid ? btn("Withdraw listing", "cancel-listing", `data-id="${a.id}" data-venue="auction"`, "secondary") : ""}` : btn(a.ends <= state.now ? "Claim your card" : mine ? "↑ Your bid leads" : "Place a bid ↗", a.ends <= state.now ? "claim" : "bid", `data-id="${a.id}"`, "secondary")}${a.buyout && !selling && a.ends > state.now ? btn("Buyout · ✦ " + number(a.buyout), "buyout", `data-id="${a.id}"`, "mint") : ""}`
+    ? `<div class="auction-facts" tabindex="0" role="region" aria-label="Auction details">${a.extra_copies ? `<p class="form-hint">Includes ${number(a.extra_copies)} spare copies from level conversion.</p>` : ""}${a.seller || a.rolling ? `<p class="form-hint user-auction-timer">${countdown(a.ends, "Ends in ", true, "Ended", true)}</p>` : ""}<div class="auction-seller form-hint">${a.seller
+      ? `<span>By <a href="${profileURL(a.seller)}">${escape(a.seller_name || a.seller)}</a></span> ${roleBadge(state.roles?.[a.seller])}`
+      : "Community auction"}</div>${a.seller && a.starts ? `<p class="form-hint">Listed <time>${escape(new Date(a.starts).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"}))}</time></p>` : ""}<div class="auction-bid-summary"><span class="bid-label">${a.bid ? "Highest bid" : "Opening bid"}</span><div class="card-price"><span class="coin">✦</span> ${number(a.bid || a.reserve || 1)} <span class="subtext">credits</span></div></div>${a.winner && a.bid ? `<p class="form-hint auction-leader">Highest bidder: <a href="${profileURL(a.winner)}">${escape(a.winner_name || a.winner)}</a> ${roleBadge(state.roles?.[a.winner])}${mine ? " · You" : ""}</p>` : '<p class="form-hint auction-leader">No bids yet</p>'}${selling ? '<p class="form-hint">Your listing</p>' : ""}</div>${selling ? `${!a.bid ? btn("Withdraw listing", "cancel-listing", `data-id="${a.id}" data-venue="auction"`, "secondary") : ""}` : btn(a.ends <= state.now ? "Claim your card" : mine ? "↑ Your bid leads" : "Place a bid ↗", a.ends <= state.now ? "claim" : "bid", `data-id="${a.id}"`, "secondary")}${a.buyout && !selling && a.ends > state.now ? btn("Buyout · ✦ " + number(a.buyout), "buyout", `data-id="${a.id}"`, "mint") : ""}`
     : "";
   const owned = item && !item.preview ? ownedCardActions(c, item, copy) : "";
   const actions =
@@ -799,9 +800,8 @@ function cardHTML(c, a = null, item = null, extraActions = "", { packResult = fa
       tag: cardRoleTag(c),
       actions,
       meta,
-      details: a?.extra_copies
-        ? `<p class="form-hint">Includes ${number(a.extra_copies)} spare copies from level conversion.</p>`
-        : "",
+      auction: !!a,
+      className: a ? "auction-card" : "",
     },
     { escape, image, gradeBadge, series, cardFlags },
   );
@@ -2111,26 +2111,24 @@ function render() {
             ? "My Titles"
             : route === "notifications"
               ? "Notifications"
-              : ["packs","shop","auctions"].includes(route) ? "Shop" : routes.find((r) => r[0] === route)[1];
+              : ["packs","shop","auctions"].includes(route) ? "Shop" : route === "quiz" ? "Quiz" : routes.find((r) => r[0] === route)[1];
   const activeSection = navigationSection(route, state.me?.id, profileData?.id);
   $("#navigation").innerHTML = routes
     .map(([id, name]) => {
-      if (id === "quiz") {
-        const playUrl = playHref("overview");
-        const href = location.hostname.endsWith(".github.io") ? "https://amqtours.app" + playUrl : playUrl;
-        return `<a class="nav-link" href="${href}" data-mobile-key="play">${svg(icons.play)}<span>Play</span></a>`;
-      }
       const active = id === activeSection;
-      return `<a class="nav-link ${active ? "active" : ""}" href="${routeHref(id === "shop" ? lastShopChoice("route",["packs","shop","auctions"]) : id)}" data-mobile-key="${id}" aria-label="${name}" ${active ? 'aria-current="page"' : ""}>${svg(icons[id])}<span>${name}</span></a>`;
+      return `<a class="nav-link ${active ? "active" : ""}" href="${routeHref(id === "shop" ? lastShopChoice("route",["packs","shop","auctions"]) : id)}" data-mobile-key="${id}" title="${name}" aria-label="${name}" ${active ? 'aria-current="page"' : ""}>${svg(icons[id])}<span>${name}</span></a>`;
     })
     .join("");
   updateInboxBadge();
   $("#page-name").textContent = title;
   $("#balance").textContent = number(state.me?.balance);
+  $("#balance").closest(".wallet").hidden = !state.me;
+  accountButton.classList.toggle("shell-signin", !state.me);
+  accountMenu.querySelector("[data-shell-host]").hidden = !state.me?.is_admin;
   $(".host-link")?.toggleAttribute("hidden", !(state.me?.is_admin || state.me?.is_quiz_maker));
   accountButton.innerHTML = state.me?.avatar_card
     ? avatarHTML(state.me)
-    : escape(state.me ? state.me.name.slice(0, 2).toUpperCase() : "↗");
+    : escape(state.me ? state.me.name.slice(0, 2).toUpperCase() : "Sign In");
   accountButton.setAttribute("aria-label", state.me ? "Manage account" : "Sign in");
   accountMenu.querySelector('[data-action="donator-checkout"]')?.toggleAttribute('hidden', !state.me || !state.donatorCheckout);
   if (state.me) {
@@ -2477,6 +2475,7 @@ function auth(register = false, recovery = false) {
 const accountButton = $("#account");
 const accountMenu = $("#account-menu");
 const accountAnchor = accountMenu.parentElement;
+installAccountTabs(accountMenu, "gacha");
 $("#account-profile").href = routeHref("profile");
 
 function closeAccountMenu(restoreFocus = false) {
@@ -2645,19 +2644,17 @@ document.addEventListener("click", async (ev) => {
     }else inbox.view(type);
     await loadDynamic(); render(); return;
   }
+  if (a === "settings") {
+    const player=state.me?.id;
+    if (!player) return;
+    await loadSettingsHere({modal:(html,cls)=>modal(html,false,cls), load:()=>api("play-state"), currentPlayer:()=>state.me?.id, player,
+      open: data=>openPlaySettings({state:data,currentPlayer:()=>state.me?.id,modal:(html,cls)=>modal(html,false,cls),escape,number,api,toast,currentCardSize,
+        titleMode,onTitle:setAnimeTitleMode,gachaHref:routeHref,onHotkeys:keys=>{state.me.quiz_hotkeys=keys;}})});
+    return;
+  }
   if (a === "edit-profile") {
-    const currentAutosell = state.me.autosell_below || "";
-    modal(
-      `<h2>Settings</h2>${state.me.unverified ? "<p>Unverified · Awaiting host approval for player listings, auctions and trades.</p>" : ""}<form id="profile-form" class="stack">${membershipSettings(state.patreonEnabled, !!state.me)}<label>Username<input name="username" required maxlength="32" value="${escape(state.me.name)}" autocomplete="nickname"><span class="form-hint">Past usernames remain linked and searchable.</span></label><label>Profile picture<select name="avatar"><option value="">Use initials</option>${state.inventory.map((i) => `<option value="${escape(i.card)}" ${i.card === state.me.avatar_card ? "selected" : ""}>${escape(cardBy(i.card).name)} · ${levelLabel(i.level)}</option>`).join("")}</select></label><div data-avatar-editor></div><fieldset class="settings-section"><legend>Display</legend>${titleMotion.control()}${cardSizeControl(currentCardSize())}<label>Anime Titles<select id="settings-title-mode" aria-label="Anime Titles"><option value="romaji" ${titleMode === "romaji" ? "selected" : ""}>Romaji</option><option value="english" ${titleMode === "english" ? "selected" : ""}>English</option></select></label></fieldset><fieldset class="settings-section"><legend>Audio</legend>${autoplayControl()}${normalizationControl()}</fieldset><fieldset class="settings-section"><legend>Pack Auto-Sell</legend><label>Auto-sell cards strictly below tier<select name="autosellBelow"><option value="" ${!currentAutosell ? "selected" : ""}>Off · Keep all pulled cards</option>${AUTOSELL_TIERS.map((tier) => `<option value="${tier}" ${currentAutosell === tier ? "selected" : ""}>Below ${tier}</option>`).join("")}</select></label><p class="form-hint">Applies only to cards opened from card packs (including daily packs) for their Lv. 1 shop sell value. Never affects shop buys, auctions, or trades.</p></fieldset><fieldset class="settings-section"><legend>Privacy</legend><label class="check-label"><input type="checkbox" name="privateBalance" ${state.me.private_balance ? "checked" : ""}> Keep my credit balance and lifetime earnings private</label><label class="check-label"><input type="checkbox" name="privateCollection" ${state.me.private_collection ? "checked" : ""}> Keep my card collection private</label><p class="form-hint">Your avatar, showcase, wishlist and active listings remain public.</p></fieldset><div class="form-error" role="alert"></div><button type="submit" class="button full">Save settings →</button></form>`,
-      false,
-      "avatar-editor-modal settings-modal",
-    );
-    settingTabs($("#profile-form"),state.me,t.dataset.settingsSection);
-    avatarEditor.mount(
-      $("#profile-form"),
-      state.me.avatar_card,
-      state.me.avatar_crop,
-    );
+    openGachaSettings({state,cardBy,escape,modal:(html,cls)=>modal(html,false,cls),section:t.dataset.settingsSection,
+      currentCardSize,titleMode,titleMotion,avatarEditor,onTitle:setAnimeTitleMode,save:(data,form)=>execute("profile",data,undefined,form)});
     return;
   }
   if (a === "set-avatar") {
@@ -2916,16 +2913,9 @@ document.addEventListener("submit", async (ev) => {
     await loadDynamic();
     render();
   }
-  if (["profile-form", "avatar-form"].includes(formIdentifier(f))) {
+  if (formIdentifier(f) === "avatar-form") {
     b.avatar = b.avatar || null;
     if (b.avatar) b.crop = avatarEditor.read(f);
-    if (formIdentifier(f) === "profile-form") {
-      b.autosellBelow = f.elements.autosellBelow?.value || null;
-      b.privateBalance = Boolean(f.elements.privateBalance?.checked);
-      b.privateCollection = Boolean(f.elements.privateCollection?.checked);
-      b.noticePreferences = inboxSettings(f);
-      b.notifyFriendsQuiz = Boolean(f.elements.notifyFriendsQuiz?.checked);
-    }
     await execute("profile", b);
   }
   if (formIdentifier(f) === "bid-form")
@@ -3386,6 +3376,11 @@ try {
   const auctionSection = applyNoticeDestination();
   await refresh();
   scrollToAuctionSection(auctionSection);
+  const destination = consumeAccountDestination(["settings", "pachinko"]);
+  if (destination && state.me) {
+    if (destination === "settings") accountMenu.querySelector('[data-action="edit-profile"]').click();
+    else { await loadArcadePage(); await arcadePage.click("gambling-history", {dataset:{game:"all"}}); }
+  }
 } catch (err) {
   $("#main").innerHTML =
     intro(
@@ -3456,7 +3451,7 @@ async function handleFeatureClick(a, t) {
     }
     if (a === "account-history") {
       if (!state.me) { auth(); return true; }
-      modal('<header class="history-title"><h2>Game History</h2></header><div class="history-destinations"><button class="button secondary" data-action="gambling-history" data-game="all">Pachinko Games</button><button class="button secondary" data-action="account-play-history">Play Matches &amp; Songs</button></div>', false, "game-history-dialog");
+      modal(historyChoices(), false, "game-history-dialog");
       return true;
     }
     if (a === "account-play-history") {
@@ -4857,10 +4852,6 @@ document.addEventListener("change", (ev) => {
   if (["quiz-friends-only","quiz-sidebar-friends"].includes(ev.target.id))quizUI.setFriendsOnly(ev.target.checked).catch(err=>toast(err.message,true));
   if (ev.target.matches('[data-answer-autolock]'))quizUI.setAutolock(ev.target.checked);
   if (ev.target.matches('[data-fuzzy-anime]'))quizUI.setFuzzyAnime(ev.target.checked);
-  if (ev.target.id === "settings-title-motion") titleMotion.set(ev.target.value);
-  if (ev.target.matches('[data-normalize-volume]')) setNormalization(ev.target.checked);
-  if (ev.target.matches('[data-profile-autoplay]')) setProfileAutoplay(ev.target.checked);
-  if (ev.target.id === "settings-title-mode") setAnimeTitleMode(ev.target.value);
   if (ev.target.id === "quiz-favorites-first") {
     quizUI.setFavoritesFirst(ev.target.checked);
     $("#quiz-favorites-first")?.focus();
@@ -4941,14 +4932,6 @@ document.addEventListener("submit", (ev) => {
 });
 
 document.addEventListener("change", async (ev) => {
-  if (ev.target.matches("#profile-form select[name=avatar]")) {
-    const id = ev.target.value;
-    avatarEditor.mount(
-      ev.target.form,
-      id,
-      id === state.me.avatar_card ? state.me.avatar_crop : null,
-    );
-  }
   if(ev.target.id==="my-listings-sort"){
     ui.myListingsSort=ev.target.value;
     render();

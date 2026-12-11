@@ -547,14 +547,14 @@ html[data-card-size="large"]
   border-color: #597767;
   color: #dcf0e3;
 }
-.card-back:has(.card-action-content > .card-quick-actions:last-child) {
+.card-back:where(:not(.auction-card .card-back)):has(.card-action-content > .card-quick-actions:last-child) {
   bottom: var(--card-bottom-inset);
 }
 .card-surface.has-card-level .card-action-content > .card-quick-actions:last-child {
   min-height: var(--card-action-size);
   margin-right: 42px;
 }
-.card-surface.is-revealed:has(.card-action-content > .card-quick-actions:last-child) .level-tag {
+.card-surface.is-revealed:where(:not(.auction-card)):has(.card-action-content > .card-quick-actions:last-child) .level-tag {
   /* Center the badge within the same space as the square buttons. */
   transform: translateY(calc((100% - var(--card-action-size)) / 2));
 }
@@ -569,3 +569,42 @@ html[data-card-size="large"]
     transform: none;
   }
 }
+
+/* Keep the standard card aspect ratio. Only long auction details scroll. */
+.auction-card .card-surface-stage {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:max-content minmax(0,1fr);
+}
+.auction-card .card-back {
+  grid-area:2 / 1; inset:4px 7px var(--card-bottom-inset); min-width:0; overflow-wrap:anywhere;
+}
+.auction-card-badges {
+  grid-area: 1 / 1; display:flex; align-items:flex-start; justify-content:space-between; gap:3px;
+  flex-wrap:wrap; padding:7px 6px 0; z-index:3; pointer-events:none;
+}
+.auction-card-badges .collection-card-badges { position:static; flex:1; flex-wrap:wrap; }
+.auction-card-badges :is(.card-tag,.grade-badge) { position:static; }
+.auction-card-badges .card-tag { font-size:8px; letter-spacing:0; padding:3px 4px; }
+.auction-card-badges .grade-badge { margin-left:auto; }
+.auction-card-badges .collection-card-badges .grade-badge { margin-left:0; }
+.auction-card:is(.has-card-level,:has(.card-state-icons)) .card-back { bottom:32px; }
+.auction-card .card-back > .card-body { justify-content:flex-start; }
+.auction-card .card-action-content {
+  display:grid; flex:1; min-height:0; grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:minmax(0,1fr); grid-auto-rows:max-content; gap:4px;
+}
+.auction-card .card-action-content > * { grid-column:1 / -1; }
+.auction-card .card-action-content > :has(+ [data-action="buyout"]) { grid-column:1; }
+.auction-card .card-action-content > [data-action="buyout"] { grid-column:2; }
+.auction-facts { min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; }
+.auction-facts > * + * { margin-top:3px; }
+.auction-facts .role-title { padding:2px 4px; font-size:9px; }
+.auction-facts .form-hint { line-height:1.35; }
+.auction-card { --card-action-size:26px; }
+.auction-seller, .auction-bid-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; }
+.auction-seller > span { min-width: 0; }
+.auction-bid-summary { justify-content: space-between; }
+.auction-card.is-revealed .card-state-icons {
+  top: auto; right: auto; left: 8px; bottom: var(--card-bottom-inset); flex-direction: row;
+}
+.auction-card.is-revealed .portrait .level-tag { bottom: var(--card-bottom-inset); transform: none; }
+.auction-card.has-card-level .card-action-content > .card-quick-actions:last-child { margin-right: 0; }

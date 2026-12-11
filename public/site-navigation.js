@@ -9,12 +9,11 @@ export const SITE_ROUTES = [
   ["pickems", "Pick’ems"],
   ["fusion", "Card Alchemy"],
   ["arcade", "Pachinko"],
-  ["quiz", "Quiz"],
   ["players", "Players"],
   ["ranks", "Rankings"],
   ["catalog", "Catalogue"],
 ];
-const pages = new Set([...SITE_ROUTES.map(([id]) => id), "collection", "titles", "notifications", "packs", "auctions"]);
+const pages = new Set([...SITE_ROUTES.map(([id]) => id), "quiz", "collection", "titles", "notifications", "packs", "auctions"]);
 export function isPlayerRoute(route) {
   return pages.has(route) || /^player\/[^/]+$/.test(route) || /^pickems\/[1-9]\d*$/.test(route);
 }

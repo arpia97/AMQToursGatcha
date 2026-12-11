@@ -25,7 +25,7 @@ const coinArt = `<svg aria-hidden="true" viewBox="0 0 64 56" class="streak-coins
 export function streakPanel(reward,donator){
   const cards = weeklyRewards.map(({credits,pack},index)=>{
     const day=index+1, current=day===reward.day, past=day<reward.day;
-    const art=pack?`<img alt="" src="/gacha/pack-art/character-${pack==='normal'?'standard':pack}.png">`:coinArt;
+    const art=pack?`<img alt="" src="pack-art/character-${pack==='normal'?'standard':pack}.png">`:coinArt;
     return `<li class="streak-card${past?' collected':''}${day===7?' finale':''}" ${current?'aria-current="step"':''}>
       <div class="streak-day">Day ${day}${past?'<span aria-label="Collected" role="img">✓</span>':current?'<em>Today</em>':''}</div>
       <div class="streak-art">${art}</div><strong>${credits.toLocaleString('en-US')}</strong><small>credits</small>
