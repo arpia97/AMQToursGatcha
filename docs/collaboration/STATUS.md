@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Year and Song Type quiz audio recovery
+
+Source `35960ca` is live on the Gacha Worker `e2353451-a680-4b27-9460-01f487b5a1b4`. Draws check sampled MP3 files before play and replace recordings that fail verification within the selected year or Song Type pool. The browser can retry regional mirrors, stream the current recording through an authenticated same-origin route, and try matching alternate uploads. The guess clock still waits for playback.
+
+All 844 tests, syntax checks and the Wrangler dry run passed. Chromium reproduced a failed Song 25 on Year at 1440 pixels and Song Type at 390 pixels, then verified recovery and a single timer start. Read-only local draws verified 30 unique 1971 tracks and 100 unique openings against the audio mirrors. Production served both updated shells and three matching scripts, listed both quizzes, and rejected a signed-out media recovery request.
+
 ## Song auction buyouts and collection controls
 
 Source `751e0fe` is live on Gacha Worker `5b4063b6-942f-4939-8736-f9eb606b4e63`. Song auctions accept numeric buyouts and whole numbers submitted by the previous form. Song tiles show wishlist and For Trade markers, and Sell Cards includes acquisition-date sorting. Individually enhanced duplicate cards can occupy separate showcase slots, and MAX copies can unlock and equip their own artwork.
