@@ -1,4 +1,4 @@
-import {renderQueueAlert,renderQueueCard} from './play-queue-header.js';
+import {renderQueueAlert,renderQueueCard,summarizeQueues} from './play-queue-header.js?v=queue-modes';
 import {isPlayerRoute} from './site-navigation.js';
 const marker = 'amq-embedded';
 export function shellParent(){
@@ -9,7 +9,7 @@ export function shellParent(){
 export function mountShell(initial){
   const frames=new Map();
   let active=initial,player,queue,match,queueActions;
-  let waiting=0,checkingQueues=false;
+  let waiting=[],checkingQueues=false;
   const gachaBase=location.pathname.startsWith('/gacha')||location.pathname.startsWith('/play')&&document.baseURI.includes('/gacha/')?'/gacha/':'/';
   const modeOf=url=>{
     if(url.pathname.startsWith('/play/')||url.pathname==='/play')return 'play';
@@ -67,7 +67,7 @@ export function mountShell(initial){
       const doc=entry.window?.document;
       if(!doc)continue;
       if(mode==='gacha')renderQueueCard(doc,'gacha-shared-queue',match||queue);
-      renderQueueAlert(doc,queue||match?0:waiting);
+      renderQueueAlert(doc,queue||match?[]:waiting);
     }
   }
   async function refreshQueueAlert(){
@@ -77,15 +77,14 @@ export function mountShell(initial){
       const base=new URL(gachaBase,location.origin);
       const snapshot=await fetch(new URL('api/play-queue-counts',base),{signal:AbortSignal.timeout(6000)});
       if(!snapshot.ok)throw Error('Queue counts unavailable.');
-      const counts=await snapshot.json();
-      const total=Object.values(counts).reduce((sum,count)=>sum+(Number.isSafeInteger(count)&&count>0?count:0),0);
-      waiting=0;
-      if(total&&!queue&&!match){
+      const queues=summarizeQueues(await snapshot.json());
+      waiting=[];
+      if(queues.length&&!queue&&!match){
         const response=await fetch(new URL('api/play-live?view=queue-alert',base),{signal:AbortSignal.timeout(6000)});
-        if(response.ok&&(await response.json()).active===false)waiting=total;
+        if(response.ok&&(await response.json()).active===false)waiting=queues;
       }
     }catch{
-      waiting=0;
+      waiting=[];
     }finally{
       checkingQueues=false;
       drawQueue();
@@ -159,20 +158,20 @@ export function mountShell(initial){
     queue(status){
       const left=queue&&!status;
       queue=status;
-      if(status||left)waiting=0;
+      if(status||left)waiting=[];
       drawQueue();
       if(left)void refreshQueueAlert();
     },
     match(status){
       const finished=match&&!status;
       match=status;
-      if(status||finished)waiting=0;
+      if(status||finished)waiting=[];
       drawQueue();
       if(finished)void refreshQueueAlert();
     },
     isActive(child){return frames.get(active)?.window===child;},
     accountChanged(child,action){
-      waiting=0;
+      waiting=[];
       drawQueue();
       void refreshQueueAlert();
       for(const {window:peer} of frames.values()){

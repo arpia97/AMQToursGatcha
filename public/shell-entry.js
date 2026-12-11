@@ -1,4 +1,4 @@
-import {mountShell, shellParent} from './shell-session.js?v=queue-header';
+import {mountShell, shellParent} from './shell-session.js?v=queue-modes';
 
 const entry = document.querySelector('[data-amq-shell]').dataset;
 const mode = entry.amqShell;
@@ -10,7 +10,7 @@ if (window === window.top && !standalone) {
 } else {
   host?.connect(mode, window);
   await Promise.all([
-    import(new URL(entry.amqEntry+'?v=queue-header',import.meta.url)),
+    import(new URL(entry.amqEntry+'?v=queue-modes',import.meta.url)),
     import('./shell-theme.js'),
   ]);
 }

@@ -1,4 +1,4 @@
-import {renderQueueCard} from "../play-queue-header.js";
+import {queueFormatLabels,renderQueueCard} from "../play-queue-header.js?v=queue-modes";
 import {shellParent} from "../shell-session.js";
 import {createSongbookPlayer} from "../music-player.js?v=play-mini";
 import {openGachaSettings} from "../gacha-settings.js";
@@ -158,7 +158,6 @@ async function refreshAccount(expectedPlayer) {
   header();
 }
 const multiplayerRoot = document.createElement('div');
-const queueLabels = {'hot-potato':'Hot Potato · Team VS','hot-potato-team':'Hot Potato · 1-Team','lobby-hot-potato':'Hot Potato · Team VS','lobby-hot-potato-team':'Hot Potato · 1-Team',[DUEL_FORMAT]:'1v1 Ranked','2v2-arena':'2v2 Arena','ngmc-ranked':'NGMC 4v4 Ranked','ngmc-3v3':'NGMC 3v3 Unranked','1v1':'Song/Artist 1v1','3v3':'Song/Artist 3v3','1-team':'Song/Artist 1-Team',[ONE_TEAM_FORMAT]:'1-Team'};
 const queueKey = () => 'amqtours-play-queue-' + state.me?.id;
 let currentQueue, overview, currentActivity,watchView,watchOpener,watchRequest,queueTimer;
 let matchWasActive=false;
@@ -211,7 +210,7 @@ async function watchMatch(id,title){
 function savedQueue(){
   try{
     const key=queueKey(),format=sessionStorage.getItem(key);
-    return Object.hasOwn(queueLabels,format)?{format,fromOverview:sessionStorage.getItem(key+'-overview')==='1'}:null;
+    return Object.hasOwn(queueFormatLabels,format)?{format,fromOverview:sessionStorage.getItem(key+'-overview')==='1'}:null;
   }catch{return null;}
 }
 function showQueue(status){
@@ -237,7 +236,7 @@ function showQueue(status){
     });
     return;
   }
-  const label=queueLabels[format]+(format===ONE_TEAM_FORMAT?(status.pool==='watched'?' Watched':' Random'):status.pool==='watched'?' · Watched':'');
+  const label=queueFormatLabels[format]+(format===ONE_TEAM_FORMAT?(status.pool==='watched'?' Watched':' Random'):status.pool==='watched'?' · Watched':'');
   const text=!status.connected?'Reconnecting…':status.type==='preparing'?preparationLabel(status.progress):status.type==='matched'?'Match found':status.type==='queued'?
     'In queue · '+status.waiting+(format===ARENA_FORMAT?' players':' / '+status.needed+' · '+percentDone(status.waiting,status.needed)):'Joining queue…';
   const canLeave=status.connected&&!['preparing','matched'].includes(status.type);
@@ -276,7 +275,7 @@ const loadMultiplayer = loadOnce(async () => {
     onMatchMode(id,matchId) {
       if(matchId){
         signalGameplayAudio();
-        shellParent()?.match({label:queueLabels[currentQueue?.format]||playPage(id)?.name||'Play',status:'Match found',canLeave:null});
+        shellParent()?.match({label:queueFormatLabels[currentQueue?.format]||playPage(id)?.name||'Play',status:'Match found',canLeave:null});
       }
       stopWatching();
       const navigating=mode!==id||!multiplayerRoot.isConnected;
@@ -548,7 +547,7 @@ void accountReady.then(async()=>{
     if(message)toast(message);
   }
 }).catch(fail);
-const labels={...queueLabels,'lobby-duel':'1v1 Unranked','lobby-ngmc':'NGMC Unranked',
+const labels={...queueFormatLabels,'lobby-duel':'1v1 Unranked','lobby-ngmc':'NGMC Unranked',
   'lobby-team':'Song/Artist 1-Team','lobby-ffa':'Song/Artist Free-for-All','lobby-arena':'2v2 Arena'};
 let activityBusy=false,activityPending=false,drawerSnapshot;
 let lastHiddenPing=0, lastInboxCheck=0;
