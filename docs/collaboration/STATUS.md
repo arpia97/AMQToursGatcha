@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Auction bid spacing
+
+Runtime 8df7f6b is live on amqtours-gatcha version c28211b1-9556-4d4e-95f6-240af2419050 at 100%. Bid and Buyout follow the auction details with a 4px gap. The footer stays anchored at the original card height. All 16 focused tests and the Wrangler dry build passed. Chrome verified the spacing, scrolling for long details, and footer clearance at 155px and 169px card widths. The live auction route and stylesheet matched the release, and health returned 200.
+
 ## Shared Gacha and Play session
 
 Runtime f19ff81 is on main and live on amqtours-gatcha version 803fd42f-4637-4a6f-8e3a-9f2074bb6d25 at 100%. In-site Gacha and Play switches keep both views mounted in the same browser tab. The shared mini player follows the active view without restarting audio. Play keeps its existing matchmaking connection and mirrors queue status and the return-to-match link in the Gacha header. Gameplay takes priority over music playback. Auction cards keep their height and put the heart, star, lock, trade and level indicators on the bottom row.
