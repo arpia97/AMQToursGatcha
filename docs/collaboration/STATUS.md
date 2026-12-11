@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Shared matchmaking header
+
+Runtime c4f18eb is live on amqtours-gatcha version c93a47fd-161f-4115-a39f-3f74cc7d158d at 100%. Play and Gacha share the queue styling. Gacha can cancel via the existing Play connection. The yellow alert shows the number of queued players and opens Play Overview. It uses cached public counts and checks the current account for its own queue activity only when the count is positive.
+
+All 847 tests, syntax and the Wrangler dry build passed. Chrome exercised both shells on the deployed build using a simulated queue, including cancellation without navigation, phone layout, and suppression when the test account already had queue activity. The live assets and queue APIs were verified, and the authenticated idle-account check passed locally.
+
 ## Auction bid spacing
 
 Runtime 8df7f6b is live on amqtours-gatcha version c28211b1-9556-4d4e-95f6-240af2419050 at 100%. Bid and Buyout follow the auction details with a 4px gap. The footer stays anchored at the original card height. All 16 focused tests and the Wrangler dry build passed. Chrome verified the spacing, scrolling for long details, and footer clearance at 155px and 169px card widths. The live auction route and stylesheet matched the release, and health returned 200.
