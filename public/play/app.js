@@ -43,7 +43,7 @@ mobileMenu.addEventListener("click", (event) => {
   const { top, right, bottom, left } = mobileMenu.getBoundingClientRect();
   if (event.clientY < top || event.clientY > bottom || event.clientX < left || event.clientX > right) mobileMenu.close();
 });
-matchMedia("(max-width:800px)").addEventListener("change", (event) => {
+matchMedia("(max-width:850px)").addEventListener("change", (event) => {
   if (!event.matches) mobileMenu.close();
 });
 const escape = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");

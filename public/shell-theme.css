@@ -1,6 +1,8 @@
 :root {
   --sidebar-w:244px;
   --sidebar-mini-w:72px;
+  --sidebar-row-h:40px;
+  --sidebar-icon-size:20px;
   --topbar-h:58px;
 }
 :is(.sidebar,.play-sidebar,.shell-header) {
@@ -25,6 +27,7 @@
   display: flex;
   flex-direction: column;
   padding: 16px 10px 14px;
+  overflow:hidden;
   transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 20;
 }
@@ -41,6 +44,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex:none;
   padding: 0 6px 12px;
 }
 
@@ -68,6 +72,7 @@
   gap: 4px;
   padding: 4px;
   margin: 0 2px 12px;
+  flex:none;
   border-radius: 12px;
   background: var(--well);
   border: 1px solid var(--border);
@@ -76,7 +81,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 8px;
+  min-height:28px;
+  padding: 0 8px;
+  line-height:1.25;
   border-radius: 8px;
   font-size: 12px;
   font-weight: 600;
@@ -92,47 +99,52 @@
   color: var(--mint);
 }
 
-/* Uncategorized Nav Links */
-#navigation,
-#play-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1;
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-#navigation::-webkit-scrollbar,
-#play-nav::-webkit-scrollbar {
-  display: none;
+/* Shared geometry for the desktop navigation and its compact rail. */
+.sidebar > #navigation,
+.play-sidebar > #play-nav {
+  display:flex;
+  flex-direction:column;
+  flex:1 1 auto;
+  min-height:0;
+  gap:4px;
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  scrollbar-width:none;
 }
 
-.nav-link,
-#play-nav a {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 10px;
-  border-radius: 12px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #a3a6b3;
-  transition: background 150ms, color 150ms, box-shadow 150ms;
+:is(.sidebar #navigation,.play-sidebar #play-nav) > a {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  flex:0 0 var(--sidebar-row-h);
+  gap:12px;
+  padding:0 10px;
+  border:0;
+  border-radius:12px;
+  font-size:13px;
+  font-weight:500;
+  line-height:1.25;
+  color:#a3a6b3;
+  transition:background 150ms, color 150ms, box-shadow 150ms;
 }
-.nav-link:hover,
-#play-nav a:hover {
-  background: rgba(255, 255, 255, 0.045);
-  color: var(--text);
+:is(.sidebar,.play-sidebar) :is(#navigation,#play-nav,.sidebar-bottom,.play-crosslinks) > a > svg {
+  width:var(--sidebar-icon-size);
+  height:var(--sidebar-icon-size);
+  flex:none;
 }
-.nav-link.active {
-  background: var(--pink-soft);
-  color: #f994a4;
-  box-shadow: inset 0 0 0 1px var(--pink-ring);
+:is(.sidebar #navigation,.play-sidebar #play-nav) > a:hover {
+  background:#ffffff0b;
+  color:var(--text);
 }
-#play-nav a[aria-current="page"] {
-  background: var(--mint-soft);
-  color: var(--mint);
-  box-shadow: inset 0 0 0 1px var(--mint-ring);
+.sidebar #navigation > a[aria-current="page"] {
+  background:var(--pink-soft);
+  color:#f994a4;
+  box-shadow:inset 0 0 0 1px var(--pink-ring);
+}
+.play-sidebar #play-nav > a[aria-current="page"] {
+  background:var(--mint-soft);
+  color:var(--mint);
+  box-shadow:inset 0 0 0 1px var(--mint-ring);
 }
 
 /* Minimized sidebar shows the logo in place of the toggle. */
@@ -159,8 +171,7 @@
   body.sidebar-collapsed #play-nav a > span {
     display: none;
   }
-  body.sidebar-collapsed .nav-link,
-  body.sidebar-collapsed #play-nav a {
+  body.sidebar-collapsed :is(.sidebar #navigation,.play-sidebar #play-nav) > a {
     justify-content: center;
     padding-inline: 0;
   }
@@ -171,8 +182,9 @@
   position: sticky;
   top: 0;
   z-index: 15;
+  --header-gutter:28px;
   height: var(--topbar-h);
-  padding: 0 28px;
+  padding: 0 var(--header-gutter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -189,23 +201,17 @@
 .shell-collapse > span {width:16px;height:16px;background:currentColor;mask:var(--button-icon) center / contain no-repeat;}
 .workspace .topbar,.play-site .play-header {min-height:var(--topbar-h);height:var(--topbar-h);}
 @media(min-width:851px){
-  .sidebar #navigation,.play-sidebar #play-nav {gap:4px;}
-  .sidebar .nav-link {justify-content:flex-start;}
-  .sidebar .shell-brand-row .brand>span,.sidebar #navigation a>span {display:block;}
+  body:not(.sidebar-collapsed) .sidebar :is(.shell-brand-row .brand,#navigation a) > span {display:block;}
   .sidebar-bottom:not(:has(.host-link[hidden])) {display:block;}
-  .play-crosslinks,.sidebar-bottom {margin-top:auto;padding:12px 8px 0;}
-  .host-link:not([hidden]),.play-crosslinks a:not([hidden]) {display:flex;align-items:center;justify-content:flex-start;gap:10px;}
-  .sidebar-collapsed .sidebar .shell-brand-row .brand>span,.sidebar-collapsed .sidebar #navigation a>span,.sidebar-collapsed .sidebar .sidebar-bottom {display:none;}
-  .sidebar-collapsed .sidebar .nav-link {justify-content:center;}
-  .play-sidebar #play-nav a {border-color:transparent;}
-}
-@media(min-width:801px) and (max-width:850px){
-  .play-sidebar .shell-brand-row {display:flex;justify-content:space-between;align-items:center;}
-  .play-sidebar .shell-collapse {display:none;}
-  .play-sidebar .shell-switch {display:flex;gap:12px;margin-block:10px;}
+  .play-crosslinks,.sidebar-bottom {flex:none;margin-top:auto;padding:12px 0 0;}
+  .play-crosslinks {gap:4px;}
+  :is(.sidebar-bottom,.play-crosslinks) > a:not([hidden]) {
+    display:flex;align-items:center;justify-content:flex-start;gap:12px;
+    min-height:var(--sidebar-row-h);padding:0 10px;font-size:12px;
+  }
 }
 @media(max-width:850px){
-  .workspace .topbar,.play-site .play-header {padding-inline:14px;}
+  .workspace .topbar,.play-site .play-header {--header-gutter:14px;}
 }
 @media(prefers-reduced-motion:reduce){
   .workspace,.play-workspace,.sidebar,.play-sidebar {transition:none;}
@@ -214,7 +220,10 @@
 .shell-header .shell-breadcrumb > span {padding:0;}
 .shell-header .shell-breadcrumb .eyebrow {color:var(--muted);}
 .shell-header .shell-breadcrumb .top-divider {color:#4f5362;margin-inline:12px;}
-.shell-header .top-actions {gap:12px;}
+.shell-header .top-actions {--header-action-gap:12px;gap:var(--header-action-gap);}
+.shell-header .wallet:not([hidden]) + .account-anchor {
+  margin-inline-start:calc(var(--header-gutter) - var(--header-action-gap));
+}
 .shell-header .wallet {color:var(--text);font:inherit;cursor:pointer;}
 .shell-header .shell-signin {display:grid;place-items:center;width:auto;height:36px;padding:0 14px;border:1px solid #41434e;border-radius:8px;background:var(--panel);color:var(--text);font-family:inherit;font-size:12px;font-weight:600;}
 .shell-header [hidden] {display:none!important;}

@@ -10,7 +10,7 @@ if (window === window.top && !standalone) {
 } else {
   host?.connect(mode, window);
   await Promise.all([
-    import(new URL(entry.amqEntry+'?v=queue-count',import.meta.url)),
+    import(new URL(entry.amqEntry+'?v=sidebar-size',import.meta.url)),
     import('./shell-theme.js'),
   ]);
 }
