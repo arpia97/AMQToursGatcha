@@ -590,7 +590,7 @@ html[data-card-size="large"]
 .auction-card .card-back > .card-body { justify-content:flex-start; }
 .auction-card .card-action-content {
   display:grid; flex:1; min-height:0; grid-template-columns:repeat(2,minmax(0,1fr));
-  grid-template-rows:minmax(0,1fr); grid-auto-rows:max-content; gap:4px;
+  grid-template-rows:minmax(0,max-content); grid-auto-rows:max-content; gap:4px;
 }
 .auction-card .card-action-content > * { grid-column:1 / -1; }
 .auction-card .card-action-content > :has(+ [data-action="buyout"]) { grid-column:1; }
@@ -613,4 +613,10 @@ html[data-card-size="large"]
 .auction-card.is-revealed .portrait .level-tag {
   bottom:var(--card-bottom-inset); transform:translateY(calc((100% - var(--card-action-size)) / 2));
 }
-.auction-card .card-quick-actions { padding-right:40px; }
+/* Keep the footer anchored while short details and bid buttons sit together. */
+.auction-card .card-action-content:has(> .card-quick-actions:last-child) {
+  padding-bottom:calc(var(--card-action-size) + 4px);
+}
+.auction-card .card-action-content > .card-quick-actions:last-child {
+  position:absolute; inset:auto 0 0; padding-right:40px;
+}
