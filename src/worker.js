@@ -30,6 +30,7 @@ import { awardMatchCredits } from './play-rewards.js';
 import { publicPlaySnapshot } from "./play-public-snapshot.js";
 import { guestPlayState, playState, playAvatar, playOverviewPlayers } from "./play-state.js";
 import { playAudioResponse, playAudioSource } from "./play-media.js";
+import {verifiedSongPlayback} from "./songbook-playback.js";
 // Only the operations available in Content & Review > Quiz accept this role.
 const quizConsoleReads = new Set(["host/console-access", "host/quizzes", "host/quiz-songs", "host/quiz-master"]);
 const quizConsoleWrites = new Set(["host/quiz-event", "host/quiz-save", "host/quiz-preview", "host/quiz-audio-check", "host/quiz-master-sync", "host/quiz-master-refresh", "host/quiz-scores-reset", "host/quiz-delete"]);
@@ -2320,7 +2321,8 @@ export default {
         if(!match||!['eu','nae','naw'].includes(region))return new Response(null,{status:404});
         const source='https://'+region+'dist.animemusicquiz.com/'+match[1];
         let result;
-        try{result=await quizLibraryRequest(env,'/songbook-audio',{source});}catch{}
+        try{result=await (verifiedSongPlayback(source)??quizLibraryRequest(env,'/songbook-audio',{source}));}
+        catch(error){console.warn('Merged song playback lookup failed',error.message);}
         return new Response(null,{status:302,headers:{Location:playAudioSource(result?.audio)||source,
           'Cache-Control':result?.complete?'public, max-age=900':'public, max-age=30'}});
       }

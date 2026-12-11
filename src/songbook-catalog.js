@@ -1,7 +1,8 @@
 import {songTypeKey,audioFilename} from './play-watched-selection.js';
 import {equivalentAliases,sharedRecordingId,recordingAliases,sharedSongTypes,songAnimeNames} from './songbook-identities.js';
 import {randomInt,integer} from './engine.js';
-import {playAudioSource,recordingDuration} from './play-media.js';
+import {playAudioSource} from './play-media.js';
+import {longestSongPlayback} from './songbook-playback.js';
 import {SONG_PACK_SIZE} from '../public/song-pack-rules.js';
 import {unavailableQuizAudio} from '../public/quiz-rules.js';
 import {compareSongValues,matchesSong,matchesSongFlags,SONG_FILTER_DEFAULTS} from '../public/song-filters.js';
@@ -111,29 +112,8 @@ export class SongbookCatalog {
     }
     return this.playbackByFile=byFile;
   }
-  async playback(source,measure=recordingDuration){
-    const group=this.playbackGroups().get(audioFilename(source));
-    if(!group)return {audio:source};
-    if(!group.pending||Date.now()>=group.expires){
-      group.expires=Date.now()+30000;
-      group.pending=(async()=>{
-        let best=null,seconds=0,complete=true;
-        for(let start=0;start<group.choices.length;start+=4){
-          const batch=group.choices.slice(start,start+4);
-          const lengths=await Promise.all(batch.map(async url=>{
-            try{return await measure(url);}catch{return null;}
-          }));
-          for(const [index,length] of lengths.entries()){
-            if(!length)complete=false;
-            if(length>seconds){best=batch[index];seconds=length;}
-          }
-        }
-        group.expires=Date.now()+(complete?3600000:30000);
-        return {audio:best,complete};
-      })();
-    }
-    const {audio,complete}=await group.pending;
-    return {audio:audio||source,complete};
+  playback(source,measure){
+    return longestSongPlayback(source,this.playbackGroups().get(audioFilename(source)),measure);
   }
   typeProgress(aliases){
     const types=['OP','ED','IN'];
