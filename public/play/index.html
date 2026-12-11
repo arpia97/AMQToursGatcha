@@ -11,16 +11,16 @@
     <link rel="stylesheet" href="features.css">
     <link rel="stylesheet" href="card-frames.css">
     <link rel="stylesheet" href="inbox.css?v=volume">
-    <link rel="stylesheet" href="play/play.css?v=shared-shell">
+    <link rel="stylesheet" href="play/play.css?v=queue-header">
     <link rel="stylesheet" href="wordmark.css">
     <link rel="stylesheet" href="songbook.css?v=shared-player">
     <link rel="stylesheet" href="quiz-result.css?v=quiz-mode-toggles" />
     <link rel="stylesheet" href="quiz-player.css?v=achievement-date" />
     <link rel="stylesheet" href="quiz-practice.css?v=center-close">
-    <script type="module" src="shell-entry.js" data-amq-entry="play/app.js" data-amq-shell="play"></script>
+    <script type="module" src="shell-entry.js?v=queue-header" data-amq-entry="play/app.js" data-amq-shell="play"></script>
   <link rel="stylesheet" href="weekly-streak.css?v=calendar">
   <link rel="stylesheet" href="pagination.css">
-    <link rel="stylesheet" href="shell-theme.css?v=shared-shell">
+    <link rel="stylesheet" href="shell-theme.css?v=queue-header">
   </head>
   <body class="play-site">
     <aside class="play-sidebar">
@@ -36,10 +36,11 @@
         <a class="play-mobile-brand amq-wordmark amq-wordmark--compact" href="/play/" aria-label="AMQ Tours Play home"><img src="amq-tours-logo.png" width="26" height="26" alt=""><span>AMQ TOURS<small>PLAY</small></span></a>
         <div class="play-header-label shell-breadcrumb"><span class="eyebrow">AMQ TOURS</span><span class="top-divider">/</span><span id="page-name">Overview</span></div>
         <div class="play-header-actions">
-          <div id="play-current-queue" hidden>
-            <button type="button" data-action="view-queue" title="View matchmaking"><strong id="play-queue-mode"></strong><small id="play-queue-status" role="status"></small></button>
-            <button type="button" data-action="leave-queue" aria-label="Leave queue" title="Leave queue" data-button-icon="close"></button>
+          <div class="shell-queue" id="play-current-queue" hidden>
+            <button type="button" class="shell-queue-view" data-action="view-queue" title="View matchmaking"><strong id="play-queue-mode"></strong><small id="play-queue-status" role="status"></small></button>
+            <button type="button" class="shell-queue-leave" data-action="leave-queue" aria-label="Leave queue" title="Leave queue" data-button-icon="close"></button>
           </div>
+          <a class="shell-queue shell-queue-alert" href="/play/" hidden><strong></strong><small>Play Overview ↗</small></a>
           <div id="play-account" class="top-actions">
             <div class="inbox-anchor" hidden>
               <a class="inbox-bell" aria-label="Notifications"><svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 7-3 9h18c0-2-3-3-3-9ZM10 21h4"/></svg><b class="inbox-bell-count" hidden></b></a>

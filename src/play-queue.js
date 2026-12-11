@@ -65,6 +65,9 @@ export class PlayQueue extends DurableObject {
     const rows=this.rows('SELECT format,pool,COUNT(*) AS waiting FROM queue WHERE match IS NULL AND expires>? GROUP BY format,pool',Date.now());
     return Object.fromEntries(rows.map(row=>[poolFormat(row.format,row.pool),row.waiting]));
   }
+  hasQueueActivity(player){
+    return this.joinRequests.has(player) || !!this.rows('SELECT 1 FROM queue WHERE player=? AND expires>?',player,Date.now()).length;
+  }
   lobbyDirectory(){return this.lobbies.directory();}
   async joinRematch(match,pool,who,until,previousCode){
     const [result]=await this.joinRematchPlayers(match,pool,[who],until,previousCode);

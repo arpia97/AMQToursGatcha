@@ -91,26 +91,6 @@ html:has(> .play-viewport, > .play-site #play-mobile-menu[open]) { overflow:hidd
 .play-mvp { color:var(--mint); margin-left:6px; font-size:.75em; }
 .play-ranking-pages { display:flex; gap:8px; }
 
-#play-current-queue{display:flex;align-items:center;border:1px solid #b6e2c54a;border-radius:10px;background:#b6e2c50d}
-#play-current-queue[hidden]{display:none}
-#play-current-queue button{border:0;background:transparent;color:var(--mint);cursor:pointer}
-#play-current-queue [data-action="view-queue"]{display:grid;gap:2px;padding:6px 10px;text-align:left}
-#play-current-queue strong{font-size:12px;white-space:nowrap}
-#play-current-queue small{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
-#play-current-queue [data-action="leave-queue"]{width:32px;align-self:stretch;font-size:19px}
-#play-current-queue button:disabled{opacity:.55;cursor:default}
-@media(max-width:600px){
-  .play-header:has(#play-current-queue:not([hidden])) {
-    display:grid;
-    grid-template-columns:minmax(0,1fr) auto;
-    height:auto;
-    gap:8px;
-    padding-block:10px;
-  }
-  .play-header:has(#play-current-queue:not([hidden])) .play-header-actions { display:contents; }
-  #play-current-queue { order:3; grid-column:1/-1; justify-self:end; }
-}
-
 /* Broadcast scoreboards share the same ruled masthead in lobbies and standings. */
 .room-masthead,.ranking-masthead {
   display:flex; justify-content:space-between; align-items:center; gap:16px;

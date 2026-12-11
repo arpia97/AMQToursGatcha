@@ -1,3 +1,4 @@
+import {renderQueueCard} from "../play-queue-header.js";
 import {shellParent} from "../shell-session.js";
 import {createSongbookPlayer} from "../music-player.js?v=play-mini";
 import {openGachaSettings} from "../gacha-settings.js";
@@ -214,7 +215,7 @@ function savedQueue(){
   }catch{return null;}
 }
 function showQueue(status){
-  const box=$('#play-current-queue'),format=status?.format;
+  const format=status?.format;
   if(state.me&&(currentQueue?.format!==format||currentQueue?.fromOverview!==status?.fromOverview)){
     try{
       const key=queueKey();
@@ -227,31 +228,33 @@ function showQueue(status){
   const wasQueued=!!currentQueue;
   currentQueue=status;
   overview?.updateQueue(status);
-  box.hidden=!format;
   clearInterval(queueTimer);
   if(!format){
+    renderQueueCard(document,'play-current-queue',null);
     shellParent()?.queue(null);
     if(wasQueued&&!multiplayerRoot.isConnected)queueMicrotask(()=>{
       if(!songArtist?.waiting()&&!multiplayerRoot.isConnected&&['quiz','rankings','host','custom-lobby','winter-jam','song-catalogue'].includes(mode))songArtist?.leave();
     });
     return;
   }
-  $('#play-queue-mode').textContent=queueLabels[format]+(format===ONE_TEAM_FORMAT?(status.pool==='watched'?' Watched':' Random'):status.pool==='watched'?' · Watched':'');
+  const label=queueLabels[format]+(format===ONE_TEAM_FORMAT?(status.pool==='watched'?' Watched':' Random'):status.pool==='watched'?' · Watched':'');
   const text=!status.connected?'Reconnecting…':status.type==='preparing'?preparationLabel(status.progress):status.type==='matched'?'Match found':status.type==='queued'?
     'In queue · '+status.waiting+(format===ARENA_FORMAT?' players':' / '+status.needed+' · '+percentDone(status.waiting,status.needed)):'Joining queue…';
-  const label=$('#play-queue-status');
+  const canLeave=status.connected&&!['preparing','matched'].includes(status.type);
+  let lastText;
   const update=()=>{
     const seconds=Math.ceil((status.startsAt-Date.now())/1000);
     const displayed=status.connected&&status.startsAt?text+' · '+(seconds>0?'Starts in '+seconds+'s':'Starting…'):text;
-    if(label.textContent!==displayed){
-      label.textContent=displayed;
-      shellParent()?.queue({label:$('#play-queue-mode').textContent,status:displayed});
+    if(lastText!==displayed){
+      lastText=displayed;
+      const queue={label,status:displayed,canLeave};
+      renderQueueCard(document,'play-current-queue',queue);
+      shellParent()?.queue(queue);
     }
     if(seconds<=0)clearInterval(queueTimer);
   };
   update();
   if(status.connected&&status.startsAt>Date.now())queueTimer=setInterval(update,250);
-  box.querySelector('[data-action="leave-queue"]').disabled=!status.connected||['preparing','matched'].includes(status.type);
 }
 const loadOverviewStyles = loadOnce(() => loadStylesheet(new URL('../play-overview.css?v=centered-overview', import.meta.url)));
 const loadRhythmStyles = loadOnce(() => loadStylesheet(new URL('../rhythm/style.css',import.meta.url)));
@@ -273,7 +276,7 @@ const loadMultiplayer = loadOnce(async () => {
     onMatchMode(id,matchId) {
       if(matchId){
         signalGameplayAudio();
-        shellParent()?.match({label:queueLabels[currentQueue?.format]||playPage(id)?.name||'Play',status:'Match found'});
+        shellParent()?.match({label:queueLabels[currentQueue?.format]||playPage(id)?.name||'Play',status:'Match found',canLeave:null});
       }
       stopWatching();
       const navigating=mode!==id||!multiplayerRoot.isConnected;
@@ -517,6 +520,9 @@ async function openMode(id, push = true, createLobby = false) {
     (panel || $("#main")).innerHTML = '<section class="play-quiz-error">' + (panel?'':'<h1>'+escape(title)+'</h1>') + '<p>' + escape(error.message) + '</p><button class="button secondary" data-action="retry-mode">Retry</button></section>';
   }
 }
+const viewQueue=()=>currentQueue&&openMode(modeForQueue(currentQueue.format));
+const leaveQueue=()=>songArtist?.cancelQueue();
+shellParent()?.queueActions({view:viewQueue,leave:leaveQueue});
 const accountReady = refreshAccount();
 window.addEventListener('amq-account-change',async event=>{
   if(event.detail==='logout'){
@@ -660,8 +666,8 @@ document.addEventListener("click", async (event) => {
       if(mode==='rankings'&&rankingSort===field)document.querySelector('[data-rank-sort="'+field+'"]')?.focus({preventScroll:true});
       return;
     }
-    if(action==='view-queue'&&currentQueue){await openMode(modeForQueue(currentQueue.format));return;}
-    if(action==='leave-queue'){songArtist?.cancelQueue();return;}
+    if(action==='view-queue'){await viewQueue();return;}
+    if(action==='leave-queue'){leaveQueue();return;}
     if(mode==="rankings" && button.hasAttribute("data-rank-page")){
       rankingPage=Number(button.dataset.rankPage);
       await openMode(mode,false);

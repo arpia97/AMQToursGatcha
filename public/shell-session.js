@@ -1,3 +1,4 @@
+import {renderQueueAlert,renderQueueCard} from './play-queue-header.js';
 import {isPlayerRoute} from './site-navigation.js';
 const marker = 'amq-embedded';
 export function shellParent(){
@@ -7,7 +8,8 @@ export function shellParent(){
 
 export function mountShell(initial){
   const frames=new Map();
-  let active=initial,player,queue,match;
+  let active=initial,player,queue,match,queueActions;
+  let waiting=0,checkingQueues=false;
   const gachaBase=location.pathname.startsWith('/gacha')||location.pathname.startsWith('/play')&&document.baseURI.includes('/gacha/')?'/gacha/':'/';
   const modeOf=url=>{
     if(url.pathname.startsWith('/play/')||url.pathname==='/play')return 'play';
@@ -61,14 +63,32 @@ export function mountShell(initial){
     display();
   }
   function drawQueue(){
-    const doc=frames.get('gacha')?.window?.document;
-    const box=doc?.querySelector('#gacha-shared-queue');
-    if(!box)return;
-    const activity=match||queue;
-    box.hidden=!activity;
-    if(activity){
-      box.querySelector('strong').textContent=activity.label;
-      box.querySelector('small').textContent=activity.status;
+    for(const [mode,entry] of frames){
+      const doc=entry.window?.document;
+      if(!doc)continue;
+      if(mode==='gacha')renderQueueCard(doc,'gacha-shared-queue',match||queue);
+      renderQueueAlert(doc,queue||match?0:waiting);
+    }
+  }
+  async function refreshQueueAlert(){
+    if(document.hidden||queue||match||checkingQueues)return;
+    checkingQueues=true;
+    try{
+      const base=new URL(gachaBase,location.origin);
+      const snapshot=await fetch(new URL('api/play-queue-counts',base),{signal:AbortSignal.timeout(6000)});
+      if(!snapshot.ok)throw Error('Queue counts unavailable.');
+      const counts=await snapshot.json();
+      const total=Object.values(counts).reduce((sum,count)=>sum+(Number.isSafeInteger(count)&&count>0?count:0),0);
+      waiting=0;
+      if(total&&!queue&&!match){
+        const response=await fetch(new URL('api/play-live?view=queue-alert',base),{signal:AbortSignal.timeout(6000)});
+        if(response.ok&&(await response.json()).active===false)waiting=total;
+      }
+    }catch{
+      waiting=0;
+    }finally{
+      checkingQueues=false;
+      drawQueue();
     }
   }
   window.amqToursShell={
@@ -94,6 +114,7 @@ export function mountShell(initial){
       });
       child.document.addEventListener('click',event=>{
         const link=event.target.closest?.('a[href]');
+        if(link?.classList.contains('shell-queue-alert'))return;
         if(!link||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||link.download||link.target&&link.target!=='_self')return;
         const target=new URL(link.href);
         if(target.origin!==location.origin)return;
@@ -111,7 +132,20 @@ export function mountShell(initial){
         link.closest('dialog')?.close();
         visit(peer,target,{restore});
       },true);
-      child.document.querySelector('#gacha-shared-queue')?.addEventListener('click',()=>visit('play',defaultPage('play'),{restore:true}));
+      child.document.querySelector('.shell-queue-alert')?.addEventListener('click',event=>{
+        if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+        event.preventDefault();
+        visit('play',defaultPage('play'));
+      });
+      child.document.querySelector('#gacha-shared-queue')?.addEventListener('click',event=>{
+        const action=event.target.closest('[data-queue-action]')?.dataset.queueAction;
+        if(action==='leave-queue'){
+          if(!match&&queue?.canLeave)queueActions?.leave();
+        }else if(action==='view-queue'){
+          visit('play',defaultPage('play'),{restore:true});
+          if(!match)void queueActions?.view();
+        }
+      });
       drawQueue();
       display();
     },
@@ -121,10 +155,26 @@ export function mountShell(initial){
       display();
       return player;
     },
-    queue(status){queue=status;drawQueue();},
-    match(status){match=status;drawQueue();},
+    queueActions(actions){queueActions=actions;},
+    queue(status){
+      const left=queue&&!status;
+      queue=status;
+      if(status||left)waiting=0;
+      drawQueue();
+      if(left)void refreshQueueAlert();
+    },
+    match(status){
+      const finished=match&&!status;
+      match=status;
+      if(status||finished)waiting=0;
+      drawQueue();
+      if(finished)void refreshQueueAlert();
+    },
     isActive(child){return frames.get(active)?.window===child;},
     accountChanged(child,action){
+      waiting=0;
+      drawQueue();
+      void refreshQueueAlert();
       for(const {window:peer} of frames.values()){
         if(peer&&peer!==child)peer.dispatchEvent(new peer.CustomEvent('amq-account-change',{detail:action}));
       }
@@ -132,4 +182,7 @@ export function mountShell(initial){
   };
   window.addEventListener('popstate',()=>visit(modeOf(location)||initial,location.href,{push:false}));
   load(initial,location.href);
+  document.addEventListener('visibilitychange',refreshQueueAlert);
+  setInterval(refreshQueueAlert,30_000);
+  void refreshQueueAlert();
 }

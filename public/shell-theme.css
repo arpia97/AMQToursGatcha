@@ -222,17 +222,41 @@
 .shell-account-tabs {display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:3px;margin-bottom:4px;background:var(--well);border-radius:8px;}
 .shell-account-tabs [role=tab] {justify-content:center;min-height:30px;}
 .shell-account-tabs [aria-selected=true] {background:var(--panel2);font-weight:700;}
-@media(max-width:600px){
-  .play-site .shell-header:has(#play-current-queue:not([hidden])) {display:grid;height:auto;min-height:var(--topbar-h);}
+/* Play and Gacha use the same queue controls in their headers. */
+.shell-queue {
+  display:flex; align-items:center; min-width:0; border:1px solid #b6e2c54a;
+  border-radius:10px; background:#b6e2c50d; color:var(--mint);
 }
-
-#gacha-shared-queue:not([hidden]) {
-  display:grid; gap:2px; min-width:0; padding:5px 8px; border:1px solid var(--mint-ring);
-  border-radius:8px; background:var(--mint-soft); color:var(--mint); text-align:left; line-height:1.2;
+.workspace .topbar > .shell-queue:not([hidden]) { margin-inline:auto 24px; }
+.workspace .topbar > .shell-queue:not([hidden]):not(.shell-queue-alert) { display:flex; }
+.shell-queue button {
+  border:0; background:transparent; color:inherit; cursor:pointer;
 }
-#gacha-shared-queue :is(strong,small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-#gacha-shared-queue small { font-size:10px; }
-@media(max-width:850px) {
-  .shell-header:has(#gacha-shared-queue:not([hidden])) .top-actions { min-width:0; }
-  #gacha-shared-queue:not([hidden]) { max-width:40vw; }
+.shell-queue .shell-queue-view, .shell-queue-alert {
+  display:grid; gap:2px; min-width:0; padding:6px 10px; text-align:left;
+}
+.shell-queue strong { font-size:12px; }
+.shell-queue small { font-size:10px; color:var(--muted); font-variant-numeric:tabular-nums; }
+.shell-queue .shell-queue-leave { width:32px; flex:none; align-self:stretch; }
+.shell-queue button:disabled { opacity:.55; cursor:default; }
+.shell-queue :is(button,a):focus-visible, .shell-queue-alert:focus-visible {
+  outline:2px solid currentColor; outline-offset:2px;
+}
+.shell-queue-alert {
+  color:#f3d892; border-color:#e7bd5966; background:#e7bd5917;
+}
+.shell-queue-alert small { color:inherit; }
+.shell-queue-alert:hover { background:#e7bd592b; }
+@media(max-width:600px) {
+  :is(.workspace .topbar,.play-site .play-header):has(.shell-queue:not([hidden])) {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; height:auto;
+    gap:8px; padding-block:8px;
+  }
+  .play-header:has(.shell-queue:not([hidden])) .play-header-actions { display:contents; }
+  .topbar:has(.shell-queue:not([hidden])) > .top-actions {
+    grid-column:2; grid-row:1; display:flex; margin:0; min-width:0;
+  }
+  .workspace .topbar > .shell-queue:not([hidden]) { margin:0; }
+  .topbar .shell-queue { grid-column:1/-1; grid-row:2; justify-self:end; }
+  .play-header .shell-queue { grid-column:1/-1; grid-row:2; justify-self:end; }
 }

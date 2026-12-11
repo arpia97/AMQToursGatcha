@@ -1586,6 +1586,10 @@ export class Game extends DurableObject {
         return json(score);
       }
       if(path==='play-live'){
+        if(url.searchParams.get('view')==='queue-alert'){
+          const active=!!session&&await this.env.PLAY_QUEUE.getByName('play-queues-v1').hasQueueActivity(session.player);
+          return json({active});
+        }
         const overview=url.searchParams.get('overview')==='1';
         const tab=url.searchParams.get('tab');
         const details=tab&&/^[a-f0-9-]{36}$/.test(tab)?{
@@ -2336,6 +2340,7 @@ export default {
         const guest=!/(?:^|;\s*)amq_session=/.test(request.headers.get('Cookie')||'');
         if(guest&&url.pathname==='/api/play-rankings'&&url.searchParams.get('friends')!=='1')
           return multiplayerRankings(env,url.searchParams);
+        if(guest&&url.pathname==='/api/play-live'&&url.searchParams.get('view')==='queue-alert')return json({active:false});
         if(guest&&url.pathname==='/api/play-state')return json(guestPlayState(Date.now()));
         if(url.pathname==='/api/play-lobbies'||url.pathname==='/api/play-queue-counts'||(guest&&url.pathname==='/api/play-live'))
           return publicPlaySnapshot(url,env.PLAY_QUEUE,globalThis.caches?.default,ctx);

@@ -26,10 +26,10 @@
     <link rel="stylesheet" href="music-mine.css?v=playlist-controls" />
     <link rel="stylesheet" href="unified-shop.css" />
     <link rel="stylesheet" href="pickems.css" />
-    <script type="module" src="shell-entry.js" data-amq-entry="app.js" data-amq-shell="gacha"></script>
+    <script type="module" src="shell-entry.js?v=queue-header" data-amq-entry="app.js" data-amq-shell="gacha"></script>
   <link rel="stylesheet" href="weekly-streak.css?v=calendar">
   <link rel="stylesheet" href="pagination.css">
-    <link rel="stylesheet" href="shell-theme.css?v=shared-shell">
+    <link rel="stylesheet" href="shell-theme.css?v=queue-header">
   </head>
   <body>
     <aside class="sidebar">
@@ -58,10 +58,12 @@
           ><span class="top-divider">/</span
           ><span id="page-name">Overview</span>
         </div>
+        <div class="shell-queue" id="gacha-shared-queue" hidden>
+          <button type="button" class="shell-queue-view" data-queue-action="view-queue" title="View matchmaking"><strong></strong><small role="status"></small></button>
+          <button type="button" class="shell-queue-leave" data-queue-action="leave-queue" aria-label="Leave queue" title="Leave queue" data-button-icon="close"></button>
+        </div>
+        <a class="shell-queue shell-queue-alert" href="/play/" hidden><strong></strong><small>Play Overview ↗</small></a>
         <div class="top-actions">
-          <button id="gacha-shared-queue" type="button" aria-label="View matchmaking in Play" hidden>
-            <strong></strong><small role="status"></small>
-          </button>
           <div class="inbox-anchor" hidden>
             <a class="inbox-bell" aria-label="Notifications"></a>
             <section class="inbox-pop" aria-labelledby="inbox-pop-title" id="inbox-pop" hidden>
