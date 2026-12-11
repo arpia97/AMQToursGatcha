@@ -144,3 +144,47 @@ test('year and decade boards rank stored personal bests, share ties and include 
   assert.equal(friends.me.rank,2);
   assert.throws(()=>board('decade-2020',null,1,true),/Sign in/);
 });
+
+test('a broken recording is redrawn within the same Year quiz quotas',async()=>{
+  const {PlayLibrary}=await import('../src/play-library.js');
+  const headers={'Content-Type':'audio/mpeg'};
+  const mp3=new Uint8Array(417*3);
+  for(let start=0;start<mp3.length;start+=417)mp3.set([255,251,144,0],start);
+  const fetcher=async url=>new URL(url).pathname==='/0.mp3'
+    ? new Response(null,{status:404})
+    : new Response(mp3,{headers});
+  const library=new PlayLibrary({},fetcher);
+  const data={
+    sources:Array.from({length:31},(_,group)=>'https://naedist.animemusicquiz.com/'+group+'.mp3'),
+    alternates:[],
+    preferred:Array.from({length:31},(_,group)=>({amqTitle:'Song '+group,amqArtist:'Artist',titles:['Anime '+group]})),
+  };
+  const entries=pool((t,i)=>[t*10+i,new Set([t*10+i])]);
+  entries.get('OP').set(30,new Set([30]));
+  library.load=async()=>data;
+  library.years={data,pools:new Map([[1971,entries]])};
+  const songs=(await library.yearQuiz(1971)).songs;
+  assert.equal(songs.length,30);
+  assert.equal(new Set(songs.map(song=>song.audio)).size,30);
+  assert.ok(songs.every(song=>!song.audio.endsWith('/0.mp3')));
+  assert.ok(songs.some(song=>song.audio.endsWith('/30.mp3')));
+  for(const type of types)assert.equal(songs.filter(song=>song.type===type).length,10);
+
+  entries.get('OP').delete(30);
+  await assert.rejects(library.yearQuiz(1971),/enough playable audio/);
+});
+
+test('drawn quiz relay authorizes only the current round of the stored run',async()=>{
+  const {drawnQuizRelay,quizMediaSource}=await import('../src/quiz-integrity.js');
+  const id=crypto.randomUUID();
+  const audio='https://naedist.animemusicquiz.com/recording.mp3';
+  const run={id,index:1,clockFromAudio:true,songs:[{audio},{audio},{audio}],answers:[{}]};
+  for(const quiz of ['year-1971','song-type-ed-all']){
+    const path=drawnQuizRelay(quiz,run);
+    assert.equal(quizMediaSource(run,path,quiz),audio);
+    assert.equal(quizMediaSource(run,path,'quiz-artist'),null);
+    assert.equal(quizMediaSource(run,path.replace('/drawn-1','/drawn-0'),quiz),null);
+    assert.equal(quizMediaSource(run,path.replace('/drawn-1','/drawn-2'),quiz),null);
+    assert.equal(quizMediaSource({...run,answers:[{},{}]},path,quiz),null);
+  }
+});

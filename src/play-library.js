@@ -6,7 +6,7 @@ import {mergedTitles,registeredGroupAnswers} from './play-answer-registry.js';
 import {ONE_TEAM_MODE} from '../public/play-mode-rules.js';
 import {arenaSongCount} from './play-arena.js';
 import {playAudioSource,playableMirror} from './play-media.js';
-import {watchedRigOwners, watchedWeights, weightedAnimeOrder, watchedRecordings, watchedCandidates, countWatchedCandidates, audioFilename, songTypeKey} from './play-watched-selection.js';
+import {checkAudioCandidates, watchedRigOwners, watchedWeights, weightedAnimeOrder, watchedRecordings, watchedCandidates, countWatchedCandidates, audioFilename, songTypeKey} from './play-watched-selection.js';
 import {randomRecordings} from './play-random-selection.js';
 import {createRandomSource,shuffleRandom} from '../public/random.js';
 import { libraryJSON, libraryShards } from './quiz-library.js';
@@ -262,7 +262,12 @@ export class PlayLibrary {
     const pool=pools.get(id);
     if(!pool?.length)throw Object.assign(Error('No playable songs for this quiz.'),{status:422});
     if(practice) return practiceSlice(pool, data.version, practice, entry=>this.quizRecording(data,entry.group,entry.type,entry.audio));
-    return {songs:drawSongTypeEntries(pool).map(entry=>this.quizRecording(data,entry.group,entry.type,entry.audio))};
+    const count=Math.min(pool.length,SONG_TYPE_LENGTH);
+    const songs=await this.verifiedQuizDraw(data,count,(excluded,verified,previous)=>{
+      const keep=previous.filter(entry=>verified.has(entry.group));
+      return drawSongTypeEntries(pool.filter(entry=>!excluded.has(entry.group)&&!verified.has(entry.group)),undefined,keep,count);
+    },entry=>[entry.audio,...entry.alternates]);
+    return {songs};
   }
   quizRecording(data,group,type,audio=data.sources[group]){
     const {quiz,sheet,titles,amqTitle,amqArtist}=data.preferred[group];
@@ -292,8 +297,39 @@ export class PlayLibrary {
       }
       return practiceSlice(this.years.practice.get(year),data.version,practice,entry=>this.quizRecording(data,entry.group,entry.type));
     }
-    const picks=shuffleRandom(drawYear(pool));
-    return {songs:picks.map(({group,type})=>this.quizRecording(data,group,type))};
+    const songs=await this.verifiedQuizDraw(data,30,(excluded,verified)=>
+      drawYear(pool,undefined,{excluded,verified}),
+      ({group})=>[data.sources[group],...(data.alternates[group]||[])]);
+    return {songs:shuffleRandom(songs)};
+  }
+  async verifiedQuizDraw(data,count,draw,candidates){
+    const excluded=new Set(),verified=new Map();
+    const deadline=Date.now()+30000;
+    let picks=[];
+    for(let attempt=0;attempt<4;attempt++){
+      picks=draw(excluded,verified,picks);
+      if(picks?.length!==count)break;
+      const unchecked=picks.filter(entry=>!verified.has(entry.group));
+      const audio=await checkAudioCandidates(unchecked,async entry=>{
+        const sources=candidates(entry).slice(0,3);
+        for(const [i,source] of sources.entries()){
+          if(Date.now()>=deadline)break;
+          const url=await this.verifiedSource(source,deadline);
+          if(url)return {url,alternates:sources.slice(i+1)};
+        }
+        return null;
+      });
+      unchecked.forEach(({group},i)=>{
+        if(audio[i])verified.set(group,audio[i]);
+        else excluded.add(group);
+      });
+      if(picks.every(entry=>verified.has(entry.group)))return picks.map(({group,type})=>{
+        const {url,alternates}=verified.get(group);
+        return {...this.quizRecording(data,group,type,url),...(alternates.length?{audioAlternates:alternates}:{})};
+      });
+      if(Date.now()>=deadline)break;
+    }
+    throw Object.assign(Error('Could not verify enough playable audio for this quiz. Try again shortly.'),{status:503});
   }
   async studioInfo(){
     this.studioMetadata??=this.core.assets.fetch(new Request('https://quiz-assets.invalid/quiz-library/studio-metadata.json')).then(response=>libraryJSON(response,16000000));
@@ -309,10 +345,16 @@ export class PlayLibrary {
     const data=await this.load();
     return countWatchedCandidates(data,watchedWeights(lists,data.linkedAnime));
   }
-  async verifiedSource(source){
+  async verifiedSource(source,deadline){
     const cached=this.audioChecks.get(source);
     if(cached&&cached.expires>Date.now())return cached.url;
-    const url=await playableMirror(source,this.fetcher);
+    const fetcher=deadline===undefined?this.fetcher:(url,init)=>{
+      const remaining=Math.min(4000,deadline-Date.now());
+      if(remaining<=0)throw Error('Quiz audio check expired.');
+      return this.fetcher(url,{...init,signal:AbortSignal.any([init.signal,AbortSignal.timeout(remaining)])});
+    };
+    const url=await playableMirror(source,fetcher);
+    if(!url&&deadline!==undefined&&Date.now()>=deadline)return null;
     this.audioChecks.set(source,{url,expires:Date.now()+(url?3600000:60000)});
     if(this.audioChecks.size>4000)this.audioChecks.delete(this.audioChecks.keys().next().value);
     return url;

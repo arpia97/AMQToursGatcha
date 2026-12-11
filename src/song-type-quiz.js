@@ -8,7 +8,7 @@ function recordingClips(clips,metadata){
   // The same filename on regional mirrors is the same cut. A shared AMQ song
   // ID alone does not establish that two different files have the same use.
   const byFile=new Map(),byType=new Map();
-  let chanting;
+  const chants=[];
   for(const clip of clips){
     if(clip.source!=='amq')continue;
     const file=audioFilename(clip.audio),meta=metadata.songs[clip.id];
@@ -21,11 +21,25 @@ function recordingClips(clips,metadata){
     for(const use of uses){
       if(!use.type||use.dub)continue;
       const rank=priority[clip.source],pick={type:use.type,audio:clip.audio,rank};
-      if(!byType.has(use.type)||rank<byType.get(use.type).rank)byType.set(use.type,pick);
-      if(use.chanting&&(!chanting||rank<chanting.rank))chanting=pick;
+      if(!byType.has(use.type))byType.set(use.type,[]);
+      byType.get(use.type).push(pick);
+      if(use.chanting)chants.push(pick);
     }
   }
-  return {byType,chanting};
+  const bestFirst=(a,b)=>a.rank-b.rank;
+  const sources=picks=>{
+    const [{type,audio}]=picks;
+    const seen=new Set([audioFilename(audio)]),alternates=[];
+    for(const pick of picks){
+      const file=audioFilename(pick.audio);
+      if(pick.type!==type||seen.has(file))continue;
+      seen.add(file);
+      alternates.push(pick.audio);
+    }
+    return {type,audio,alternates};
+  };
+  for(const [type,picks] of byType)byType.set(type,sources(picks.sort(bestFirst)));
+  return {byType,chanting:chants.length?sources(chants.sort(bestFirst)):null};
 }
 
 export function songTypePools(data,metadata){
@@ -47,7 +61,7 @@ export function songTypePools(data,metadata){
     }
     const title=data.preferred?.[group]?.titles?.[0]?.normalize('NFKC').trim().toLowerCase();
     const shows=[...animeIds,...(title?[title]:[])];
-    if(links.chanting)chanting.push({group,shows,type:links.chanting.type,audio:links.chanting.audio});
+    if(links.chanting)chanting.push({group,shows,...links.chanting});
     if(links.byType.size)recordings.push({group,links:links.byType,shows,rate:rates.size?[...rates.values()].reduce((a,b)=>a+b,0)/rates.size:null});
   }
   // AMQ difficulty measures the percentage of correct guesses. Split the whole
@@ -58,15 +72,14 @@ export function songTypePools(data,metadata){
   return new Map(SONG_TYPE_QUIZZES.map(q=>{
     const pool=q.difficulty==='chanting'
       ? (chanting.length>=SONG_TYPE_LENGTH?chanting:[])
-      : halves[q.difficulty].filter(r=>r.links.has(q.type)).map(r=>({group:r.group,shows:r.shows,
-        type:q.type,audio:r.links.get(q.type).audio}));
+      : halves[q.difficulty].filter(r=>r.links.has(q.type)).map(r=>({group:r.group,shows:r.shows,...r.links.get(q.type)}));
     return [q.id,pool];
   }));
 }
 
-export function drawSongTypeEntries(pool,random){
-  const count=Math.min(pool.length,SONG_TYPE_LENGTH), selected=[], deferred=[];
-  const seenShows=new Set(), swaps=new Map();
+export function drawSongTypeEntries(pool,random,keep=[],count=Math.min(pool.length,SONG_TYPE_LENGTH)){
+  const selected=[...keep], deferred=[];
+  const seenShows=new Set(keep.flatMap(entry=>entry.shows)), swaps=new Map();
   const randomIndex=random?(n=>Math.floor(random()*n)):createRandomSource().index;
   // Sample a random permutation lazily. Large catalogues generally need only
   // about 100 visits. A sparse pool can reuse a show after scanning every option.

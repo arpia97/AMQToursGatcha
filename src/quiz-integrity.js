@@ -1,6 +1,6 @@
 import { animeGradingKey } from './anime-grading.js';
 import { safeAudio } from './quiz-audio.js';
-import { quizRecordingKey } from '../public/quiz-rules.js';
+import { quizRecordingKey,songTypeQuiz } from '../public/quiz-rules.js';
 
 const amqTrack = /^https:\/\/(?:eu|nae|naw)dist\.animemusicquiz\.com\/([a-z0-9_-]+\.mp3)$/i;
 const filename = url => amqTrack.exec(url)?.[1];
@@ -23,7 +23,15 @@ export function quizTrack(run, i) {
   return 'api/quiz-media/' + file + '?quiz=' + encodeURIComponent(run.quiz) + '&run=' + encodeURIComponent(run.id);
 }
 
-export function quizMediaSource(run, path) {
+export function drawnQuizRelay(quiz,run) {
+  if(!(/^year-\d{4}$/.test(quiz)||songTypeQuiz(quiz))||!run?.clockFromAudio||run.integrity||
+      run.finished||run.answers[run.index]||!filename(run.songs[run.index]?.audio))return null;
+  return 'api/quiz-media/drawn-'+run.index+'.mp3?quiz='+encodeURIComponent(quiz)+'&run='+encodeURIComponent(run.id);
+}
+
+export function quizMediaSource(run, path, quiz) {
+  const relay=drawnQuizRelay(quiz,run);
+  if(relay&&relay===path)return run.songs[run.index].audio;
   if (!run?.integrity) return null;
   const index = run.songs.findIndex((_,i) => quizTrack(run,i) === path);
   return index < 0 || !filename(run.songs[index].audio) ? null : run.songs[index].audio;

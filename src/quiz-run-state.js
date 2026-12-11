@@ -1,4 +1,4 @@
-import {quizTrack} from './quiz-integrity.js';
+import {drawnQuizRelay,quizTrack} from './quiz-integrity.js';
 import {animeGradingKey} from './anime-grading.js';
 import { quizElapsed } from "../public/quiz-time.js";
 import { QUIZ_SONG_MS, QUIZ_LEAD_IN_MS, QUIZ_ANSWER_GRACE_MS } from "../public/quiz-rules.js";
@@ -56,7 +56,8 @@ export function quizRunView(q, run, now, includeProgress = false) {
     // song's audio so moving on does not wait for a fresh download. The
     // scored clock still starts only when the server records readiness.
     upcoming = answer && (!run.suddenDeath || answer.correct) ? run.songs[run.index + 1] : null,
-    submitted = run.answers.slice(0, run.index + (answer ? 1 : 0));
+    submitted = run.answers.slice(0, run.index + (answer ? 1 : 0)),
+    relay=drawnQuizRelay(q.id,run);
   return {
     now,
     run: {
@@ -77,6 +78,8 @@ export function quizRunView(q, run, now, includeProgress = false) {
       timingPending: run.clockFromAudio === true && run.startedAt == null,
       elapsedMs: quizElapsed(run.startedAt, run.completedAt ?? now),
       audio: quizTrack(run,run.index),
+      ...(song.audioAlternates?.length ? {audioAlternates:song.audioAlternates} : {}),
+      ...(relay ? {audioRelay:relay+'&region='+new URL(song.audio).hostname.split('dist.')[0].toUpperCase()} : {}),
       ...(song.poolAudio ? {poolAudio:song.poolAudio} : {}),
       sample: song.sample,
       preview: !!run.preview || !q.published,

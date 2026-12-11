@@ -292,7 +292,7 @@ export class Game extends DurableObject {
     const row=e.one(`SELECT data FROM quiz_runs WHERE player=? AND quiz=? AND json_extract(data,'$.id')=?
       UNION ALL SELECT draw AS data FROM quiz_preloads WHERE player=? AND quiz=? AND created>? AND json_extract(draw,'$.id')=? LIMIT 1`,
       session.player,quiz,runId,session.player,quiz,e.now()-3600000,runId);
-    return row ? quizMediaSource(JSON.parse(row.data),path) : null;
+    return row ? quizMediaSource(JSON.parse(row.data),path,quiz) : null;
   }
   async openQuizSession(session, sessionHash, q, run) {
     const view = await quizSessionStub(this.env, run.id).initialize({

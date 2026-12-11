@@ -1757,7 +1757,14 @@ export function createQuizUI({
       return;
     }
     if(run.audioWindow)rolling.update(run.id,server,run.audioWindow);
-    const mirrors = sources || quizAudioMirrors(run.audio, server);
+    const primary = quizAudioMirrors(run.audio,server);
+    const mirrors = sources || [...new Set([
+      primary[0],
+      ...(run.audioRelay ? [run.audio] : []),
+      ...primary.slice(1),
+      ...(run.audioRelay ? [new URL(run.audioRelay,document.baseURI||import.meta.url).href] : []),
+      ...(run.audioAlternates||[]).flatMap(track=>quizAudioMirrors(track,server)),
+    ])];
     const first = prefetched?.element.src || (!direct && ((run.poolAudio && cachedAudio(run.poolAudio)) || cachedAudio(run.audio))) || mirrors[0];
     const remaining = mirrors.filter(url => url !== first);
     // A recording on a single host still gets one fresh decoder after a transient error.

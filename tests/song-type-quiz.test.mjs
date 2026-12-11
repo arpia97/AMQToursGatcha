@@ -70,6 +70,7 @@ test('Song Type delivers the matching cut from merged uploads, Sheets and AMQ+ t
   const quiz=(type,file)=>({title:'Shared song',artist:'Singer',type,audio:audio(file),answers:names,sourceIds:{amqSongIds:[900001]}});
   const uploads=[quiz('IN','quiz-in'),quiz('OP','quiz-op'),quiz('ED','opening')];
   const library=new PlayLibrary(core,undefined,async()=>({version:'quiz',rows:uploads}),()=>sheet);
+  library.verifiedSource=async url=>url;
   const draw=async id=>(await library.songTypeQuiz('song-type-'+id+'-all')).songs[0];
   assert.equal((await draw('in')).audio,audio('quiz-in'));
   assert.equal((await draw('op')).audio,audio('quiz-op'));
@@ -77,6 +78,10 @@ test('Song Type delivers the matching cut from merged uploads, Sheets and AMQ+ t
   const data=await library.load();
   assert.equal(data.sources[0],audio('quiz-in'));
   assert.deepEqual((await draw('ed')).answers,names);
+  const checked=[];
+  library.verifiedSource=async url=>{checked.push(url);return url===audio('sheet-ed')?null:url;};
+  assert.equal((await draw('ed')).audio,audio('ending'));
+  assert.deepEqual(checked,[audio('sheet-ed'),audio('ending')]);
   const onlyOpening={...data,typeQuizClips:[data.typeQuizClips[0].filter(clip=>clip.audio===audio('opening'))]};
   assert.deepEqual(songTypePools(onlyOpening,meta).get('song-type-ed-all'),[]);
   assert.deepEqual(songTypePools(onlyOpening,meta).get('song-type-in-all'),[]);

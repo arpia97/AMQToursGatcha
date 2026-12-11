@@ -16,6 +16,7 @@ function fixture(
   {
     blocked = false,
     firstAudio = "https://example.com/a.mp3",
+    roundAudio = {},
     readyFailures = 0,
     requireReady = false,
     saved = null,
@@ -177,6 +178,7 @@ function fixture(
         startsAt: null,
         endsAt: null,
         audio: firstAudio,
+        ...roundAudio,
         ...(b?.competitive ? {poolAudio:"pool-track"} : {}),
         sample: 0.5,
       };
@@ -1526,6 +1528,30 @@ test("a silent quiz audio stall and a failed mirror recover on the same unanswer
   await f.advance(2000);
   assert.equal(f.calls.filter(c=>c.path === "quiz-ready").length,1);
   assert.equal(f.audios.length,3);
+});
+
+test("drawn quizzes play a fallback before asking the server to start the guess timer", async t=>{
+  const primary='https://naedist.animemusicquiz.com/retired.mp3',alt='https://naedist.animemusicquiz.com/backup.mp3';
+  const relay='api/quiz-media/drawn-0.mp3?quiz=year-2025&run=run&region=NAE';
+  const f=fixture(t,{yearTab:true,firstAudio:primary,roundAudio:{audioAlternates:[alt],audioRelay:relay,types:Array(30).fill('OP')}});
+  await f.ui.click(f.button('data-quiz-category','year'));
+  await f.ui.click(f.button('data-quiz-open','year-2025'));
+  await f.ui.click(f.button('data-quiz-action','quiz-start'));
+  const expected=['https://eudist.animemusicquiz.com/retired.mp3',primary,'https://nawdist.animemusicquiz.com/retired.mp3'];
+  for(const [i,src] of expected.entries()){
+    assert.equal(f.audios[i].src,src);
+    await f.audios[i].emit('error');
+    assert.equal(f.calls.filter(c=>c.path==='quiz-ready').length,0);
+  }
+  assert.ok(f.audios[3].src.endsWith(relay));
+  await f.audios[3].emit('error');
+  assert.equal(f.audios[4].src,'https://eudist.animemusicquiz.com/backup.mp3');
+  await f.audios[4].emit('loadedmetadata');
+  await f.audios[4].emit('canplay');
+  await f.advance(2000);
+  assert.equal(f.audios[4].plays,1);
+  assert.equal(f.calls.filter(c=>c.path==='quiz-ready').length,1);
+  assert.equal(f.node('quiz-answer').disabled,false);
 });
 
 test("a slow source keeps loading while its sample buffer grows", async t => {

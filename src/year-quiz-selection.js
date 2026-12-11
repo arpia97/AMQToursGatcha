@@ -37,12 +37,14 @@ export function yearPools(data,meta){
   }
   return pools;
 }
-function options(pool,randomIndex){
+function options(pool,randomIndex,excluded,verified){
   const slots=[];
   for(const type of types){
     const shows=pool.get(type);
     const ordered=shuffleRandom([...shows.keys()],randomIndex);
-    const entries=ordered.flatMap(anime=>shuffleRandom([...shows.get(anime)],randomIndex).map(group=>({anime,group,type})));
+    const entries=ordered.flatMap(anime=>shuffleRandom([...shows.get(anime)].filter(group=>!excluded.has(group)),randomIndex)
+      .map(group=>({anime,group,type})));
+    if(verified.size)entries.sort((a,b)=>Number(verified.has(b.group))-Number(verified.has(a.group)));
     for(let i=0;i<quota;i++)slots.push(entries);
   }
   return slots;
@@ -56,11 +58,11 @@ export function eligibleYear(pool){
   }
   return true;
 }
-export function drawYear(pool,random){
+export function drawYear(pool,random,{excluded=new Set(),verified=new Map()}={}){
   const randomIndex=random?(n=>Math.floor(random()*n)):createRandomSource().index;
   let best=null,diversity=0;
   for(let attempt=0;attempt<12;attempt++){
-    const slots=options(pool,randomIndex);
+    const slots=options(pool,randomIndex,excluded,verified);
     const shows=assign(slots,'anime',true);
     const byShow=slots.map((items,i)=>shows[i]?items.filter(x=>x.anime===shows[i].anime):items);
     const byShowPicks=assign(byShow,'group');
