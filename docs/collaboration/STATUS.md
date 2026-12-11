@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Song auction buyouts and collection controls
+
+Source `751e0fe` is live on Gacha Worker `5b4063b6-942f-4939-8736-f9eb606b4e63`. Song auctions accept numeric buyouts and whole numbers submitted by the previous form. Song tiles show wishlist and For Trade markers, and Sell Cards includes acquisition-date sorting. Individually enhanced duplicate cards can occupy separate showcase slots, and MAX copies can unlock and equip their own artwork.
+
+All 841 tests, syntax checks and the Wrangler dry run passed. SQLite verified the schema upgrade with legacy flags, copies and showcases. Chromium exercised the auction form, sell sorting, markers, gallery and showcase ordering at 320, 390 and 1440 pixels. Nine published assets matched the release. The live Shop, Music and health routes responded, and the two signed-out account API checks returned 401.
+
 ## Centered icon buttons
 
 Source `545962e` is live on Worker `dbb83ae1-a454-4f36-acf8-e58b41c4804b`. The song marketplace and playlist add buttons use centred icons. The shared button treatment also covers the updated close, navigation and playback controls, with centered SVG controls in the Lobby Studio.
