@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Required sections for Tour Player Lists
+
+Tour Host source `3ad1299` is live on `amq-tours-host-production` version `ae769508-5f96-4ef1-99ac-68ca6987b923`. Players must choose Completed, Watching, or both when saving a registration. Players and reviewing hosts see the chosen sections. A selection change returns Verified lists to Verification Pending, and List Banned registrations retain their status. Registrations saved before the new field have no inferred sections.
+
+All 139 Tour Host tests, TypeScript checks, build and Wrangler dry run passed. Chromium checked all three choices, missing selection validation, host review and mobile layout. Production verified the additive D1 migration, the Player Lists page, four published assets and signed-out API access.
+
 ## Tour Player Lists
 
 Tour Host source `427a16d` is live on `amq-tours-host-production` version `f719c55a-18d1-4283-ae35-cec00eaee33e`. The Player Lists tab saves one MyAnimeList or AniList link per shared account. Hosts see a searchable review directory. Verification returns to pending when a verified link changes, and bans survive a link change. Existing Alias Management list bans are shown in the new tab. Players can see their own registration and status. No list data is scraped and no signup rules use this registry.
