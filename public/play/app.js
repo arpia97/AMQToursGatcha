@@ -1,4 +1,4 @@
-import {queueFormatLabels,renderQueueCard} from "../play-queue-header.js?v=queue-modes";
+import {queueFormatLabels,renderQueueCard} from "../play-queue-header.js?v=queue-count";
 import {shellParent} from "../shell-session.js";
 import {createSongbookPlayer} from "../music-player.js?v=play-mini";
 import {openGachaSettings} from "../gacha-settings.js";

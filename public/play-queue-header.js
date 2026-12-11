@@ -34,10 +34,9 @@ export function renderQueueAlert(doc,queues){
   alert.hidden=!queues.length;
   if(!queues.length)return;
   const [{label,count}]=queues;
-  const remaining=queues.length-1;
   const players=count=>count.toLocaleString()+(count===1?' player':' players');
   const title=alert.querySelector('strong'),details=alert.querySelector('small');
-  const summary=players(count)+(remaining?' · +'+remaining+' '+(remaining===1?'queue':'queues'):'')+' · Play Overview ↗';
+  const summary=count.toLocaleString()+' in queue';
   if(title.textContent!==label)title.textContent=label;
   if(details.textContent!==summary)details.textContent=summary;
   alert.title=queues.map(q=>q.label+' · '+players(q.count)).join('\n');

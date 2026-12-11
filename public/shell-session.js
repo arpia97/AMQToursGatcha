@@ -1,4 +1,4 @@
-import {renderQueueAlert,renderQueueCard,summarizeQueues} from './play-queue-header.js?v=queue-modes';
+import {renderQueueAlert,renderQueueCard,summarizeQueues} from './play-queue-header.js?v=queue-count';
 import {isPlayerRoute} from './site-navigation.js';
 const marker = 'amq-embedded';
 export function shellParent(){
