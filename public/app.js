@@ -3653,7 +3653,9 @@ async function handleFeatureClick(a, t) {
               "<p>All items" +
               (Number(offer?.credits) > 0 ? " and offered credits" : "") +
               " transfer immediately. All other offers are returned. This trade is final.</p>"
-            : "<p>The held " +
+            : a === "trade-withdraw"
+              ? "<p>Your offered items and any credits will return to you.</p>"
+              : "<p>The held " +
               (a === "trade-cancel" ? "listing and all offers are" : "items and credits are") +
               " returned to their owners.</p>";
         modal(

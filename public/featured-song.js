@@ -1,3 +1,4 @@
+import {songPlaybackSource} from './song-playback-source.js';
 import {songLength} from './song-length.js';
 import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle,musicAnimeTitle} from './music-titles.js';
@@ -77,7 +78,7 @@ export function createFeaturedPlayer(loadPage,onError,autoplayAllowed=()=>true){
         playlist=page;
         page.tracks.forEach((track,i)=>items.set(page.offset+i,track));
       }
-      index=target;source=items.get(index).audio;
+      index=target;source=songPlaybackSource(items.get(index));
       audio.src=source;showTrack();paint();
       if(resume)play();
     }catch(err){if(version===request)onError(err.message);}
@@ -112,7 +113,7 @@ export function createFeaturedPlayer(loadPage,onError,autoplayAllowed=()=>true){
     if(audio.hasAttribute('src')){audio.pause();audio.removeAttribute('src');audio.load();}
   }
   function attach(next,profile,song,list){
-    const url=(list?.tracks[0]||song)?.audio;
+    const url=songPlaybackSource(list?.tracks[0]||song);
     if(!next||!url){reset();return;}
     const changed=owner!==profile || (playlist?.id??null)!==(list?.id??null) || (list
       ? !items.has(index) || (index<list.tracks.length && items.get(index).id!==list.tracks[index]?.id) || index>=list.total

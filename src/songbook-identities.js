@@ -40,6 +40,12 @@ export function sharedRecordingId(aliases){
   return aliases.some(a=>a.startsWith('amq:')&&a!=='amq:'+id)?null:id;
 }
 export function recordingAliases(id){return ['amq:'+id,...shared[id][0]];}
+export function sharedSongTypes(id){
+  return id?new Set(shared[id][1].flatMap(([,types])=>types)):new Set();
+}
+export function sharedSongPlayback(audio,id=audio&&sharedRecordingId(['audio:'+audio.slice(audio.lastIndexOf('/')+1)])){
+  return sharedSongTypes(id).size>1?{mergedAudio:true}:{};
+}
 export function equivalentAliases(aliases){
   const id=sharedRecordingId(aliases);
   return id?[...new Set([...aliases,...recordingAliases(id)])]:aliases;

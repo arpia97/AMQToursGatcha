@@ -56,6 +56,7 @@ export function createTradesUI(h, ui) {
         " Credits Offered</span></div>"
       : "") +
     "</div>";
+  const withdrawOffer = offer => btn("Withdraw Offer","trade-withdraw",`data-id="${offer.id}"`,"secondary");
   function render() {
     const s = getState(),
       data = ui.tradeData,
@@ -106,8 +107,8 @@ export function createTradesUI(h, ui) {
         let action = "";
         if (open) {
           if (mine) action = btn("Cancel Listing","trade-cancel",`data-id="${l.id}"`,"secondary");
-          else if (ownOffer) action = btn("Withdraw Offer","trade-withdraw",`data-id="${ownOffer.id}"`,"secondary");
-          else action = btn("Make an Offer","trade-make",`data-id="${l.id}"`,"mint");
+          else if (ownOffer && view !== "offers") action = withdrawOffer(ownOffer);
+          else if (!ownOffer && view !== "offers") action = btn("Make an Offer","trade-make",`data-id="${l.id}"`,"mint");
         }
         const tile = l.song
           ? `<div class="song-market-tile">${songMarketTrack(l.song,e)}<div class="song-market-sale"><div><span class="song-market-seller">${seller}</span><strong>${summary}</strong></div>${action}</div></div>`
@@ -116,7 +117,7 @@ export function createTradesUI(h, ui) {
               actions:`<p class="form-hint">By ${seller} · ${levelLabel(l.level)}</p>${l.extra_copies ? `<p class="form-hint">Includes ${n(l.extra_copies)} spare copies.</p>` : ""}${action}${collectorsButton(listedCard,e)}${s.me ? wishlistButton(listedCard,s.wishlist || [],e,s) : ""}`
             }, h);
         const listedAt = l.created_at ? ' title="Listed '+e(new Date(l.created_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"long"}))+'"' : "";
-        return `<div class="trade-board-entry"${listedAt}>${tile}${l.offers.length ? `<details class="trade-offers" ${mine ? "open" : ""}><summary>${mine ? "Review Offers" : "Your Offer History"}</summary>${l.offers.map((o) => `<div class="trade-offer"><div class="trade-offer-heading"><a href="${profileURL(o.proposer)}">${e(o.proposer_name)}</a><span>${e(o.status === "open" ? "Awaiting Decision" : o.status === "accepted" ? "Accepted" : o.status[0].toUpperCase() + o.status.slice(1))}</span></div>${offer(o)}${mine && open && o.status === "open" ? `<div class="trade-offer-actions">${btn("Accept Trade", "trade-accept", `data-id="${o.id}"`, "mint")}${btn("Decline", "trade-decline", `data-id="${o.id}"`, "secondary")}</div>` : ""}</div>`).join("")}</details>` : ""}</div>`;
+        return `<div class="trade-board-entry"${listedAt}>${tile}${l.offers.length ? `<details class="trade-offers" ${mine || view === "offers" ? "open" : ""}><summary>${mine ? "Review Offers" : "Your Offer History"}</summary>${l.offers.map((o) => `<div class="trade-offer"><div class="trade-offer-heading"><a href="${profileURL(o.proposer)}">${e(o.proposer_name)}</a><span>${e(o.status === "open" ? "Awaiting Decision" : o.status === "accepted" ? "Accepted" : o.status[0].toUpperCase() + o.status.slice(1))}</span></div>${offer(o)}${mine && open && o.status === "open" ? `<div class="trade-offer-actions">${btn("Accept Trade", "trade-accept", `data-id="${o.id}"`, "mint")}${btn("Decline", "trade-decline", `data-id="${o.id}"`, "secondary")}</div>` : view === "offers" && open && o === ownOffer ? `<div class="trade-offer-actions">${withdrawOffer(o)}</div>` : ""}</div>`).join("")}</details>` : ""}</div>`;
       })
       .join("");
     return (

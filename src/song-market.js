@@ -1,4 +1,4 @@
-import {matchingAnimeIds,equivalentAliases} from './songbook-identities.js';
+import {matchingAnimeIds,equivalentAliases,sharedSongPlayback} from './songbook-identities.js';
 import {titleSearchMatcher} from '../public/search.js';
 import {songFilters,matchesSong} from '../public/song-filters.js';
 import {fail,integer} from './engine.js';
@@ -181,7 +181,8 @@ function fixedPricePage(e,player,section,page,params){
   const byId=new Map(details.map(row=>[row.id,row]));
   return {rows:rows.map(({recording,...listing})=>{
     const {title,artist,anime,duration}=JSON.parse(recording);
-    return {...listing,...byId.get(listing.id),title,artist,anime,duration,wishlist:!!listing.wishlist,owned:!!listing.id};
+    const owned=byId.get(listing.id);
+    return {...listing,...owned,...sharedSongPlayback(owned?.audio),title,artist,anime,duration,wishlist:!!listing.wishlist,owned:!!listing.id};
   }),total,page,maxPage,hasMore:page<maxPage};
 }
 

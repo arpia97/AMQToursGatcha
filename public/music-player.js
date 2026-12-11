@@ -1,3 +1,4 @@
+import {songPlaybackSource} from './song-playback-source.js';
 import {rememberSongLength} from './song-length.js';
 import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle} from './music-titles.js';
@@ -147,7 +148,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
     const s=track(),next=s?(room?'jam:'+s.key:'local:'+s.id):'';
     if(next!==key){
       key=next;wantsPlay=false;lastDuration='';scrubbing=false;audio.pause();
-      if(s)audio.src=s.audio;
+      if(s)audio.src=songPlaybackSource(s);
       else{audio.removeAttribute('src');audio.load();}
     }
     if(s&&room&&audio.readyState>=1){

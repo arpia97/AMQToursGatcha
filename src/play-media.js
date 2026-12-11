@@ -1,7 +1,7 @@
 import {DUEL_FORMAT,ONE_TEAM_MODE} from '../public/play-mode-rules.js';
 import { audioBase64, audioBytes, PLAY_AUDIO_IV_BYTES, PLAY_AUDIO_OVERHEAD, playAudioBytes, defaultPlayGuessSeconds } from "../public/play-audio-format.js";
 import { QUIZ_SERVERS, quizAudioUrl } from "../public/quiz-audio-cache.js";
-import { clipMp3, mp3TagLength } from "./play-mp3.js";
+import { clipMp3, mp3TagLength, mp3Duration } from "./play-mp3.js";
 
 const HOST = /^(eu|nae|naw)dist\.animemusicquiz\.com$/;
 const encoder = new TextEncoder();
@@ -77,10 +77,10 @@ async function openTicket(ticket, secret) {
 
 // Some valid AMQ MP3s contain a full-length track or large ID3 artwork.
 // Read bounded byte windows even when a mirror ignores the Range header.
-async function audioRange(source, start, length, fetcher) {
+async function audioRange(source, start, length, fetcher, timeout = 12000) {
   const response = await fetcher(source, {
     headers: { Range: `bytes=${start}-${start + length - 1}` },
-    redirect: "manual", signal: AbortSignal.timeout(12000),
+    redirect: "manual", signal: AbortSignal.timeout(timeout),
   });
   const partial = response.status === 206;
   const range = /^bytes (\d+)-(\d+)\/(\d+)$/i.exec(response.headers.get("Content-Range") || "");
@@ -112,13 +112,19 @@ async function audioRange(source, start, length, fetcher) {
   return {bytes: buffer.subarray(0, size), total};
 }
 
-async function audioHead(source, fetcher) {
-  const head = await audioRange(source, 0, 8192, fetcher);
+async function audioHead(source, fetcher, timeout) {
+  const head = await audioRange(source, 0, 8192, fetcher, timeout);
   const start = mp3TagLength(head.bytes);
   if (start && head.bytes.length - start < 4096) {
-    return {...await audioRange(source, start, 8192, fetcher), start};
+    return {...await audioRange(source, start, 8192, fetcher, timeout), start};
   }
   return {...head, bytes: head.bytes.subarray(start), start};
+}
+
+export async function recordingDuration(source, fetcher = fetch) {
+  if (!playAudioSource(source)) return null;
+  const head = await audioHead(source, fetcher, 2500);
+  return mp3Duration(head.bytes, head.total === null ? null : head.total - head.start);
 }
 
 // Validate real MPEG frames when selecting a recording. HEAD can succeed for

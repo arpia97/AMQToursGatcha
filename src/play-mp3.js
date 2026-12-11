@@ -1,3 +1,5 @@
+import {mp3HeaderLength} from '../public/mp3-duration.js';
+
 // MPEG Layer III frame tables, indexed by the bitrate code in the frame header.
 const MPEG1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
 const MPEG2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
@@ -14,13 +16,35 @@ function frame(bytes, offset) {
   if (!bitrate || !rate) return null;
   const length = Math.floor((version === 3 ? 144000 : 72000) * bitrate / rate) + ((c >> 1) & 1);
   return length > 4 && offset + length <= bytes.length
-    ? { length, rate, seconds: (version === 3 ? 1152 : 576) / rate }
+    ? { bitrate, length, rate, seconds: (version === 3 ? 1152 : 576) / rate }
     : null;
 }
 
 export function mp3TagLength(bytes) {
   if (bytes.length < 10 || bytes[0] !== 73 || bytes[1] !== 68 || bytes[2] !== 51) return 0;
   return 10 + (bytes[6] << 21 | bytes[7] << 14 | bytes[8] << 7 | bytes[9]);
+}
+
+export function mp3Duration(bytes, total) {
+  const tagged = mp3HeaderLength(bytes);
+  if (tagged) return tagged;
+
+  // A constant bitrate header can estimate duration from the full audio size.
+  // Reject samples with changing bitrates instead of ranking uploads by bytes.
+  let offset = 0, current;
+  for (; offset < bytes.length; offset++) {
+    current = frame(bytes, offset);
+    if (current && frame(bytes, offset + current.length)?.rate === current.rate) break;
+  }
+  if (!current || offset >= bytes.length || !Number.isFinite(total)) return null;
+  const {bitrate, rate} = current;
+  let frames = 0;
+  for (let next; (next = frame(bytes, offset))?.rate === rate; offset += next.length) {
+    if (next.bitrate !== bitrate) return null;
+    frames++;
+  }
+  const duration = total * 8 / (bitrate * 1000);
+  return frames >= 3 && duration >= 1 && duration < 86400 ? duration : null;
 }
 
 export function clipMp3(bytes, position, duration) {

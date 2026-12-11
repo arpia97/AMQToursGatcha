@@ -385,7 +385,7 @@ export class Trades {
         if (o.proposer !== player)
           fail("You can only withdraw your own offer.", 403);
         this.returnOffer(o, "withdrawn");
-        return { message: "Offer withdrawn. Your items were returned." };
+        return { message: "Offer withdrawn. Your offered items and any credits were returned." };
       }
       if (l.seller !== player)
         fail("Only the listing owner can choose an offer.", 403);

@@ -29,7 +29,7 @@ import { importAnimeList, importedExportSnapshot, listSummary } from "./play-ani
 import { awardMatchCredits } from './play-rewards.js';
 import { publicPlaySnapshot } from "./play-public-snapshot.js";
 import { guestPlayState, playState, playAvatar, playOverviewPlayers } from "./play-state.js";
-import { playAudioResponse } from "./play-media.js";
+import { playAudioResponse, playAudioSource } from "./play-media.js";
 // Only the operations available in Content & Review > Quiz accept this role.
 const quizConsoleReads = new Set(["host/console-access", "host/quizzes", "host/quiz-songs", "host/quiz-master"]);
 const quizConsoleWrites = new Set(["host/quiz-event", "host/quiz-save", "host/quiz-preview", "host/quiz-audio-check", "host/quiz-master-sync", "host/quiz-master-refresh", "host/quiz-scores-reset", "host/quiz-delete"]);
@@ -2312,6 +2312,17 @@ export default {
       if (url.pathname === "/api/quiz-event-audio" && request.method === "GET" && env.EVENT_CLIPS) {
         const sample = await storedEventAudio(env.EVENT_CLIPS,url,request);
         if (sample) return sample;
+      }
+      if (url.pathname.startsWith('/api/songbook-audio/')) {
+        if (!['GET','HEAD'].includes(request.method)) return new Response(null,{status:405,headers:{Allow:'GET, HEAD'}});
+        const match=/^\/api\/songbook-audio\/([\w-]{1,100}\.mp3)$/i.exec(url.pathname);
+        const region=url.searchParams.get('region');
+        if(!match||!['eu','nae','naw'].includes(region))return new Response(null,{status:404});
+        const source='https://'+region+'dist.animemusicquiz.com/'+match[1];
+        let result;
+        try{result=await quizLibraryRequest(env,'/songbook-audio',{source});}catch{}
+        return new Response(null,{status:302,headers:{Location:playAudioSource(result?.audio)||source,
+          'Cache-Control':result?.complete?'public, max-age=900':'public, max-age=30'}});
       }
       if (url.pathname.startsWith("/api/play-audio/")) return playAudioResponse(request, env, ctx);
       if(request.method==='GET'){

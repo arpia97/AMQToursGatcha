@@ -1,4 +1,5 @@
 import {songLength} from './song-length.js';
+import {songPlaybackSource} from './song-playback-source.js';
 import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle,musicAnimeTitle} from './music-titles.js';
 import {musicVolume,setMusicVolume} from './music-volume.js';
@@ -73,7 +74,7 @@ export function songTile(song, {escape, badge = '', dock = false, listingVenue =
   const playback = dock && song.id
     ? `<button type="button" class="song-dock-play" data-music="single" data-id="${song.id}"><span aria-hidden="true">▶</span> Play</button>`
     : song.audio ? `<div class="song-preview">
-        <audio preload="none" src="${escape(song.audio)}"></audio>
+        <audio preload="none" src="${escape(songPlaybackSource(song))}"></audio>
         <button type="button" class="song-play" data-song-preview aria-label="Play ${title}" data-title="${title}"><span aria-hidden="true"></span></button>
         <input type="range" data-song-seek min="0" max="1" value="0" step="0.1" aria-label="Playback position for ${title}" disabled>
         <output aria-hidden="true">0:00</output>
@@ -99,7 +100,7 @@ export function songTile(song, {escape, badge = '', dock = false, listingVenue =
 export function featuredSongPanel(song,own,e){
   if(!song&&!own)return '';
   return `<section class="profile-featured featured-song"><div><span class="eyebrow">Featured song</span>${song?`<h2>${e(musicSongTitle(song))}</h2><span class="subtext">${e(song.artist)} · ${e(musicAnimeTitle(song.anime?.[0]))}</span>`:''}</div>
-    ${song?`<audio controls preload="none" src="${e(song.audio)}" aria-label="Play ${e(musicSongTitle(song))}"></audio>`:''}
+    ${song?`<audio controls preload="none" src="${e(songPlaybackSource(song))}" aria-label="Play ${e(musicSongTitle(song))}"></audio>`:''}
     ${own?`<button class="text-button" data-action="songbook-owned">${song?'Change song':'Choose a song'}</button>`:''}</section>`;
 }
 export function installSongPreviews(toast){

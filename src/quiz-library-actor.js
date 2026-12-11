@@ -139,9 +139,11 @@ export class QuizLibrary extends DurableObject {
         if(body.action==='recheck')await audit.recheck(body.file);
         return Response.json(audit.report(body.page,body.query));
       }
-      if(path==='/songbook'){
+      if(path==='/songbook'||path==='/songbook-audio'){
         const data=await this.play.load();
-        data.songbook??=new SongbookCatalog(data,await this.play.studioInfo());
+        data.songbook??=new SongbookCatalog(data,null);
+        if(path==='/songbook-audio')return Response.json(await data.songbook.playback(body.source));
+        data.songbook.metrics??=await this.play.studioInfo();
         return Response.json(data.songbook.request(body));
       }
       if(path==='/song-type-quiz')return Response.json(await this.play.songTypeQuiz(body.id,body.practice));

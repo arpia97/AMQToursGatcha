@@ -1,5 +1,5 @@
 import animeIdentities from './song-anime-labels.json' with {type:'json'};
-import {songAnimeNames,sharedRecordingId,equivalentAliases} from './songbook-identities.js';
+import {songAnimeNames,sharedRecordingId,equivalentAliases,sharedSongPlayback} from './songbook-identities.js';
 import {audioFilename} from './play-watched-selection.js';
 import {installSongMarket,marketSongAliases,sellSong,sellSongBatch,songBatchCandidates,SONG_BATCH_LIMIT} from './song-market.js';
 import {noteSongs} from './anime-completion.js';
@@ -60,7 +60,7 @@ export function ownership(e,player,aliases){
 export function publicSong({title,titleEnglish,titleRomaji,artist,anime,difficulty,popularity,duration}){return {title,...(titleEnglish?{titleEnglish}:{}),...(titleRomaji?{titleRomaji}:{}),artist,anime,difficulty:difficulty??null,popularity:popularity??null,...(Number.isFinite(duration)&&duration>0?{duration}:{})};}
 export function publicRecording(recording){
   const song=storedSong(recording);
-  return {...publicSong(song),audio:song.audio};
+  return {...publicSong(song),audio:song.audio,...(song.mergedAudio?{mergedAudio:true}:{})};
 }
 export function featuredSong(e,player){
   const row=e.one('SELECT recording FROM songbook_featured f JOIN songbook_owned s ON s.id=f.owned AND s.player=f.player WHERE f.player=?',player);
@@ -73,7 +73,8 @@ const ownedSelect=`SELECT s.id,s.acquired,s.recording,EXISTS(SELECT 1 FROM songb
   FROM songbook_owned s LEFT JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id WHERE s.player=?`;
 function storedSong(recording){
   const song=JSON.parse(recording);
-  return {...song,anime:songAnimeNames(song.anime,sharedRecordingId(['audio:'+audioFilename(song.audio||'')]))};
+  const shared=sharedRecordingId(['audio:'+audioFilename(song.audio||'')]);
+  return {...song,...sharedSongPlayback(song.audio,shared),anime:songAnimeNames(song.anime,shared)};
 }
 const ownedRecording=r=>({...storedSong(r.recording),id:r.id,acquired:r.acquired,owned:true,listed:!!r.listed,showcased:!!r.showcased,favorite:!!r.favorite,protected:!!r.protected,wishlist:!!r.wishlist,forTrade:!!r.for_trade});
 

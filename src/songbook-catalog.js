@@ -1,7 +1,9 @@
 import {songTypeKey,audioFilename} from './play-watched-selection.js';
-import {equivalentAliases,sharedRecordingId,recordingAliases,songAnimeNames} from './songbook-identities.js';
+import {equivalentAliases,sharedRecordingId,recordingAliases,sharedSongTypes,songAnimeNames} from './songbook-identities.js';
 import {randomInt,integer} from './engine.js';
+import {playAudioSource,recordingDuration} from './play-media.js';
 import {SONG_PACK_SIZE} from '../public/song-pack-rules.js';
+import {unavailableQuizAudio} from '../public/quiz-rules.js';
 import {compareSongValues,matchesSong,matchesSongFlags,SONG_FILTER_DEFAULTS} from '../public/song-filters.js';
 
 // Group numbers are valid only within one Play library version. Save the source
@@ -75,6 +77,63 @@ export class SongbookCatalog {
     if(identity)for(const alias of recordingAliases(identity))ids.add(alias);
     return {...this.metadata(group),
       ...this.songMetrics(group),anime:songAnimeNames([...anime.values()],identity),aliases:[...ids].sort(),audio:data.sources[group]};
+  }
+  playbackGroups(){
+    if(this.playbackByFile)return this.playbackByFile;
+    const byFile=new Map();
+    for(const group of this.groups){
+      const types=new Set([].concat(this.placements.get(group)).map(row=>songTypeKey(row.type)));
+      const identity=this.sharedIds.get(group);
+      for(const type of sharedSongTypes(identity))types.add(type);
+      if(types.size<2)continue;
+      const urls=new Map();
+      for(const member of this.members.get(group)||[group]){
+        for(const candidate of [this.data.sources[member],...this.data.alternates[member],
+          ...(this.data.typeQuizClips?.[member]||[]).map(clip=>clip.audio)]){
+          const url=playAudioSource(candidate);
+          if(url&&!urls.has(audioFilename(url)))urls.set(audioFilename(url),url);
+        }
+      }
+      const files=new Set(urls.keys());
+      if(identity)for(const alias of recordingAliases(identity)){
+        if(!alias.startsWith('audio:'))continue;
+        const file=alias.slice(6);
+        files.add(file);
+        const url=playAudioSource(new URL(file,this.data.sources[group]).href);
+        if(url&&!unavailableQuizAudio(url)&&!urls.has(file))urls.set(file,url);
+      }
+      if(urls.size<2)continue;
+      const record={choices:[...urls.values()],pending:null,expires:0};
+      for(const file of files){
+        // An ambiguous alias cannot safely redirect to a different recording.
+        byFile.set(file,byFile.has(file)?null:record);
+      }
+    }
+    return this.playbackByFile=byFile;
+  }
+  async playback(source,measure=recordingDuration){
+    const group=this.playbackGroups().get(audioFilename(source));
+    if(!group)return {audio:source};
+    if(!group.pending||Date.now()>=group.expires){
+      group.expires=Date.now()+30000;
+      group.pending=(async()=>{
+        let best=null,seconds=0,complete=true;
+        for(let start=0;start<group.choices.length;start+=4){
+          const batch=group.choices.slice(start,start+4);
+          const lengths=await Promise.all(batch.map(async url=>{
+            try{return await measure(url);}catch{return null;}
+          }));
+          for(const [index,length] of lengths.entries()){
+            if(!length)complete=false;
+            if(length>seconds){best=batch[index];seconds=length;}
+          }
+        }
+        group.expires=Date.now()+(complete?3600000:30000);
+        return {audio:best,complete};
+      })();
+    }
+    const {audio,complete}=await group.pending;
+    return {audio:audio||source,complete};
   }
   typeProgress(aliases){
     const types=['OP','ED','IN'];

@@ -285,3 +285,28 @@ test("trade offer builder allows offering credits alongside cards, validates bal
   assert.match(offerHtml, /\+ ✦ 250 Credits/);
   assert.match(offerHtml, /Credits Offered/);
 });
+
+test("My Offers shows withdrawal beside the current offer for card and song listings", () => {
+  const {component, ui} = fixture();
+  ui.tradeView = "offers";
+  const listing = {
+    id: 88, seller: "seller", seller_name: "Seller", status: "open",
+    card: "a", level: 1, offer_count: 1,
+    offers: [
+      {id: 41, proposer: "owner", proposer_name: "Owner", status: "open", card: "b", level: 1},
+      {id: 42, proposer: "owner", proposer_name: "Owner", status: "withdrawn", card: "b", level: 1}
+    ]
+  };
+  ui.tradeData = {items: [listing], page: 1};
+  for (const song of [null, {title: "Requested song", artist: "Artist", anime: []}]) {
+    listing.song = song;
+    ui.tradeKind = song ? "song" : "both";
+    const html = component.render();
+    assert.match(html, /<details class="trade-offers" open><summary>Your Offer History/);
+    assert.match(html, /class="trade-offer-actions"><button [^>]*data-action="trade-withdraw" data-id="41"/);
+    assert.doesNotMatch(html, /data-action="trade-withdraw" data-id="42"/);
+    assert.doesNotMatch(html, /data-action="trade-make"/);
+  }
+  listing.status = "completed";
+  assert.doesNotMatch(component.render(), /data-action="trade-withdraw"/);
+});

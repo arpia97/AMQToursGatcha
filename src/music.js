@@ -1,5 +1,7 @@
 import {fail,integer,text} from './engine.js';
 import {ownedSongs,publicRecording} from './songbook.js';
+import {hasMultipleSongTypes} from '../public/song-playback-source.js';
+import {sharedSongPlayback} from './songbook-identities.js';
 
 const DAY=86400000;
 const MAX_TRACKS=250;
@@ -148,7 +150,7 @@ export function musicRead(e,player,params){
         JSON.stringify(playlist(e,player,id).tracks),player);
     return {tracks:rows.flatMap(({id,recording})=>{
       const {title,titleEnglish,titleRomaji,artist,audio,anime,duration}=JSON.parse(recording);
-      return audio?[{id,title,titleEnglish,titleRomaji,artist,audio,duration,posterIds:anime?.map(entry=>entry.mal)}]:[];
+      return audio?[{id,title,titleEnglish,titleRomaji,artist,audio,duration,...(hasMultipleSongTypes({anime})?{mergedAudio:true}:sharedSongPlayback(audio)),posterIds:anime?.map(entry=>entry.mal)}]:[];
     })};
   }
   if(view==='playlist'){
@@ -173,7 +175,7 @@ export function musicRead(e,player,params){
   return {...(view==='invites'?{}:{lists:lists(e,player),automaticLists:automaticSummaries(e,player)}),invites,room:id&&e.one('SELECT id FROM music_rooms WHERE id=? AND expires>?',id,e.now())?id:null};
 }
 function trackEntry(track,player,name){
-  return {key:crypto.randomUUID(),title:track.title,titleEnglish:track.titleEnglish,titleRomaji:track.titleRomaji,artist:track.artist,audio:track.audio,duration:track.duration,posterIds:(track.anime||[]).map(entry=>entry.mal),by:player,name};
+  return {key:crypto.randomUUID(),title:track.title,titleEnglish:track.titleEnglish,titleRomaji:track.titleRomaji,artist:track.artist,audio:track.audio,duration:track.duration,...(hasMultipleSongTypes(track)?{mergedAudio:true}:{}),posterIds:(track.anime||[]).map(entry=>entry.mal),by:player,name};
 }
 // Caller supplies the Game transaction and idempotency receipt.
 export function musicAction(e,player,b){

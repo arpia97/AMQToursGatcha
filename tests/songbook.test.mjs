@@ -707,9 +707,10 @@ test('bulk song packs validate quantity and charge and reveal all draws once',as
   await assert.rejects(buy(1,'bulk'),/different action/);
 });
 
-test('two Winning Run appearances resolve to the same recording across song types',async()=>{
+test('two Winning Run appearances merge and play the longest available recording without changing quiz sources',async()=>{
   const {data}=fixture();
   data.groups=[[3105],[46564]];
+  data.sources=['https://eudist.animemusicquiz.com/pe5kcw.mp3','https://eudist.animemusicquiz.com/wa74rl.mp3'];
   data.preferred=data.preferred.map(p=>({...p,amqId:12623,amqTitle:'Winning Run!-Kaze ni Naritai-',amqArtist:'Yukio Yamagata'}));
   data.ngmcRows=[{annId:2,amqSongId:1,type:'OP1'},{annId:2,amqSongId:2,type:'IN'}];
   const catalog=new SongbookCatalog(data);
@@ -717,6 +718,21 @@ test('two Winning Run appearances resolve to the same recording across song type
   assert.equal(catalog.groups.length,1);
   assert.ok(['ann:3105','ann:46564','amq:12623'].every(id=>row.aliases.includes(id)));
   assert.deepEqual(row.anime[0].types,['OP','IN']);
+  const [shorter,longer]=data.sources;
+  const probes=[];
+  const longest=source=>catalog.playback(source,async audio=>{
+    probes.push(audio);
+    return audio===shorter?33:96;
+  });
+  assert.deepEqual(await Promise.all([longest(shorter),longest(longer)]),
+    [{audio:longer,complete:true},{audio:longer,complete:true}]);
+  assert.deepEqual(probes,[shorter,longer]);
+  assert.equal(row.audio,shorter);
+  const partial=await new SongbookCatalog(data).playback(longer,async audio=>{
+    if(audio===longer)throw Error('Media unavailable');
+    return 33;
+  });
+  assert.deepEqual(partial,{audio:shorter,complete:false});
   data.preferred[1].amqId=81850;
   assert.equal(new SongbookCatalog(data).groups.length,2);
 });
