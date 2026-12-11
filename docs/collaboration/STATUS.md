@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Tour Player Lists
+
+Tour Host source `427a16d` is live on `amq-tours-host-production` version `f719c55a-18d1-4283-ae35-cec00eaee33e`. The Player Lists tab saves one MyAnimeList or AniList link per shared account. Hosts see a searchable review directory. Verification returns to pending when a verified link changes, and bans survive a link change. Existing Alias Management list bans are shown in the new tab. Players can see their own registration and status. No list data is scraped and no signup rules use this registry.
+
+All 139 Tour Host tests, TypeScript checks, the production build and the Wrangler dry run passed. Chromium checked signed-out, player and host views, submission, review, ban persistence and mobile layout. Production confirmed the new table on the original D1 database, both Tour routes, four published assets, the signed-out API response and the existing CSV feed. Authenticated changes were tested in disposable storage.
+
 ## Year and Song Type quiz audio recovery
 
 Source `35960ca` is live on the Gacha Worker `e2353451-a680-4b27-9460-01f487b5a1b4`. Draws check sampled MP3 files before play and replace recordings that fail verification within the selected year or Song Type pool. The browser can retry regional mirrors, stream the current recording through an authenticated same-origin route, and try matching alternate uploads. The guess clock still waits for playback.
