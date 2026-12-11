@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Matchmaking alert format and count
+
+Runtime a1cc708 is live on amqtours-gatcha version 1aa10775-2948-459e-8d6f-93ea686ffe5a at 100%. The yellow alert shows the busiest queue's game format and song pool followed by its count in the form “2 in queue.” Hovering displays all active queues and counts. Clicking opens Play Overview. Syntax checks, the dry build, queue formatting checks, and a Chrome fixture on both deployed shells passed. Both live routes and the four versioned scripts matched the build.
+
 ## Shared matchmaking header
 
 Runtime c4f18eb is live on amqtours-gatcha version c93a47fd-161f-4115-a39f-3f74cc7d158d at 100%. Play and Gacha share the queue styling. Gacha can cancel via the existing Play connection. The yellow alert shows the number of queued players and opens Play Overview. It uses cached public counts and checks the current account for its own queue activity only when the count is positive.
