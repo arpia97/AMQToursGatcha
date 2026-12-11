@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Trade offer withdrawal and merged song playback
+
+Sources a523a4f and 8600596 are live on the Gacha Worker as version 76d13cb7-b738-43e5-b48c-1472a63c0a2f. My Offers shows a withdrawal control beside each pending outgoing offer. The existing transaction returns held cards, songs and any offered credits. Songbook, Music and featured playback use the longest available upload for merged recordings with multiple song types. Quiz source selection uses the existing placement-specific logic.
+
+All 847 tests, 503 syntax checks and the Wrangler dry run passed. Production returned matching assets and selected longer cuts for two verified AMQ recordings and four groups resolved through the Play catalogue. Chrome played the 181-second GET THE WORLD upload when started from its 90-second alias. Trade withdrawals were tested with disposable data, and the production offer API rejected signed-out access.
+
 ## Required sections for Tour Player Lists
 
 Tour Host source `3ad1299` is live on `amq-tours-host-production` version `ae769508-5f96-4ef1-99ac-68ca6987b923`. Players must choose Completed, Watching, or both when saving a registration. Players and reviewing hosts see the chosen sections. A selection change returns Verified lists to Verification Pending, and List Banned registrations retain their status. Registrations saved before the new field have no inferred sections.
