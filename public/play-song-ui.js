@@ -37,7 +37,7 @@ function updateMarkup(element,html){
   return true;
 }
 
-export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle,prepareTitles=async()=>{},onError,onMatchMode=()=>{},onMatchExit=()=>{},onQueueChange=()=>{},onQueueCounts=()=>{},onCreditReward=()=>{}}) {
+export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle,prepareTitles=async()=>{},onError,onMatchMode=()=>{},onMatchActivity=()=>{},onMatchExit=()=>{},onQueueChange=()=>{},onQueueCounts=()=>{},onCreditReward=()=>{}}) {
   let mode='song-artist',gameMode=null,fields=['anime','song','artist'],totalSongs=20;
   const arena=()=>mode===ARENA_FORMAT, duel=()=>mode===DUEL_FORMAT, ranked=()=>mode==='ngmc-ranked',oneTeam=()=>mode===ONE_TEAM_MODE;
   const variety=()=>mode==="variety";
@@ -870,6 +870,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
     if(match.format==='lobby-ffa')return studioWinnerText(match,player());
     if(match.teams.length===1)return 'Your team scored '+match.teams[0]+' points.';const mine=match.teams[player().team],other=match.teams[1-player().team];const subject=soloVersus(match.format)?'You':'Your team';return mine===other?'A tie!':subject+(mine>other?' won':' lost');}
   function render(){
+    onMatchActivity();
     if(!active)return;
     root.classList.toggle('sa-match-layout',!!match);
     if(match)songDialog.update(match);

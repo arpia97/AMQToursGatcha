@@ -6,7 +6,7 @@ import {cardActionIcon} from './card-quick-actions.js';
 import {jamPollDelay} from './jam-polling.js';
 import {openMatchChat} from './play-match-chat.js?v=party';
 import {songPoster} from './song-posters.js';
-import {createMusicPlayer,playerIcon} from './music-player.js?v=repeat-one';
+import {createSongbookPlayer,playerIcon} from './music-player.js?v=play-mini';
 import {songAddButton,songCollectionButton,songQuickActions,songListButton,songSellButton,songTile,songTypeBadges,songMarkers} from './song-tiles.js?v=song-length';
 import {compareSongs,matchesSong,matchesSongFlags,songFilters,songFilterBar,songFilterParams,SONG_FILTER_DEFAULTS} from './song-filters.js';
 import {DUPLICATE_NOTES,SONG_EXCHANGE_COST} from './song-pack-rules.js';
@@ -34,17 +34,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     for(const row of rows||[]){partyChat.receive(row,!history);chatSeq=Math.max(chatSeq,row.seq);}
   }
   let error='',drag=null,rearranging=false;
-  const player=createMusicPlayer({
-    hostCommand,refreshRoom:()=>poll().catch(report),toast,
-    loadLists:()=>api('music?view=playlists'),
-    async loadTracks(id){
-      const listParam='&id='+encodeURIComponent(id);
-      const result=await api('music?view=playback'+listParam);
-      // A running Game actor may still be serving the previous release during deployment.
-      if(Array.isArray(result.tracks)||id==='all')return result;
-      return api('music?view=playlist'+listParam);
-    },
-  });
+  const player=createSongbookPlayer({api,hostCommand,refreshRoom:()=>poll().catch(report),toast});
   const btn=(op,label,attrs='')=>`<button type="button" class="button secondary" data-music="${op}" ${attrs}>${label}</button>`;
   const trackText=s=>`<div class="music-track-summary">${songPoster(s)}<div class="music-track"><strong>${e(musicSongTitle(s))}</strong><small>${e(s.artist)} · ${songLength(s,e)}</small></div></div>`;
   function report(err){toast(err.message||'Music is temporarily unavailable.',true);}
@@ -494,7 +484,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
     if(enter||changed){progressRequest=null;progressHTML='';}
     if(enter)serial++;
     if(changed){
-      closePartyChat();account=id;serial++;syncId++;clearTimeout(timer);timer=null;player.stop();home={lists:[],invites:[],room:null};
+      closePartyChat();account=id;serial++;syncId++;clearTimeout(timer);timer=null;home={lists:[],invites:[],room:null};
       room=null;list=null;addingSongs=false;rearranging=false;book={rows:[],hasMore:false};catalogue=null;error='';retryKeys.clear();
       scopes={book:createFilterState(),catalogue:createFilterState(),lists:createFilterState()};
     }

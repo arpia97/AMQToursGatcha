@@ -1,3 +1,5 @@
+import {shellParent} from "../shell-session.js";
+import {createSongbookPlayer} from "../music-player.js?v=play-mini";
 import {openGachaSettings} from "../gacha-settings.js";
 import {openPlaySettings} from "../play-settings.js";
 import {createAvatarEditor} from "../avatar-editor.js?v=gallery-avatar";
@@ -67,11 +69,23 @@ async function api(path, body, key, { signal, headers = {}, priority } = {}) {
     headers: { ...headers, ...(body ? { "Content-Type": "application/json", "Idempotency-Key": key || crypto.randomUUID() } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
-  return readApiResponse(response);
+  const result=await readApiResponse(response);
+  if(body&&["login","register","logout"].includes(path))shellParent()?.accountChanged(window,path);
+  return result;
 }
 function toast(message) {
   $("#toast").textContent = message; $("#toast").classList.add("visible");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $("#toast").classList.remove("visible"), 4500);
+}
+const music = createSongbookPlayer({api,toast});
+let musicAccount;
+function syncMusic(){
+  const id=state.me?.id;
+  if(id!==musicAccount){
+    musicAccount=id;
+    music.attachAccount(id);
+  }
+  music.setBlocked(Boolean(watchView||songArtist?.inMatch()||(mode==='quiz'&&quiz?.active())));
 }
 function fail(error) { toast(error.message || "Something went wrong. Try again."); }
 function modal(html, className = "") {
@@ -97,6 +111,7 @@ function header() {
   if(mode==='song-catalogue'&&closeConsole&&!canSeeRhythm) void openMode('overview');
   syncStreakCalendar();
   accountMenu.sync();
+  syncMusic();
   for(const link of document.querySelectorAll('[data-host-page]'))link.hidden=!state.me?.is_admin;
 }
 function account() {
@@ -145,10 +160,20 @@ const multiplayerRoot = document.createElement('div');
 const queueLabels = {'hot-potato':'Hot Potato · Team VS','hot-potato-team':'Hot Potato · 1-Team','lobby-hot-potato':'Hot Potato · Team VS','lobby-hot-potato-team':'Hot Potato · 1-Team',[DUEL_FORMAT]:'1v1 Ranked','2v2-arena':'2v2 Arena','ngmc-ranked':'NGMC 4v4 Ranked','ngmc-3v3':'NGMC 3v3 Unranked','1v1':'Song/Artist 1v1','3v3':'Song/Artist 3v3','1-team':'Song/Artist 1-Team',[ONE_TEAM_FORMAT]:'1-Team'};
 const queueKey = () => 'amqtours-play-queue-' + state.me?.id;
 let currentQueue, overview, currentActivity,watchView,watchOpener,watchRequest,queueTimer;
+let matchWasActive=false;
+function syncMatchActivity(){
+  const active=Boolean(songArtist?.inMatch());
+  if(active!==matchWasActive){
+    matchWasActive=active;
+    if(!active)shellParent()?.match(null);
+  }
+  syncMusic();
+}
 function stopWatching(){
   watchRequest=null;
   if(!watchView)return;
   watchView.close();watchView=null;
+  syncMusic();
   $('#play-watch').hidden=true;
   $('#main').hidden=false;
   $('.play-live').hidden=mode==='overview'||mode==='host';
@@ -178,6 +203,7 @@ async function watchMatch(id,title){
     onJoinLobby:mode=>void openMode(mode||'one-team'),
     onActivity:()=>void refreshLive(true),
   });
+  syncMusic();
   root.focus({preventScroll:true});
   void loadQuizTitleDisplay().then(()=>watchView?.refresh()).catch(()=>{});
 }
@@ -204,6 +230,7 @@ function showQueue(status){
   box.hidden=!format;
   clearInterval(queueTimer);
   if(!format){
+    shellParent()?.queue(null);
     if(wasQueued&&!multiplayerRoot.isConnected)queueMicrotask(()=>{
       if(!songArtist?.waiting()&&!multiplayerRoot.isConnected&&['quiz','rankings','host','custom-lobby','winter-jam','song-catalogue'].includes(mode))songArtist?.leave();
     });
@@ -216,7 +243,10 @@ function showQueue(status){
   const update=()=>{
     const seconds=Math.ceil((status.startsAt-Date.now())/1000);
     const displayed=status.connected&&status.startsAt?text+' · '+(seconds>0?'Starts in '+seconds+'s':'Starting…'):text;
-    if(label.textContent!==displayed)label.textContent=displayed;
+    if(label.textContent!==displayed){
+      label.textContent=displayed;
+      shellParent()?.queue({label:$('#play-queue-mode').textContent,status:displayed});
+    }
     if(seconds<=0)clearInterval(queueTimer);
   };
   update();
@@ -234,14 +264,17 @@ const loadQuizModule = loadOnce(() => import("../quiz-ui.js?v=draw-audio-check")
 const loadMultiplayerStyles = loadOnce(() => loadStylesheet(new URL("../play-song.css?v=versus-answer-rows", import.meta.url)));
 const loadMultiplayer = loadOnce(async () => {
   const [{ createSongArtistUI }] = await Promise.all([
-    import("../play-song-ui.js?v=punctuation"), loadMultiplayerStyles(),
+    import("../play-song-ui.js?v=shared-shell"), loadMultiplayerStyles(),
   ]);
   return songArtist = createSongArtistUI({
     root: multiplayerRoot, apiBase, getPlayer: () => state.me, escape,
     animeTitle: song => quizAnimeTitle(song, titleMode), prepareTitles: loadQuizTitleDisplay,
-    onError: fail, onQueueChange: showQueue, onQueueCounts: counts=>overview?.updateCounts(counts), onCreditReward: refreshAccount,
+    onError: fail, onQueueChange: showQueue, onQueueCounts: counts=>overview?.updateCounts(counts), onCreditReward: refreshAccount, onMatchActivity:syncMatchActivity,
     onMatchMode(id,matchId) {
-      if(matchId)signalGameplayAudio();
+      if(matchId){
+        signalGameplayAudio();
+        shellParent()?.match({label:queueLabels[currentQueue?.format]||playPage(id)?.name||'Play',status:'Match found'});
+      }
       stopWatching();
       const navigating=mode!==id||!multiplayerRoot.isConnected;
       // Bind the queue origin to this match so reconnects and reloads retain it.
@@ -267,6 +300,7 @@ const loadMultiplayer = loadOnce(async () => {
       }
     },
     onMatchExit(id){
+      shellParent()?.match(null);
       const saved=history.state?.overviewMatch;
       if(!id||saved?.id!==id||saved.player!==state.me?.id)return;
       history.replaceState(null,"",playHref('overview'));
@@ -327,9 +361,10 @@ function nav() {
   moreButton.toggleAttribute("data-current", !mobileTabs.has(mode));
   if (mobileMenu.open) mobileMenu.close();
 }
-function signalGameplayAudio(){try{localStorage.setItem('amqtours-gameplay-audio',String(Date.now()));}catch{}}
+function signalGameplayAudio(){music.suspend();try{localStorage.setItem('amqtours-gameplay-audio',String(Date.now()));}catch{}}
 function renderQuiz({ questionOnly = false } = {}) {
   if (mode !== "quiz" || !quiz) return;
+  syncMusic();
   if(quiz.active()&&!reportedQuiz)signalGameplayAudio();
   if(quiz.active()!==reportedQuiz)void refreshLive(true);
   if (questionOnly && quiz.updateQuestion()) return;
@@ -365,8 +400,13 @@ async function openMode(id, push = true, createLobby = false) {
   rhythmView?.close();rhythmView=null;
   overview?.close();overview=null;
   if (mode === "quiz" && id !== "quiz") quiz?.leave();
-  if (!songArtist?.waiting()) songArtist?.leave();
+  if (!songArtist?.waiting()) {
+    songArtist?.leave();
+    shellParent()?.match(null);
+    matchWasActive=false;
+  }
   mode = id;
+  syncMusic();
   if(reportedQuiz&&mode!=='quiz')void refreshLive(true);
   const path=playHref(id)+(id==='custom-lobby'&&createLobby?'?create=1':'');
   if(push&&(location.pathname!==playHref(id)||id==='custom-lobby'&&location.pathname+location.search!==path))history.pushState(null,"",path);
@@ -478,6 +518,16 @@ async function openMode(id, push = true, createLobby = false) {
   }
 }
 const accountReady = refreshAccount();
+window.addEventListener('amq-account-change',async event=>{
+  if(event.detail==='logout'){
+    songArtist?.leave({cancelQueue:true});
+    state={me:null,avatar:null,titles:[]};
+    header();
+    resetQuiz();
+  }
+  await refreshAccount();
+  await openMode(mode,false);
+});
 watchLoginDay(()=>state,()=>refreshAccount(state.me?.id));
 void accountReady.then(async()=>{
   const url=new URL(location.href);
@@ -498,7 +548,7 @@ let activityBusy=false,activityPending=false,drawerSnapshot;
 let lastHiddenPing=0, lastInboxCheck=0;
 async function refreshLive(force=false){
   if(activityBusy){activityPending||=force;return;}
-  const hidden=document.hidden,viewer=state.me?.id;
+  const hidden=document.hidden||shellParent()?.isActive(window)===false,viewer=state.me?.id;
   if(hidden && (!viewer || (!force && Date.now()-lastHiddenPing<180_000)))return;
   activityBusy=true;
   const detailed=!hidden&&mode==='overview';
@@ -713,5 +763,5 @@ document.addEventListener("focusin", (event) => { if (mode === "quiz" && event.t
 window.addEventListener("beforeunload",event=>{
   if(songArtist?.rankedAtRisk()){event.preventDefault();event.returnValue="";}
 });
-window.addEventListener("pagehide", () => { viewVersion++; rhythmView?.close();rhythmView=null; quiz?.leave(); songArtist?.leave({preserveQueue:true}); });
+window.addEventListener("pagehide", () => { music.suspend(); viewVersion++; rhythmView?.close();rhythmView=null; quiz?.leave(); songArtist?.leave({preserveQueue:true}); });
 window.addEventListener('pageshow',event=>{if(event.persisted)openMode(mode,false);});

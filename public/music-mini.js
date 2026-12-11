@@ -28,7 +28,7 @@ export function createMusicMini({loadLists,loadTracks,start,layout}){
   const play=panel.querySelector('[data-play-list]');
   const status=panel.querySelector('[role=status]');
   const slot=panel.querySelector('.music-mini-slot');
-  let account=null,activeList=null,inParty=false,pending=false,request=0,played=false;
+  let account=null,activeList=null,inParty=false,pending=false,blocked=false,request=0,played=false;
   let listsRequest=0;
 
   function notice(message){
@@ -100,7 +100,10 @@ export function createMusicMini({loadLists,loadTracks,start,layout}){
     hide();
   });
 
-  return {slot,get open(){return !panel.hidden;},updateLists,attachAccount(id){
+  return {root,slot,get open(){return !panel.hidden;},updateLists,setBlocked(value){
+    blocked=value;
+    root.hidden=blocked||!account;
+  },attachAccount(id){
     if(id===account)return;
     account=id;
     request++;
@@ -110,7 +113,7 @@ export function createMusicMini({loadLists,loadTracks,start,layout}){
     select.value='all';
     notice('');
     updateLists({});
-    root.hidden=!id;
+    root.hidden=blocked||!id;
     setOpen(false);
   },sync({hasTrack,listId,inParty:party,playing}){
     if(root.dataset.playing!==String(playing))root.dataset.playing=String(playing);

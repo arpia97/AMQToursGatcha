@@ -225,3 +225,14 @@
 @media(max-width:600px){
   .play-site .shell-header:has(#play-current-queue:not([hidden])) {display:grid;height:auto;min-height:var(--topbar-h);}
 }
+
+#gacha-shared-queue:not([hidden]) {
+  display:grid; gap:2px; min-width:0; padding:5px 8px; border:1px solid var(--mint-ring);
+  border-radius:8px; background:var(--mint-soft); color:var(--mint); text-align:left; line-height:1.2;
+}
+#gacha-shared-queue :is(strong,small) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#gacha-shared-queue small { font-size:10px; }
+@media(max-width:850px) {
+  .shell-header:has(#gacha-shared-queue:not([hidden])) .top-actions { min-width:0; }
+  #gacha-shared-queue:not([hidden]) { max-width:40vw; }
+}

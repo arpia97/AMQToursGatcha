@@ -1,3 +1,4 @@
+import {shellParent} from "./shell-session.js";
 import {openGachaSettings} from "./gacha-settings.js";
 import {openPlaySettings} from "./play-settings.js";
 import {installAccountTabs, loadSettingsHere, consumeAccountDestination, historyChoices} from "./shell-account.js";
@@ -11,7 +12,7 @@ import {createFeaturedPlayer,featuredSongPanel} from './featured-song.js?v=song-
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-length';
 import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=listings-sort';
 import {mountCreditMine} from './credit-mine-ui.js?v=yield-sort';
-import {createMusicUI} from './music-ui.js?v=repeat-one';
+import {createMusicUI} from './music-ui.js?v=shared-shell';
 import {installSongPreviews} from './song-tiles.js?v=song-length';
 import { applyMarketNotice } from "./market-notice-link.js";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
@@ -513,7 +514,7 @@ function remaining(end) {
   return countdown(end);
 }
 function tickCountdowns() {
-  if (!state || document.hidden) return;
+  if (!state || !shellVisible()) return;
   const now = Date.now() + clockOffset;
   let expired = false;
   for (const el of document.querySelectorAll("[data-countdown-end]")) {
@@ -604,7 +605,7 @@ async function pollNotices(force=false) {
     pollingNotices ||
     busy ||
     !state?.me ||
-    document.hidden ||
+    !shellVisible() ||
     isDemo ||
     quizPlaying() ||
     !force&&Date.now()-lastNoticePoll<(fast?5000:30000)
@@ -2294,6 +2295,7 @@ function ensureCollectorCounts() {
       ensureCollectorCounts();
     });
 }
+const shellVisible=()=>!document.hidden&&shellParent()?.isActive(window)!==false;
 const pendingReads = new Map();
 async function api(path, body, key, { signal, headers: extraHeaders = {}, priority } = {}) {
   if (demo && path === "quizzes") return { quizzes: [] };
@@ -2313,7 +2315,9 @@ async function api(path, body, key, { signal, headers: extraHeaders = {}, priori
       credentials: "same-origin",
       signal, priority,
     });
-    return readApiResponse(res);
+    const result=await readApiResponse(res);
+    if(body&&["login","register","logout"].includes(path))shellParent()?.accountChanged(window,path);
+    return result;
   })();
   if (body || signal) return request;
   pendingReads.set(path, request);
@@ -2376,6 +2380,7 @@ async function refresh() {
 document.addEventListener('songbook-changed',event=>{
   if(event.detail?.flag==='showcased'&&['profile','player'].includes(page()))refresh().catch(error=>toast(error.message,true));
 });
+window.addEventListener('amq-account-change',()=>refresh().catch(error=>toast(error.message,true)));
 async function refreshCurrent() {
   if (demo || page() !== "arcade" || !state?.me) return refresh();
   const update = await api("game-state");
@@ -3342,7 +3347,7 @@ let backgroundRefresh = null,
   backgroundRetryAt = 0;
 function refreshInBackground() {
   if (
-    document.hidden ||
+    !shellVisible() ||
     busy ||
     $("#modal").open ||
     fusionOverlayOpen() ||

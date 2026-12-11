@@ -1,10 +1,11 @@
+import {shellParent} from './shell-session.js';
 import {songPlaybackSource} from './song-playback-source.js';
 import {rememberSongLength} from './song-length.js';
 import {setSongVolume} from './song-normalization.js';
 import {musicSongTitle} from './music-titles.js';
 import {musicVolume,audibleMusicVolume,setMusicVolume} from './music-volume.js';
 import {posterIds} from './song-posters.js';
-import {createMusicMini} from './music-mini.js?v=mini-minimize';
+import {createMusicMini} from './music-mini.js?v=play-mini';
 import {shuffleRandom,createRandomSource} from './random.js';
 
 function timestamp(seconds){
@@ -23,7 +24,27 @@ const paths={
   repeat:repeatPath,'repeat-one':repeatPath+' M11 10l1-1v6'
 };
 export const playerIcon=id=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="${['play','next','previous','stop'].includes(id)?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[id]}"/></svg>`;
+export function createSongbookPlayer({api,...options}){
+  const create=()=>createMusicPlayer({
+    ...options,
+    loadLists:()=>api('music?view=playlists'),
+    async loadTracks(id){
+      const listParam='&id='+encodeURIComponent(id);
+      const result=await api('music?view=playback'+listParam);
+      // Older Game actors may still return the playlist index while a release propagates.
+      if(Array.isArray(result.tracks)||id==='all')return result;
+      return api('music?view=playlist'+listParam);
+    },
+  });
+  const player=shellParent()?.music(window,create)||create();
+  player.registerDocument(document,options);
+  return player;
+}
 export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadTracks}){
+  let activeDocument=document, account;
+  const contexts=new WeakMap(), observed=new WeakSet();
+  function activeToast(...args){(contexts.get(activeDocument)?.toast||toast)(...args);}
+
   const audio=new Audio();
   audio.preload='metadata';
   const dock=document.createElement('aside');
@@ -57,7 +78,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
   titleSize.observe(titleWindow);
   titleSize.observe(titleText);
   let queue=[],at=0,room=null,myId=null,key='',enabled=false,offset=0,wantsPlay=false,lastDuration='';
-  let bookQueue=null;
+  let bookQueue=null,blocked=false;
   let slot=null,listId=null,scrubbing=false;
   let playlistTracks=[],shuffling=false,repeatMode='off';
   const mini=createMusicMini({loadLists,loadTracks,start:(id,songs)=>start(songs,false,id),layout:paint});
@@ -78,7 +99,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
   }
   function paint(){
     const s=track();
-    const placement=slot?.isConnected?slot.dataset.musicPlayer:null;
+    const placement=slot?.isConnected&&slot.ownerDocument===activeDocument?slot.dataset.musicPlayer:null;
     const inline=!mini.open&&!!s&&placement!==null&&placement===(room?'jam':listId);
     const bar=!mini.open&&!!s&&placement==='book';
     const parent=inline||bar?slot:mini.slot;
@@ -135,13 +156,13 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
   }
   control('party').onclick=()=>hostCommand(room.since===null?'play':'pause').catch(err=>toast(err.message,true));
   function play(){
-    if(wantsPlay||!audio.paused)return;
+    if(blocked||wantsPlay||!audio.paused)return;
     wantsPlay=true;
     const requested=key;
     audio.play().catch(err=>{
       if(requested!==key||err.name==='AbortError')return;
       enabled=false;
-      if(err.name!=='NotAllowedError')toast('This recording could not be played.',true);
+      if(err.name!=='NotAllowedError')activeToast('This recording could not be played.',true);
     }).finally(()=>{if(requested===key){wantsPlay=false;paint();}});
   }
   function align(){
@@ -211,7 +232,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
   audio.addEventListener('timeupdate',paint);
   audio.addEventListener('play',()=>{
     paint();
-    document.dispatchEvent(new Event('music-playback-start'));
+    activeDocument.dispatchEvent(new activeDocument.defaultView.Event('music-playback-start'));
   });
   audio.addEventListener('pause',paint);
   audio.addEventListener('ended',()=>{
@@ -220,7 +241,7 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
       else refreshRoom();
     }else localNext();
   });
-  audio.addEventListener('error',()=>{if(key){suspend();toast('Audio unavailable. Retry playback or skip this song.',true);}});
+  audio.addEventListener('error',()=>{if(key){suspend();activeToast('Audio unavailable. Retry playback or skip this song.',true);}});
   dock.onclick=ev=>{
     const action=ev.target.closest('button')?.dataset.control;
     if(action==='repeat'){
@@ -279,10 +300,15 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
     scrubbing=false;
     if(room)hostCommand('seek',n).catch(err=>toast(err.message,true));else audio.currentTime=n;
   };
-  window.addEventListener('storage',ev=>{if(ev.key==='amqtours-gameplay-audio')suspend();});
-  // A preview in the Song Pack reveal also takes precedence over the mini player.
-  document.addEventListener('play',ev=>{if(ev.target instanceof HTMLMediaElement&&ev.target!==audio)suspend();},true);
+  function watchDocument(doc){
+    if(observed.has(doc))return;
+    observed.add(doc);
+    doc.defaultView.addEventListener('storage',ev=>{if(ev.key==='amqtours-gameplay-audio')suspend();});
+    doc.addEventListener('play',ev=>{if(ev.target instanceof doc.defaultView.HTMLMediaElement&&ev.target!==audio)suspend();},true);
+  }
+  watchDocument(document);
   function start(tracks,shuffle,id=null,cursor=null){
+    if(blocked)return;
     if(room){toast('Leave your Jam Party to play a personal playlist.',true);return;}
     stop();queue=[...tracks];listId=id;bookQueue=cursor;
     if(cursor){at=queue.findIndex(s=>s.id===cursor.id);if(at<0){stop();return;}}
@@ -290,7 +316,25 @@ export function createMusicPlayer({hostCommand,refreshRoom,toast,loadLists,loadT
     if(shuffle)queue=shuffled(queue);
     enabled=true;align();
   }
-  return {stop,suspend,start,isPlaying:()=>!audio.paused&&!audio.ended,attachAccount:mini.attachAccount,updateLists:mini.updateLists,place(next,focused){
+  return {stop,suspend,start,watchDocument,registerDocument(doc,options){
+    contexts.set(doc,options);
+    if(options.hostCommand){hostCommand=options.hostCommand;refreshRoom=options.refreshRoom;}
+  },useDocument(doc){
+    if(activeDocument===doc)return;
+    activeDocument=doc;
+    doc.body.append(mini.root);
+    paint();
+  },setBlocked(value){
+    if(blocked===value)return;
+    blocked=value;
+    if(blocked)suspend();
+    mini.setBlocked(blocked);
+  },isPlaying:()=>!audio.paused&&!audio.ended,attachAccount(id){
+    if(account===id)return;
+    account=id;
+    stop();
+    mini.attachAccount(id);
+  },updateLists:mini.updateLists,place(next,focused){
     slot=next;
     paint();
     if(focused&&dock.contains(focused)&&!dock.hidden&&!focused.hidden)focused.focus({preventScroll:true});

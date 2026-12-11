@@ -586,7 +586,7 @@ html[data-card-size="large"]
 .auction-card-badges .card-tag { font-size:8px; letter-spacing:0; padding:3px 4px; }
 .auction-card-badges .grade-badge { margin-left:auto; }
 .auction-card-badges .collection-card-badges .grade-badge { margin-left:0; }
-.auction-card:is(.has-card-level,:has(.card-state-icons)) .card-back { bottom:32px; }
+.auction-card.has-card-level:not(:has(.card-quick-actions)) .card-back { bottom:32px; }
 .auction-card .card-back > .card-body { justify-content:flex-start; }
 .auction-card .card-action-content {
   display:grid; flex:1; min-height:0; grid-template-columns:repeat(2,minmax(0,1fr));
@@ -599,12 +599,18 @@ html[data-card-size="large"]
 .auction-facts > * + * { margin-top:3px; }
 .auction-facts .role-title { padding:2px 4px; font-size:9px; }
 .auction-facts .form-hint { line-height:1.35; }
-.auction-card { --card-action-size:26px; }
+.auction-card { --card-action-size:24px; }
 .auction-seller, .auction-bid-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; }
 .auction-seller > span { min-width: 0; }
 .auction-bid-summary { justify-content: space-between; }
 .auction-card.is-revealed .card-state-icons {
-  top: auto; right: auto; left: 8px; bottom: var(--card-bottom-inset); flex-direction: row;
+  top:auto; right:8px; bottom:var(--card-bottom-inset); height:var(--card-action-size);
+  flex-direction:row; align-items:center; gap:2px;
 }
-.auction-card.is-revealed .portrait .level-tag { bottom: var(--card-bottom-inset); transform: none; }
-.auction-card.has-card-level .card-action-content > .card-quick-actions:last-child { margin-right: 0; }
+.auction-card.has-card-level.is-revealed .card-state-icons { right:46px; }
+.auction-card.is-revealed .card-state-icons span { width:14px; height:14px; font-size:9px; }
+.auction-card.is-revealed:has(.card-quick-actions) .card-state-heart { display:none; }
+.auction-card.is-revealed .portrait .level-tag {
+  bottom:var(--card-bottom-inset); transform:translateY(calc((100% - var(--card-action-size)) / 2));
+}
+.auction-card .card-quick-actions { padding-right:40px; }

@@ -336,3 +336,22 @@ html:has(> .play-viewport, > .play-site #play-mobile-menu[open]) { overflow:hidd
   .play-site .sa-match-layout .sa-combobox input,
   .play-site .quiz-question #quiz-answer { font-size:16px; }
 }
+
+.play-site .gacha-music-mini {
+  --music-mini-accent:#b6e2c5;
+  --music-mini-ink:#d1f0df;
+  --music-mini-border:#3a5148;
+}
+.play-site .music-mini-toggle { background:#25342f; }
+.play-site :is(.music-mini-toggle,.music-mini-minimize):hover { background:#32483f; }
+.play-site .music-mini-panel { background:linear-gradient(155deg,#22322d,#1b1e26 52%); }
+.play-site .music-dock svg { display:block; width:1.15rem; height:1.15rem; pointer-events:none; }
+.play-site .music-dock .music-player-controls button {
+  display:grid; place-items:center; width:2.2rem; height:2.2rem; min-height:0;
+  padding:0; border-radius:50%; border:0;
+}
+.play-site .music-dock .music-player-controls [hidden] { display:none; }
+.play-site .music-dock :is([data-control=shuffle],[data-control=repeat])[aria-pressed=true] { background:#32483f; }
+.play-site .music-dock [data-control="listen"] { background:var(--music-mini-accent); color:#18241e; }
+.play-site:has(#play-nav [data-play-mode="winter-jam"][aria-current=page]) .gacha-music-mini { display:none; }
+@media(max-width:800px) { .play-site { --mobile-nav-height:70px; } }
