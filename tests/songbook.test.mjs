@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {Engine} from '../src/engine.js';
 import {backfillAnimeTitles,decorateProgress,settleAnimeTitles} from '../src/anime-completion.js';
-import {songCollectionButton} from '../public/song-tiles.js';
+import {songCollectionButton,songMarkers} from '../public/song-tiles.js';
+import {songListingRequest} from '../public/song-listing-form.js';
 import {animeTile} from '../public/anime-completion-ui.js';
 import {SongbookCatalog} from '../src/songbook-catalog.js';
 import {songListingPage} from '../src/song-market.js';
@@ -452,7 +453,7 @@ test('song marketplace filters and sorts before paging, scopes flags to the view
   }
   e.run("INSERT INTO songbook_owned(id,player,recording,acquired) VALUES(42,'q','{}',0)");
   e.run("INSERT INTO songbook_alias VALUES('q','a2',42)");
-  e.run("INSERT INTO songbook_flags VALUES('q',42,1,1)");
+  e.run("INSERT INTO songbook_flags(player,owned,favorite,protected) VALUES('q',42,1,1)");
   e.run("INSERT INTO songbook_wishlist VALUES('q','a3')");
   const read=(query='',page=1)=>songListingPage(e,'q','market',page,new URLSearchParams(query));
   assert.equal(read('',3).maxPage,3);
@@ -763,4 +764,42 @@ test('song listings notify each interested listener once, using their venue pref
     assert.match(notices[0].card,/^song-listing:/);
     assert.equal(JSON.parse(notices[0].metadata).songName,'Theme');
   }
+});
+
+test('a song auction accepts the form buyout, including submissions from the previous form',async()=>{
+  for(const option of ['current','legacy','blank']){
+    const {e,call}=fixture();
+    const {id}= (await call('songbook-pack',{},'pack')).pulls[0];
+    const fields=new URLSearchParams({price:'676',hours:'67',buyout:option==='blank'?'':'1500'});
+    const {action,body}=songListingRequest(id,'auction',fields);
+    const submitted=option==='legacy'?{...body,buyout:'1500'}:body;
+    assert.equal(body.buyout,option==='blank'?null:1500);
+    assert.throws(()=>e.tx(()=>e.action('p',action,{...body,buyout:675})),/676/);
+    assert.equal(e.one('SELECT count(*) AS n FROM song_listed').n,0);
+    e.tx(()=>e.action('p',action,submitted));
+    const listing=e.one("SELECT reserve, buyout, ends-starts AS duration FROM auctions WHERE seller='p'");
+    assert.equal(listing.reserve,676);
+    assert.equal(listing.buyout,body.buyout);
+    assert.equal(listing.duration,67*3600000);
+  }
+});
+
+test('song trade and wish markers are independent and shown on public song collections',async()=>{
+  const {e,call}=fixture();
+  e.host('players',{players:[{id:'q',name:'Visitor'}]});
+  const {id}= (await call('songbook-pack',{},'pack')).pulls[0];
+  await assert.rejects(call('songbook-flag',{id:id+10,flag:'forTrade',enabled:true},'missing'),/you own/);
+  for(const flag of ['forTrade','wishlist','protected'])
+    await call('songbook-flag',{id,flag,enabled:true},flag);
+  let song=(await call('songbook?owned=1')).rows.find(row=>row.id===id);
+  assert.equal(song.forTrade,true);
+  assert.equal(song.wishlist,true);
+  assert.doesNotMatch(songMarkers(song),/hidden>/);
+  const page=await profileSongPage(e,'q',new URLSearchParams({id:'p',view:'collection'}));
+  assert.equal(page.rows.find(row=>row.title===song.title).forTrade,true);
+  await call('songbook-flag',{id,flag:'forTrade',enabled:false},'clear-trade');
+  song=(await call('songbook?owned=1')).rows.find(row=>row.id===id);
+  assert.equal(song.forTrade,false);
+  assert.equal(song.wishlist,true);
+  assert.equal(song.protected,true);
 });

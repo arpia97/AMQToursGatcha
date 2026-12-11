@@ -1,6 +1,6 @@
 import { pagination } from './pagination.js';
 import {mountSongMarketplace} from './song-marketplace.js?v=listings-sort';
-import {songListButton,songSellButton,songCollectionButton,songMarketTrack} from './song-tiles.js?v=song-length';
+import {songListButton,songSellButton,songCollectionButton,songMarketTrack,songQuickActions} from './song-tiles.js?v=song-length';
 import {reviewSongBatch} from './song-batch-sale.js?v=song-length';
 import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from './song-filters.js?v=song-sell-filters';
 import {musicSongTitle} from './music-titles.js';
@@ -34,7 +34,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
       ? '<label class="song-category-search"><input class="search" type="search" placeholder="Search song, artist or anime…" aria-label="Search songs"></label>' : '';
     const heading=auction?'<h2 class="song-market-heading">'+(section==='claims'?'Songs Ready to Claim':section==='mine'?'Your Song Auctions':'Song Auctions')+'</h2>':'';
     const toolbar=selling&&!demo?songFilterBar(SONG_FILTER_DEFAULTS,{
-      escape:e,expanded:false,defaultOrder:'Newest first',optionsId:'song-sale-filter-options',
+      escape:e,expanded:false,defaultOrder:'Newest first',listingDate:true,optionsId:'song-sale-filter-options',
       sortOptions:[['anime','Anime title'],['artist','Artist']],
       actions:'<button type="button" class="card-filter-toggle" data-review-song-batch>Review Batch Sale →</button>',
     }):search;
@@ -42,7 +42,13 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
   }
   const input=root.querySelector('input[type=search]');
   const sellForm=selling&&root.querySelector('form[data-song-filters]');
-  const saleFilters=()=>sellForm?.elements?songFilterParams(songFilters(new URLSearchParams(new FormData(sellForm)))):new URLSearchParams({q:query});
+  const saleFilters=()=>{
+    if(!sellForm?.elements)return new URLSearchParams({q:query});
+    const fields=new URLSearchParams(new FormData(sellForm));
+    const params=songFilterParams(songFilters(fields));
+    if(fields.get('order')==='oldest')params.set('acquired','oldest');
+    return params;
+  };
   const results=root.querySelector('[data-song-page]');
   function action(op,label,index,primary=false){
     return `<button class="button ${primary?'mint':'secondary'}" type="button" data-song-op="${op}" data-index="${index}">${label}</button>`;
@@ -81,7 +87,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
       const unprotect=`<button type="button" class="text-button" data-action="songbook-flag" data-flag="protected" data-id="${Number(s.id)}" aria-pressed="true" aria-label="Unprotect ${e(s.title)}">Unprotect</button>`;
       const actions=s.listed?'<span class="song-sale-status">Listed</span>':
         (s.protected?unprotect:songSellButton(s,e))+songListButton(s,e,'shop',{allowUnprotect:true});
-      return `<li class="song-market-tile">${songMarketTrack(s,e,{showTypes:true})}<div class="song-sell-footer">${actions}</div></li>`;
+      return `<li class="song-market-tile">${songMarketTrack(s,e,{showTypes:true})}<div class="song-tile-options">${songQuickActions(s,e)}</div><div class="song-sell-footer">${actions}</div></li>`;
     }
     if (profile) {
       let footer = '';
@@ -90,7 +96,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
       } else if (section !== 'wishlist' && owner === me) {
         const status = s.listed ? 'Listed' : s.protected ? 'Protected' : '';
         const actions = status ? '<span class="song-sale-status">'+status+'</span>' : songSellButton(s,e)+songListButton(s,e);
-        footer = '<div class="song-sell-footer">'+actions+'</div>';
+        footer = '<div class="song-tile-options">'+songQuickActions(s,e)+'</div><div class="song-sell-footer">'+actions+'</div>';
       }
       return '<li class="song-market-tile">'+songMarketTrack(s,e,{showTypes:true})+footer+'</li>';
     }
@@ -123,7 +129,7 @@ export function mountSongPanel(root,{api,modal,execute,escape:e,me,playSong,coun
     }catch(err){if(root.isConnected&&seq===version)results.textContent=err.message;}
   }
   root.addEventListener('refresh-song-page',()=>void draw());
-  if(selling)results.addEventListener('song-preference-saved',()=>void draw());
+  if(selling||profile&&owner===me)results.addEventListener('song-preference-saved',()=>void draw());
   let timer;
   root.oninput=event=>{if(event.target!==input)return;query=input.value;page=1;++version;clearTimeout(timer);timer=setTimeout(draw,160);};
   function applyFilters(){page=1;clearTimeout(timer);void draw();}

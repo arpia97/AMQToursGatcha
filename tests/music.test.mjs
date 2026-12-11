@@ -235,7 +235,7 @@ test('Jam polling pauses only idle hidden tabs and keeps joined sessions alive',
 
 test('automatic playlists follow only the current owner’s favorite and protected flags',()=>{
   const {e,view,act}=fixture();
-  e.run("INSERT INTO songbook_flags VALUES('a',1,1,1),('a',2,0,1),('b',3,1,0)");
+  e.run("INSERT INTO songbook_flags(player,owned,favorite,protected) VALUES('a',1,1,1),('a',2,0,1),('b',3,1,0)");
   const tracks=(p,id)=>view(p,'view=playlist&id='+id).tracks.map(s=>s.id);
   assert.deepEqual(view('a').automaticLists.map(l=>l.count),[1,2]);
   assert.deepEqual(tracks('a','protected'),[2,1]);
@@ -255,7 +255,7 @@ test('automatic playlists follow only the current owner’s favorite and protect
   act('a','start',{list:'protected'});
   assert.deepEqual(view('a','view=room').room.queue.map(s=>s.title),['song1','song2']);
   e.run("INSERT INTO songbook_owned SELECT 4,'a',recording,acquired+1 FROM songbook_owned WHERE id=1");
-  e.run("INSERT INTO songbook_flags VALUES('a',4,0,1)");
+  e.run("INSERT INTO songbook_flags(player,owned,favorite,protected) VALUES('a',4,0,1)");
   assert.deepEqual(tracks('a','protected'),[1,2,4]);
   e.run("UPDATE songbook_flags SET protected=0 WHERE owned=1");
   assert.deepEqual(tracks('a','protected'),[2,4]);

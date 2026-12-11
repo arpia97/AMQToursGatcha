@@ -4,9 +4,23 @@ import { cardWear, spareWear, restingWear, fatigueCapacity, mineCondition, retur
 import { spareMineCopy } from '../public/mine-copies.js';
 
 export function installEnhancedCopies(e) {
-  e.run('CREATE TABLE IF NOT EXISTS enhanced_copies(player TEXT NOT NULL, card TEXT NOT NULL, id TEXT NOT NULL, level INTEGER NOT NULL, spent INTEGER NOT NULL, artwork TEXT, PRIMARY KEY(player,card,id))');
+  e.run('CREATE TABLE IF NOT EXISTS enhanced_copies(player TEXT NOT NULL, card TEXT NOT NULL, id TEXT NOT NULL, level INTEGER NOT NULL, spent INTEGER NOT NULL, artwork TEXT, showcase_position INTEGER, PRIMARY KEY(player,card,id))');
+  if (!e.all('PRAGMA table_info(enhanced_copies)').some(c => c.name === 'showcase_position'))
+    e.run('ALTER TABLE enhanced_copies ADD COLUMN showcase_position INTEGER');
   e.run('CREATE TRIGGER IF NOT EXISTS enhanced_copies_removed AFTER DELETE ON inventory BEGIN DELETE FROM enhanced_copies WHERE player=OLD.player AND card=OLD.card; END');
   e.run('CREATE TRIGGER IF NOT EXISTS enhanced_copies_renamed AFTER UPDATE OF player,card ON inventory BEGIN UPDATE enhanced_copies SET player=NEW.player,card=NEW.card WHERE player=OLD.player AND card=OLD.card; END');
+}
+
+export function showcaseRows(e, player) {
+  return e.all(`SELECT s.card,NULL AS copy,s.position AS position,v.image AS portrait,i.level,i.copies,i.protected,COALESCE(i.for_trade,0) AS for_trade
+    FROM profile_showcase s JOIN inventory i ON i.player=s.player AND i.card=s.card
+    LEFT JOIN portrait_choice v ON v.player=s.player AND v.card=s.card
+    WHERE s.player=? AND i.copies>0
+    UNION ALL
+    SELECT c.card,c.id,c.showcase_position,json_extract(c.artwork,'$.selected'),c.level,i.copies,i.protected,COALESCE(i.for_trade,0)
+    FROM enhanced_copies c JOIN inventory i ON i.player=c.player AND i.card=c.card
+    WHERE c.player=? AND c.showcase_position IS NOT NULL AND i.copies>0
+    ORDER BY position`, player, player).map(({ position, copy, ...row }) => copy ? { ...row, copy } : row);
 }
 
 export function withEnhancedCopies(e, player, items) {

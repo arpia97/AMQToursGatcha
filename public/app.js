@@ -738,6 +738,8 @@ function ownedCardActions(c, item, copy) {
   const currentTarget = enhancementTarget(item);
   const variant = copy?.variant;
   const primary = !copy || variant === "card";
+  const enhanced = variant?.startsWith("copy:");
+  const copyAttribute = enhanced ? ` data-copy="${escape(variant)}"` : "";
   const target = !copy || variant === (currentTarget?.copy || "card") ||
     (copy.lastSpare && currentTarget?.copy === "new") ? currentTarget : null;
   const cost = target && enhancementCost(target.level);
@@ -749,14 +751,14 @@ function ownedCardActions(c, item, copy) {
   const copyInfo = target?.copy ? `Copy ${target.number} · ${levelLabel(target.level)}` : '';
   const info = copy?.owned > 1 ? `Copy ${copy.position} of ${copy.owned}` : [maxCount ? `${maxCount} MAX` : '',copyInfo].filter(Boolean).join(' · ');
   const label = !target ? ((copy?.level ?? item.level) === MAX_CARD_LEVEL ? 'MAX' : 'Enhance') : (target.copy ? 'Enhance copy ' + target.number : 'Enhance') + ' → ' + next;
-  const showcased = state.showcase?.includes(c.id) ?? false;
+  const showcased = state.showcase?.includes(enhanced ? variant : c.id) ?? false;
   return `<div class="card-copy-info"><span>${target?.available ?? (item.copies-1)} Extra Copies</span><span>${[info,shownCost ? shownCost+(shownCost===1?" copy":" copies")+" to Enhance" : ""].filter(Boolean).join(" · ")}</span></div>
     <div class="card-action-grid owned-card-grid">
       <button class="bid-button" data-action="enhance" data-id="${id}" data-level="${target?.level ?? item.level}" ${target?.copy ? `data-copy="${escape(target.copy)}"` : ""} ${canEnhance ? "" : "disabled"}>${label}</button>
-      ${primary ? `<button class="text-button" data-action="set-avatar" data-id="${id}" aria-pressed="${state.me?.avatar_card === c.id}">Profile Pic</button>
-      <button type="button" class="text-button" data-action="showcase-toggle" data-id="${id}" aria-pressed="${showcased}">Showcase</button>` : ""}
+      ${primary ? `<button class="text-button" data-action="set-avatar" data-id="${id}" aria-pressed="${state.me?.avatar_card === c.id}">Profile Pic</button>` : ""}
+      ${primary || enhanced ? `<button type="button" class="text-button" data-action="showcase-toggle" data-id="${id}"${copyAttribute} aria-pressed="${showcased}">Showcase</button>` : ""}
       <button class="text-button" data-action="sell-card" data-id="${id}" ${variant ? `data-variant="${escape(variant)}"` : ""} ${item.protected ? "disabled" : ""}>List Card ↗</button>
-      ${primary ? `<button class="text-button" data-action="portrait-gallery" data-id="${id}">Images</button>` : ""}
+      ${primary || enhanced ? `<button class="text-button" data-action="portrait-gallery" data-id="${id}"${copyAttribute}>Images</button>` : ""}
       ${collectorsButton(c, escape)}
     </div>${ownedCardPreferences(c, item)}`;
 }
@@ -4339,8 +4341,9 @@ async function handleFeatureClick(a, t) {
       return true;
     }
     if (a === "showcase-toggle") {
+      const key = t.dataset.copy || t.dataset.id;
       const cards = [...(state.showcase || [])],
-        i = cards.indexOf(t.dataset.id);
+        i = cards.indexOf(key);
       if (i >= 0) cards.splice(i, 1);
       else {
         if (cards.length >= MAX_SPOTLIGHTS) {
@@ -4356,7 +4359,7 @@ async function handleFeatureClick(a, t) {
           openShowcasePurchase(packDialog.forItem(t));
           return true;
         }
-        cards.push(t.dataset.id);
+        cards.push(key);
       }
       await saveCardAction("showcase", { cards, expectedCards: state.showcase || [] }, t);
       return true;

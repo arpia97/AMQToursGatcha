@@ -163,7 +163,7 @@ test("MAX listing picker compares copies and escrows the chosen artwork and wear
   e.run("INSERT INTO player_portraits VALUES(?,?,?)","p",card,"primary-art");
   const artwork=JSON.stringify({images:["other-art"],selected:"other-art",wear:{debt:40,at:e.now()}});
   const id="copy:test-max";
-  e.run("INSERT INTO enhanced_copies VALUES(?,?,?,?,?,?)","p",card,id,6,15,artwork);
+  e.run("INSERT INTO enhanced_copies(player,card,id,level,spent,artwork) VALUES(?,?,?,?,?,?)","p",card,id,6,15,artwork);
   const item=e.state("p").inventory.find(row=>row.card===card);
   assert.equal(item.enhancedCopies[0].portrait,"other-art");
   assert.equal(item.enhancedCopies[0].unlockedImages,1);

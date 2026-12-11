@@ -7,7 +7,7 @@ import {jamPollDelay} from './jam-polling.js';
 import {openMatchChat} from './play-match-chat.js?v=party';
 import {songPoster} from './song-posters.js';
 import {createMusicPlayer,playerIcon} from './music-player.js?v=repeat-one';
-import {songAddButton,songCollectionButton,songQuickActions,songListButton,songSellButton,songTile,songTypeBadges} from './song-tiles.js?v=song-length';
+import {songAddButton,songCollectionButton,songQuickActions,songListButton,songSellButton,songTile,songTypeBadges,songMarkers} from './song-tiles.js?v=song-length';
 import {compareSongs,matchesSong,matchesSongFlags,songFilters,songFilterBar,songFilterParams,SONG_FILTER_DEFAULTS} from './song-filters.js';
 import {DUPLICATE_NOTES,SONG_EXCHANGE_COST} from './song-pack-rules.js';
 
@@ -172,7 +172,7 @@ export function createMusicUI({api,escape:e,modal,dismiss,toast,avatar,rememberC
       const badges=songTypeBadges(song);
       return `<li>
         <button type="button" class="music-row-play" data-music="single" data-id="${song.id}" aria-label="Play ${e(musicSongTitle(song))}" data-button-icon="play"></button>
-        <div class="music-track-summary">${songPoster(song)}<div class="music-track"><div class="music-track-heading"><strong>${e(musicSongTitle(song))}</strong>${badges?`<span class="music-track-types">${badges}</span>`:''}</div><small>${songLength(song,e)} · ${e(song.artist)}${series?' · '+e(series):''}</small></div></div>
+        <div class="music-track-summary">${songPoster(song)}<div class="music-track"><div class="music-track-heading"><strong>${e(musicSongTitle(song))}</strong>${songMarkers(song)}${badges?`<span class="music-track-types">${badges}</span>`:''}</div><small>${songLength(song,e)} · ${e(song.artist)}${series?' · '+e(series):''}</small></div></div>
         <button class="music-row-more" aria-label="Options for ${e(musicSongTitle(song))}" aria-expanded="false">•••</button><div class="music-list-actions">
         ${songQuickActions(song,e)}${songAddButton(song,e,inPlaylist?.has(song.id))}${songCollectionButton(song,e)}${songListButton(song,e)}${songSellButton(song,e)}</div>
       </li>`;

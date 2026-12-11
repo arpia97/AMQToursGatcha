@@ -1,6 +1,7 @@
-import {fail,randomInt} from './engine.js';
+import {fail,randomInt,text} from './engine.js';
 import {MAX_CARD_LEVEL} from '../public/card-values.js';
 import {sourcePortrait} from '../public/mal-portraits.js';
+import {findEnhancedCopy} from './enhanced-copies.js';
 
 const portraitRollCost = alternatives => 500 + 250 * alternatives;
 
@@ -117,30 +118,45 @@ export function galleryCounts(e,cards){
     return {...c,alternatives};
   });
 }
-export function galleryView(e,player,card){
-  const stock=e.one('SELECT level FROM inventory WHERE player=? AND card=? AND copies>0',player,card.id);
+export function galleryView(e,player,card,copy){
+  const stock=copy ? findEnhancedCopy(e,player,card.id,copy)
+    : e.one('SELECT level FROM inventory WHERE player=? AND card=? AND copies>0',player,card.id);
+  return portraitView(e,player,card,stock,copy);
+}
+function portraitView(e,player,card,stock,copy){
   const cache=e.one('SELECT pictures FROM card_gallery WHERE card=?',card.id);
-  const unlocked=e.all('SELECT image FROM player_portraits WHERE player=? AND card=? ORDER BY rowid',player,card.id).map(r=>r.image);
+  const artwork=copy ? JSON.parse(stock.artwork||'{}') : null;
+  const unlocked=artwork ? artwork.images||[]
+    : e.all('SELECT image FROM player_portraits WHERE player=? AND card=? ORDER BY rowid',player,card.id).map(r=>r.image);
   const owned=new Set(unlocked.map(key));
-  const chosen=e.one('SELECT image FROM portrait_choice WHERE player=? AND card=?',player,card.id)?.image;
+  const chosen=artwork ? artwork.selected
+    : e.one('SELECT image FROM portrait_choice WHERE player=? AND card=?',player,card.id)?.image;
   const urls=new Map();
   for(const url of [card.image,...unlocked,...JSON.parse(cache?.pictures||'[]')].filter(Boolean)){
     if(!urls.has(key(url)))urls.set(key(url),url);
   }
   const pictures=[...urls.values()].map(url=>({url,owned:!!stock&&(url===card.image||owned.has(key(url))),selected:!!stock&&(chosen?key(chosen)===key(url):url===card.image)}));
   return {card:card.id,name:card.name,rarity:card.rarity,level:stock?.level||0,price:portraitRollCost(owned.size),
-    balance:e.player(player).balance,pictures};
+    balance:e.player(player).balance,pictures,...(copy?{copy}:{})};
 }
 export function changePortrait(e,player,body){
   e.assertAccountUnlocked(player);
   const card=e.catalogStore.card(body.card);
   if(!card)fail('Card unavailable.',404);
-  const view=galleryView(e,player,card);
+  const copy=body.copy ? findEnhancedCopy(e,player,card.id,text(body.copy,100)) : null;
+  const stock=copy || e.one('SELECT level FROM inventory WHERE player=? AND card=? AND copies>0',player,card.id);
+  const view=portraitView(e,player,card,stock,copy?.id);
   if(!view.level)fail('You must own this card.');
+  const artwork=copy ? JSON.parse(copy.artwork||'{}') : null;
+  if(artwork)artwork.images ||= [];
   if(body.action==='equip'){
     const pick=view.pictures.find(p=>p.owned&&p.url===body.image);
     if(!pick)fail('Choose an unlocked image.');
-    if(pick.url===card.image)e.run('DELETE FROM portrait_choice WHERE player=? AND card=?',player,card.id);
+    if(artwork){
+      if(pick.url===card.image)delete artwork.selected;
+      else artwork.selected=pick.url;
+      e.run('UPDATE enhanced_copies SET artwork=? WHERE player=? AND card=? AND id=?',JSON.stringify(artwork),player,card.id,copy.id);
+    }else if(pick.url===card.image)e.run('DELETE FROM portrait_choice WHERE player=? AND card=?',player,card.id);
     else e.run('INSERT OR REPLACE INTO portrait_choice VALUES(?,?,?)',player,card.id,pick.url);
   }else if(body.action==='roll'){
     if(view.level<MAX_CARD_LEVEL)fail('Max the card before rolling for artwork.');
@@ -149,7 +165,10 @@ export function changePortrait(e,player,body){
     if(!view.price||view.price!==body.price||view.pictures.length-locked.length!==body.owned)fail('The gallery changed. Reopen it before rolling.',409);
     const pick=locked[randomInt(locked.length)];
     e.wallet(player,-view.price,'Portrait unlock · '+card.name);
-    e.run('INSERT INTO player_portraits VALUES(?,?,?)',player,card.id,pick.url);
+    if(artwork){
+      artwork.images.push(pick.url);
+      e.run('UPDATE enhanced_copies SET artwork=? WHERE player=? AND card=? AND id=?',JSON.stringify(artwork),player,card.id,copy.id);
+    }else e.run('INSERT INTO player_portraits VALUES(?,?,?)',player,card.id,pick.url);
     return {unlocked:pick.url};
   }else fail('Choose a gallery action.');
   return {equipped:true};

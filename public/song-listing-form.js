@@ -1,3 +1,14 @@
+export function songListingRequest(song,venue,fields,unprotect=false){
+  const body={song,...(unprotect?{unprotect:true}:{})};
+  if(venue==='trade')return {action:'trade-list',body};
+  Object.assign(body,{venue,price:Number(fields.get('price'))});
+  if(venue==='auction'){
+    const buyout=fields.get('buyout');
+    Object.assign(body,{hours:Number(fields.get('hours')),buyout:buyout?Number(buyout):null});
+  }
+  return {action:'list-card',body};
+}
+
 export function songListingForm(song,venue,e,unprotect=false){
   const options=[['shop','Marketplace'],['trade','Trade'],['auction','Auction']];
   const tab=(id,label)=>`<button type="button" class="tab ${venue===id?'active':''}" data-action="songbook-list" ${unprotect?'data-unprotect="1"':''} data-venue="${id}" data-id="${song.id}" data-title="${e(song.title)}" data-artist="${e(song.artist)}" aria-pressed="${venue===id}">${label}</button>`;

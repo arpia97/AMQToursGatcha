@@ -46,7 +46,9 @@ export function installSongbook(e){
   e.run('CREATE TABLE IF NOT EXISTS songbook_wishlist (player TEXT NOT NULL, alias TEXT NOT NULL, PRIMARY KEY(player,alias))');
   e.run('CREATE INDEX IF NOT EXISTS songbook_owners_by_alias ON songbook_alias(alias,player)');
   e.run('CREATE INDEX IF NOT EXISTS songbook_wishes_by_alias ON songbook_wishlist(alias,player)');
-  e.run('CREATE TABLE IF NOT EXISTS songbook_flags (player TEXT NOT NULL, owned INTEGER NOT NULL, favorite INTEGER NOT NULL DEFAULT 0, protected INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(player,owned))');
+  e.run('CREATE TABLE IF NOT EXISTS songbook_flags (player TEXT NOT NULL, owned INTEGER NOT NULL, favorite INTEGER NOT NULL DEFAULT 0, protected INTEGER NOT NULL DEFAULT 0, for_trade INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(player,owned))');
+  if(!e.all('PRAGMA table_info(songbook_flags)').some(column=>column.name==='for_trade'))
+    e.run('ALTER TABLE songbook_flags ADD COLUMN for_trade INTEGER NOT NULL DEFAULT 0');
   repairSongAnimeLabels(e);
 }
 function notes(e,player){
@@ -65,7 +67,7 @@ export function featuredSong(e,player){
   if(row)return publicRecording(row.recording);
   return null;
 }
-const ownedSelect=`SELECT s.id,s.acquired,s.recording,EXISTS(SELECT 1 FROM songbook_featured sf WHERE sf.player=s.player AND sf.owned=s.id) AS showcased,EXISTS(SELECT 1 FROM song_listed l WHERE l.owned=s.id) AS listed,f.favorite,f.protected,EXISTS(
+const ownedSelect=`SELECT s.id,s.acquired,s.recording,EXISTS(SELECT 1 FROM songbook_featured sf WHERE sf.player=s.player AND sf.owned=s.id) AS showcased,EXISTS(SELECT 1 FROM song_listed l WHERE l.owned=s.id) AS listed,f.favorite,f.protected,f.for_trade,EXISTS(
   SELECT 1 FROM songbook_alias a JOIN songbook_wishlist w ON w.player=a.player AND w.alias=a.alias
   WHERE a.player=s.player AND a.owned=s.id) AS wishlist
   FROM songbook_owned s LEFT JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id WHERE s.player=?`;
@@ -73,7 +75,7 @@ function storedSong(recording){
   const song=JSON.parse(recording);
   return {...song,anime:songAnimeNames(song.anime,sharedRecordingId(['audio:'+audioFilename(song.audio||'')]))};
 }
-const ownedRecording=r=>({...storedSong(r.recording),id:r.id,acquired:r.acquired,owned:true,listed:!!r.listed,showcased:!!r.showcased,favorite:!!r.favorite,protected:!!r.protected,wishlist:!!r.wishlist});
+const ownedRecording=r=>({...storedSong(r.recording),id:r.id,acquired:r.acquired,owned:true,listed:!!r.listed,showcased:!!r.showcased,favorite:!!r.favorite,protected:!!r.protected,wishlist:!!r.wishlist,forTrade:!!r.for_trade});
 
 export function ownedSongs(e,player,ids){
   return e.all(ownedSelect+' AND s.id IN (SELECT value FROM json_each(?))',player,JSON.stringify(ids)).map(ownedRecording);
@@ -105,13 +107,14 @@ function setFlag(e,player,body,aliases){
     else e.run('DELETE FROM songbook_featured WHERE player=? AND owned=?',player,id);
     return {flag,enabled};
   }
-  if(!['wishlist','favorite','protected'].includes(flag)||typeof enabled!=='boolean')fail('Choose a valid song preference.');
+  if(!['wishlist','favorite','protected','forTrade'].includes(flag)||typeof enabled!=='boolean')fail('Choose a valid song preference.');
   if(body.id!=null){
     const id=integer(body.id,1);
     if(!e.one('SELECT 1 FROM songbook_owned WHERE player=? AND id=?',player,id))fail('Choose a song you own.',404);
     if(flag==='protected'&&enabled&&e.one('SELECT 1 FROM song_listed WHERE owned=?',id))fail('Withdraw the song listing before protecting it.',409);
     if(flag!=='wishlist'){
-      e.run(`INSERT INTO songbook_flags(player,owned,${flag}) VALUES(?,?,?) ON CONFLICT(player,owned) DO UPDATE SET ${flag}=excluded.${flag}`,player,id,Number(enabled));
+      const column=flag==='forTrade'?'for_trade':flag;
+      e.run(`INSERT INTO songbook_flags(player,owned,${column}) VALUES(?,?,?) ON CONFLICT(player,owned) DO UPDATE SET ${column}=excluded.${column}`,player,id,Number(enabled));
       return {flag,enabled};
     }
     aliases=e.all('SELECT alias FROM songbook_alias WHERE player=? AND owned=?',player,id).map(row=>row.alias);
@@ -201,7 +204,7 @@ export async function profileSongPage(e,viewer,params,library){
     const filters={...songFilters(new URLSearchParams({wishlist:'1'})),q,type,order,exact};
     const result=await library({action:'browse',filters,wishlist:wishes,page});
     const counts=collectionCounts(e,result.rows);
-    const rows=await Promise.all(result.rows.map(async (song,i)=>({...publicSong(song),index:song.index,key:await selectionKey(song),...counts.get(i)})));
+    const rows=await Promise.all(result.rows.map(async (song,i)=>({...publicSong(song),index:song.index,key:await selectionKey(song),wishlist:true,...counts.get(i)})));
     return {rows,page,version:result.version,maxPage:Math.max(1,Math.ceil(result.total/20)),hasMore:page*20<result.total};
   }
   const mine=viewer===player;
@@ -216,8 +219,8 @@ export async function profileSongPage(e,viewer,params,library){
     if(order)rows.sort((a,b)=>compareSongs(a,b,order));
     rows=rows.slice(offset,offset+81);
   }
-  return {rows:rows.slice(0,20).map(song=>({...publicSong(song),
-    ...(mine?{id:song.id,acquired:song.acquired,listed:song.listed,protected:song.protected}:{})})),
+  return {rows:rows.slice(0,20).map(song=>({...publicSong(song),forTrade:song.forTrade,wishlist:song.wishlist,
+    ...(mine?{id:song.id,acquired:song.acquired,listed:song.listed,protected:song.protected,favorite:song.favorite,showcased:song.showcased}:{})})),
     through:page-1+Math.ceil(rows.length/20),hasMore:rows.length>20,page};
 }
 
@@ -233,7 +236,7 @@ function songBatchQuote(e,player,params){
   const opening=params.get('opening');
   const pulls=opening===null?null:songOpeningPulls(e,player,opening);
   const rows=[];
-  for(const row of songBatchCandidates(e,player,{ids:pulls&&[...pulls.keys()],filters})){
+  for(const row of songBatchCandidates(e,player,{ids:pulls&&[...pulls.keys()],filters,oldest:params.get('acquired')==='oldest'})){
     const song=storedSong(row.recording);
     if(pulls&&!sameSongCopy(pulls.get(row.id),{acquired:row.acquired,title:song.title}))continue;
     if(!matchesSong(song,filters))continue;

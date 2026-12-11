@@ -16,8 +16,8 @@ export function cardFavoriteFlag(state, id) {
 }
 
 // An omitted toggle is unavailable in this view. Explicit false means available and off.
-export function cardQuickActions(card, flags, escape, disabled = []) {
+export function cardQuickActions(card, flags, escape, disabled = [], showcaseCopy) {
   const buttons = Object.entries(actions).filter(([key]) => flags[key] !== undefined)
-    .map(([key, [label]]) => `<button type="button" class="card-quick-button" data-action="${key}-toggle" data-id="${escape(card.id)}" aria-pressed="${!!flags[key]}" aria-label="${label}" title="${label}" ${disabled.includes(key) ? "disabled" : ""}>${cardActionIcon(key)}</button>`);
+    .map(([key, [label]]) => `<button type="button" class="card-quick-button" data-action="${key}-toggle" data-id="${escape(card.id)}"${key==="showcase"&&showcaseCopy?` data-copy="${escape(showcaseCopy)}"`:""} aria-pressed="${!!flags[key]}" aria-label="${label}" title="${label}" ${disabled.includes(key) ? "disabled" : ""}>${cardActionIcon(key)}</button>`);
   return `<div class="card-quick-actions" role="group" aria-label="Card preferences">${buttons.join("")}</div>`;
 }

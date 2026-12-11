@@ -2183,7 +2183,7 @@ export class Game extends DurableObject {
       const card=e.catalogStore.card(text(url.searchParams.get('card'),100));
       if(!card)fail('Card unavailable.',404);
       await loadGallery(e,card,this.fetchVoiceSource);
-      return json(galleryView(e,session.player,card));
+      return json(galleryView(e,session.player,card,url.searchParams.get('copy')));
     }
     if(path==='credit-mine'){
       this.bursts.take('mine:'+session.player,24,5);

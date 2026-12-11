@@ -68,7 +68,7 @@ export function sellSong(e,player,body){
   e.wallet(player,SONG_SELL_PRICE,'Song sell-back · '+song.title);
   return {credits:SONG_SELL_PRICE,message:'Song sold for '+SONG_SELL_PRICE+' credits.'};
 }
-export function songBatchCandidates(e,player,{ids,filters}){
+export function songBatchCandidates(e,player,{ids,filters,oldest=false}){
   if(filters.protected||filters.ownership==='missing'||ids?.length===0)return [];
   const conditions=[];
   const args=[player];
@@ -81,7 +81,8 @@ export function songBatchCandidates(e,player,{ids,filters}){
     JOIN songbook_wishlist w ON a.player=w.player AND a.alias=w.alias
     WHERE a.player=s.player AND a.owned=s.id)`);
   const clause=conditions.map(condition=>' AND '+condition).join('');
-  const sql='SELECT s.id,s.acquired,s.recording '+sellableSongs+clause+' ORDER BY s.acquired DESC,s.id DESC';
+  const direction=oldest?'ASC':'DESC';
+  const sql='SELECT s.id,s.acquired,s.recording '+sellableSongs+clause+' ORDER BY s.acquired '+direction+',s.id '+direction;
   return filters.q||filters.type||filters.order?e.all(sql,...args):e.all(sql+' LIMIT ?',...args,SONG_BATCH_LIMIT+1);
 }
 export function sellSongBatch(e,player,{items}){
@@ -173,7 +174,7 @@ function fixedPricePage(e,player,section,page,params){
     (SELECT b.owned ${aliases} JOIN songbook_alias b ON b.player=? AND b.alias=a.alias WHERE ${same} ORDER BY b.owned LIMIT 1) AS id
     ${clause} ORDER BY ${order}m.created DESC,m.id DESC LIMIT 20 OFFSET ?`,player,player,...args,(page-1)*20);
   const ids=[...new Set(rows.map(row=>row.id).filter(Boolean))];
-  const details=ids.length?e.all(`SELECT s.id,json_extract(s.recording,'$.audio') AS audio,f.favorite,f.protected,
+  const details=ids.length?e.all(`SELECT s.id,json_extract(s.recording,'$.audio') AS audio,f.favorite,f.protected,coalesce(f.for_trade,0) AS forTrade,
     EXISTS(SELECT 1 FROM songbook_featured sf WHERE sf.player=s.player AND sf.owned=s.id) AS showcased
     FROM songbook_owned s LEFT JOIN songbook_flags f ON f.player=s.player AND f.owned=s.id
     WHERE s.player=? AND s.id IN (SELECT value FROM json_each(?))`,player,JSON.stringify(ids)):[];

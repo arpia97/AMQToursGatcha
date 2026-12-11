@@ -1,4 +1,4 @@
-import { installEnhancedCopies, withEnhancedCopies, enhanceSpare, takeEnhancementMaterial } from './enhanced-copies.js';
+import { installEnhancedCopies, withEnhancedCopies, enhanceSpare, takeEnhancementMaterial, showcaseRows } from './enhanced-copies.js';
 import { randomIndex } from "../public/random.js";
 import {galleryCounts,installCardGallery,refundPortraitOverpayments} from './card-gallery.js';
 import { importedPortrait } from "./community-cards.js";
@@ -1457,14 +1457,10 @@ export class Engine {
       now,
       now,
     );
-    const showcase = id
-      ? this.all(
-          "SELECT card FROM profile_showcase WHERE player=? ORDER BY position",
-          id,
-        ).map((c) => c.card)
-      : [];
+    const shownCards = id ? showcaseRows(this, id) : [];
+    const showcase = shownCards.map((row) => row.copy || row.card);
     for (const s of shop) references.add(s.card);
-    for (const c of showcase) references.add(c);
+    for (const { card } of shownCards) references.add(card);
     if (specialPack) {
       for (const c of specialPack.cards) references.add(c.id);
     }
@@ -1595,10 +1591,7 @@ export class Engine {
       "SELECT count(*) AS total,COALESCE(sum(CASE WHEN (p.mode='tour' AND v.winner=p.result_winner) OR (p.mode!='tour' AND ((v.winner='a' AND p.result_a>p.result_b) OR (v.winner='b' AND p.result_b>p.result_a) OR (v.winner='draw' AND p.mode='pair' AND p.result_a=p.result_b))) THEN 1 ELSE 0 END),0) AS correct FROM predictions v JOIN pickems p ON p.id=v.pickem WHERE v.player=? AND p.settled=1",
       id,
     );
-    const showcase = this.all(
-      "SELECT s.card,(SELECT image FROM portrait_choice v WHERE v.player=s.player AND v.card=s.card) AS portrait,i.level,i.copies,i.protected,COALESCE(i.for_trade,0) AS for_trade FROM profile_showcase s JOIN inventory i ON i.player=s.player AND i.card=s.card WHERE s.player=? ORDER BY s.position",
-      id,
-    );
+    const showcase = showcaseRows(this, id);
     const inventory = hideCollection
       ? []
       : this.all(

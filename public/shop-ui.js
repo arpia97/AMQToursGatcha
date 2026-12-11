@@ -90,6 +90,7 @@ export function createShopUI(h, ui) {
       .map((r) => `<option ${f.rarity === r ? "selected" : ""}>${r}</option>`)
       .join("")}</select></label><label>Sort by<select id="shop-sort">${reverseCardSortOptions([
       ["rarity", "Rarity · highest first"],
+      ["collected", "Newest first"],
       ["name", "Alphabetical · A–Z"],
       ["level", "Enhancement · Highest First"],
       ["copies", "Most copies"],

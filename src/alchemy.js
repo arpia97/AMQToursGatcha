@@ -9,7 +9,7 @@ import {
   drawAlchemyCard,
 } from "../public/alchemy-rules.js";
 import { fusionOutcomesPage } from "../public/fusion-outcomes.js";
-import {withEnhancedCopies} from './enhanced-copies.js';
+import {showcaseRows,withEnhancedCopies} from './enhanced-copies.js';
 export class Alchemy {
   constructor(e) {
     this.e = e;
@@ -132,12 +132,7 @@ export class Alchemy {
         );
         return row ? { ...row } : { card, removed: true };
       })),
-      showcase: this.e
-        .all(
-          "SELECT card FROM profile_showcase WHERE player=? ORDER BY position",
-          player,
-        )
-        .map((r) => r.card),
+      showcase: showcaseRows(this.e, player).map((row) => row.copy || row.card),
       me: this.e.player(player),
     };
   }

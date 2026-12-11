@@ -1,6 +1,6 @@
 import {eligibleBonusMask,loginDay,streakReward,weeklyRewards,weeklySignInStarts} from "../public/weekly-streak.js";
 import {lockSongListing,releaseSongListing,listedSongNotice,checkSongBuyer} from './song-market.js';
-import {findEnhancedCopy,saveEnhancedCopy} from './enhanced-copies.js';
+import {findEnhancedCopy,saveEnhancedCopy,showcaseRows} from './enhanced-copies.js';
 import {receiveArtwork} from './card-gallery.js';
 import {transferCardState} from './transfer-card-state.js';
 import {addListingMineStatus,cardWear,promoteMineCopy,receiveMineCard,settleRemovedMineCopy,takeMineBase} from './credit-mine.js';
@@ -503,6 +503,9 @@ export class Economy {
       e.run('UPDATE inventory SET level=? WHERE player=? AND card=?',replacement.level,player,id);
       promoteMineCopy(e,player,id,replacement.id,cardWear(e,player,id,replacement.id,item.copies));
       e.run('DELETE FROM enhanced_copies WHERE player=? AND card=? AND id=?',player,id,replacement.id);
+      e.run('DELETE FROM profile_showcase WHERE player=? AND card=?',player,id);
+      if(replacement.showcase_position!=null)
+        e.run('INSERT INTO profile_showcase VALUES(?,?,?)',player,id,replacement.showcase_position);
       e.cardTitles.resetUpgrade(player,id);
       if (replacement.level<MAX_CARD_LEVEL && replacement.spent) e.cardTitles.recordUpgrade(player,id,replacement.spent);
       receiveArtwork(e,player,id,replacement.artwork,false);
@@ -844,12 +847,7 @@ export class Economy {
           )
         )
           fail("Invalid saved showcase order.");
-        const current = e
-          .all(
-            "SELECT card FROM profile_showcase WHERE player=? ORDER BY position",
-            player,
-          )
-          .map((row) => row.card);
+        const current = showcaseRows(e, player).map((row) => row.copy || row.card);
         if (JSON.stringify(current) !== JSON.stringify(b.expectedCards))
           fail(
             "Your showcase changed. Close this window and refresh your profile before arranging it again.",
@@ -862,24 +860,25 @@ export class Economy {
         new Set(b.cards).size !== b.cards.length
       )
         fail("Choose up to " + MAX_SPOTLIGHTS + " different owned cards.");
-      for (const id of b.cards)
-        if (
-          !e.one(
-            "SELECT card FROM inventory WHERE player=? AND card=?",
-            player,
-            text(id, 100),
-          )
-        )
-          fail("Showcase cards must be in your collection.");
+      for (const key of b.cards) {
+        const id = text(key, 100);
+        const owned = id.startsWith("copy:")
+          ? e.one("SELECT 1 FROM enhanced_copies WHERE player=? AND id=?", player, id)
+          : e.one("SELECT 1 FROM inventory WHERE player=? AND card=? AND copies>0", player, id);
+        if (!owned) fail("Showcase cards must be in your collection.");
+      }
       if (b.cards.length > e.player(player).showcase_slots)
         fail(
           "Buy more showcase slots from My Profile before adding another card.",
           409,
         );
       e.run("DELETE FROM profile_showcase WHERE player=?", player);
-      b.cards.forEach((id, i) =>
-        e.run("INSERT INTO profile_showcase VALUES(?,?,?)", player, id, i),
-      );
+      e.run("UPDATE enhanced_copies SET showcase_position=NULL WHERE player=? AND showcase_position IS NOT NULL", player);
+      b.cards.forEach((id, i) => {
+        if (id.startsWith("copy:"))
+          e.run("UPDATE enhanced_copies SET showcase_position=? WHERE player=? AND id=?", i, player, id);
+        else e.run("INSERT INTO profile_showcase VALUES(?,?,?)", player, id, i);
+      });
       return { message: "Profile showcase updated." };
     }
     if (action === "reprice-listing") {
@@ -914,7 +913,7 @@ export class Economy {
       const buyout =
         venue !== "auction" || b.buyout == null || b.buyout === ""
           ? null
-          : integer(b.buyout, price, 1000000);
+          : integer(song && typeof b.buyout==='string' && /^\d+$/.test(b.buyout) ? Number(b.buyout) : b.buyout, price, 1000000);
       const variant = b.variant || "extra";
       this.consumeRelist(player,this.listingKey({kind:c.kind,card:id}),true);
       const artwork = song?null:transferCardState(e,player,id,variant);

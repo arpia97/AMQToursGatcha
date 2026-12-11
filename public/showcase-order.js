@@ -39,11 +39,12 @@ export function createShowcaseEditor(helpers, { mode = "showcase" } = {}) {
       mode === "collection"
         ? profile.collection || profile.inventory || []
         : profile.showcase || [];
-    original = rows.map((i) => i.card);
+    const itemKey = mode === "showcase" ? (item) => item.copy || item.card : (item) => item.card;
+    original = rows.map(itemKey);
     order = [...original];
     items = new Map(
       rows.map((i) => [
-        i.card,
+        itemKey(i),
         { ...i, wishlisted: (profile.wishlist || []).includes(i.card) },
       ]),
     );
@@ -74,7 +75,11 @@ export function createShowcaseEditor(helpers, { mode = "showcase" } = {}) {
     }
     return true;
   }
-  const sortedCards = ids => collectionView(ids.map(card=>({...items.get(card),card})),cardBy,{sort}).map(item=>item.card);
+  const sortedCards = ids => collectionView(
+    ids.map(id=>({...items.get(id),card:id})),
+    id=>cardBy(items.get(id)?.card || id),
+    {sort},
+  ).map(item=>item.card);
   function sortBy(value) {
     const allowed = ["custom","original","rarity","rarity-low","name","name-desc","level","level-low",...(mode==="collection"?["copies","copies-low","collected","collected-oldest"]:[])];
     if (!allowed.includes(value)) return;
@@ -210,8 +215,9 @@ export function createShowcaseEditor(helpers, { mode = "showcase" } = {}) {
           visible
             .slice(offset, offset + CARD_ORDER_PAGE_SIZE)
             .map((id) => {
-              const c = cardBy(id),
-                item = items.get(id) || {},
+              const item = items.get(id) || {},
+                card = cardBy(item.card || id),
+                c = item.portrait ? {...card,primaryImage:card.image,image:item.portrait} : card,
                 pos = order.indexOf(id) + 1;
               return (
                 '<div class="wishlist-sort-card ' +

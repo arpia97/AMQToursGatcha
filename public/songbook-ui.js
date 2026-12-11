@@ -1,7 +1,7 @@
 import { pagination } from './pagination.js';
 import {preserveSearch} from './live-search.js';
 import {collectionPeoplePanel} from './card-collectors.js';
-import {songListingForm} from './song-listing-form.js';
+import {songListingForm,songListingRequest} from './song-listing-form.js';
 import {DUPLICATE_NOTES,SONG_SELL_PRICE,SONG_EXCHANGE_COST,SONG_PACK_PRICE,SONG_PACK_SIZE} from './song-pack-rules.js';
 import {songTile,songListButton,songSellButton} from './song-tiles.js?v=song-length';
 import {reviewSongBatch,songSaleSortControl,compareSongsForSale} from './song-batch-sale.js?v=song-length';
@@ -114,10 +114,8 @@ export function createSongbookUI({api,modal,itemModal=()=>modal,dismiss,escape:e
       form.onsubmit=async event=>{
         event.preventDefault();event.stopPropagation();
         const fields=new FormData(form),song=Number(id);
-        const body=venue==='trade'?{song}:{song,venue,price:Number(fields.get('price'))};
-        if(unprotect)body.unprotect=true;
-        if(venue==='auction'){body.hours=Number(fields.get('hours'));body.buyout=fields.get('buyout');}
-        const result=await execute(venue==='trade'?'trade-list':'list-card',body,null,form);
+        const {action,body}=songListingRequest(song,venue,fields,unprotect);
+        const result=await execute(action,body,null,form);
         if(result){updatePulls(song,{listed:true,...(unprotect?{protected:false}:{})});document.dispatchEvent(new Event('songbook-changed'));}
       };
       return;
@@ -167,9 +165,13 @@ export function createSongbookUI({api,modal,itemModal=()=>modal,dismiss,escape:e
         }
         for(const button of document.querySelectorAll('[data-action="songbook-flag"]')){
           if(flag==='showcased'&&enabled&&button.dataset.flag===flag)button.setAttribute('aria-pressed','false');
-          if(button.dataset.flag===flag&&(id?button.dataset.id===id:listing?button.dataset.listing===listing:button.dataset.key===key))button.setAttribute('aria-pressed',String(enabled));
+          if(button.dataset.flag===flag&&(id?button.dataset.id===id:listing?button.dataset.listing===listing:button.dataset.key===key)){
+            button.setAttribute('aria-pressed',String(enabled));
+            const marker=button.closest('li')?.querySelector('[data-song-marker="'+flag+'"]');
+            if(marker)marker.hidden=!enabled;
+          }
         }
-        if(flag==='protected'&&id)updatePulls(Number(id),{protected:enabled});
+        if(id&&['protected','wishlist','forTrade'].includes(flag))updatePulls(Number(id),{[flag]:enabled});
         t.dispatchEvent(new Event('song-preference-saved',{bubbles:true}));
         document.dispatchEvent(new CustomEvent('songbook-changed',{detail:{flag}}));
       }finally{t.disabled=false;}
