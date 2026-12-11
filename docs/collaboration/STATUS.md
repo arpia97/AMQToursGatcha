@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Matched sidebar dimensions and header spacing
+
+Runtime 5cbbc63 is live on amqtours-gatcha version 280d8fc6-97b8-4a28-8e53-311d7acd279c at 100%. Gacha and Play share sidebar geometry, including switcher, row dimensions, glyph boxes and the mobile breakpoint. The credits-to-avatar gap equals the outer header inset in both shells. The asset build passed. Chromium measured matching dimensions at 860, 1440, and 2560 pixels, then verified the mobile transition and avatar spacing at 820 and 390 pixels. Both live routes and four changed assets matched the build.
+
 ## Matchmaking alert format and count
 
 Runtime a1cc708 is live on amqtours-gatcha version 1aa10775-2948-459e-8d6f-93ea686ffe5a at 100%. The yellow alert shows the busiest queue's game format and song pool followed by its count in the form “2 in queue.” Hovering displays all active queues and counts. Clicking opens Play Overview. Syntax checks, the dry build, queue formatting checks, and a Chrome fixture on both deployed shells passed. Both live routes and the four versioned scripts matched the build.
