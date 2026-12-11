@@ -1,5 +1,19 @@
 # Shared Status and Handoff
 
+## Shared Gacha and Play session
+
+Runtime f19ff81 is on main and live on amqtours-gatcha version 803fd42f-4637-4a6f-8e3a-9f2074bb6d25 at 100%. In-site Gacha and Play switches keep both views mounted in the same browser tab. The shared mini player follows the active view without restarting audio. Play keeps its existing matchmaking connection and mirrors queue status and the return-to-match link in the Gacha header. Gameplay takes priority over music playback. Auction cards keep their height and put the heart, star, lock, trade and level indicators on the bottom row.
+
+All 847 tests, syntax checks and the Wrangler build passed. Chrome checked both directions, browser Back, the mobile player and the unchanged matchmaking connection using fixture accounts, sample audio and a simulated queue on the deployed front end. Auction footer geometry was verified locally on desktop and phone widths. Both live routes responded, 12 deployed assets matched the build, the health check and legacy Quiz redirect passed, and the settings inventory route rejected signed-out access.
+
+## Gacha and Play redesign release
+
+The redesign now applies to the sidebars, shared header and profile menus. Page bodies use their original styles. Card auctions retain the standard card dimensions. Long listing details scroll within the card while the bid and buyout buttons stay visible. Chrome verified the original 270px small-card stage on desktop and mobile. Both profile menus have Account and Settings tabs. The Settings tab links directly to the two detailed dialogs. Both detailed settings panels open in the current shell. Gacha Settings uses the shared desktop section rail and two-column phone navigation for Profile, Display, Pack Auto-Sell and Notifications. Notification sound and volume are exclusive to its Notifications section. Gacha groups notification channels by category, and Play Settings includes song volume normalization under Gameplay. Play Settings now uses a desktop section rail and a compact mobile tab grid, with a separate Quiz Hotkeys section. Both shells use the existing centered previous-arrow icon for sidebar minimization. Desktop and mobile interactions, watched-list import and the arrow geometry were checked in Chrome.
+
+Weekly Sign-In opens from the header calendar beside notifications on desktop and mobile. The browser demo includes a sample streak for interactive review.
+
+Runtime ae674d8 and mini-player follow-up de1e979 are on main. The initial redesign was released on amqtours-gatcha as version 8cb315fe-aed8-4ec6-9b35-d7ae94d7afbc. The floating Gacha music player uses the updated colors and stays above mobile navigation. All 847 tests, 507 syntax checks and the Wrangler dry build passed. Both live shells and health responded, the legacy Gacha Quiz route redirected to Play, and 11 live assets matched the build. Chrome used the live front end with a fixture account and sample audio to verify playlist selection, navigation with uninterrupted playback, minimization, the phone layout and volume.
+
 ## Trade offer withdrawal and merged song playback
 
 Sources a523a4f and 8600596 are live on the Gacha Worker as version 76d13cb7-b738-43e5-b48c-1472a63c0a2f. My Offers shows a withdrawal control beside each pending outgoing offer. The existing transaction returns held cards, songs and any offered credits. Songbook, Music and featured playback use the longest available upload for merged recordings with multiple song types. Quiz source selection uses the existing placement-specific logic.
