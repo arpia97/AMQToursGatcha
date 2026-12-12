@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Tour Platform refresh and display preferences
+
+Gacha and Play commit 9297843 is on main and deployed on amqtours-gatcha version c8854dc5-49d5-4068-b521-37b73267c3be. Build, checks and 853 tests passed. Verified the live Gacha and Play shells, compact state and Display settings module. Local Chrome confirmed both color palettes and reset persist through reloads.
+
+Tour Platform commit d70a31c is local on tour-player-lists-20261211 and deployed as amq-tours-host-production version 608adcd0-a96b-4624-b0d8-ffeb7e745a79. Used work/tour-platform-release-1213 for the build. Applied 0023_desktop.sql and retained the TOUR_STAFF binding, scheduled handler and five-minute trigger. All 150 platform tests passed. Verified the live report assets, approval page, signed-out restrictions and latest imported match reports. Local Chrome covered bracket sizing, opening reports, copying links, workspace pagination and search. The local Python script uses browser approval, refreshes directory data on team creation and defers Dry Elo to the site. Six bridge tests and 14 team solver tests passed. No production host approval or test tour was created.
+
 ## Game storage reads and Tour list registration
 
 Gacha and Play 170a147 are on main and deployed on amqtours-gatcha version cfd93a97-d290-4293-9950-4975ba7031c4. The temporary SQL read diagnostics in 7540b09 have been removed. Gacha check, build and all 853 tests passed. Verified live compact state, Play state, Pick’em pages, earned and gambling rankings. Miniflare response hashes matched 75df2e4 for the benchmark. A 210-card refresh fell from 7,805 to 2,063 rows, earned rankings from 94,207 to 3,006 and first-page Pick’ems from 12,520 to 1,841. The ranking rollup backfills once and tracks changes via SQLite triggers.
