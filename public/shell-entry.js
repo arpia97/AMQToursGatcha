@@ -1,4 +1,4 @@
-import {mountShell, shellParent} from './shell-session.js?v=shared-wallet';
+import {mountShell, shellParent} from './shell-session.js?v=tour-header';
 
 const entry = document.querySelector('[data-amq-shell]').dataset;
 const mode = entry.amqShell;
@@ -40,9 +40,11 @@ applyChristmasTheme();
 if (window === window.top && !standalone) {
   mountShell(mode);
 } else {
-  host?.connect(mode, window);
+  const controls = host && window.frameElement?.hasAttribute('data-tour-controls');
+  if(controls) document.body.classList.add('tour-controls');
+  host?.connect(controls?'controls':mode, window);
   await Promise.all([
-    import(new URL(entry.amqEntry+'?v=song-market-fast',import.meta.url)),
+    import(new URL(entry.amqEntry+'?v=tour-header',import.meta.url)),
     import('./shell-theme.js'),
   ]);
 }

@@ -5,7 +5,7 @@ import {createSongbookPlayer} from "../music-player.js?v=play-mini";
 import {openGachaSettings} from "../gacha-settings.js";
 import {openPlaySettings} from "../play-settings.js";
 import {createAvatarEditor} from "../avatar-editor.js?v=gallery-avatar";
-import {installAccountTabs, loadSettingsHere, consumeAccountDestination, historyChoices} from "../shell-account.js";
+import {installAccountTabs, loadSettingsHere, consumeAccountDestination, historyChoices, openTourSettings} from "../shell-account.js?v=tour-header";
 import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=shared-wallet';
 import {donatorBadge} from '../role-label.js';
 import {createDonatorCheckout} from '../donator-checkout.js?v=patreon-page';
@@ -28,6 +28,7 @@ import {preparationLabel,percentDone} from "../play-setup-progress.js";
 import { installTitleMotion } from "../title-motion.js";
 import { installDetailPopovers } from "../detail-popover.js";
 
+const controlsOnly = document.body.classList.contains('tour-controls');
 const titleMotion = installTitleMotion();
 installDetailPopovers(document);
 const $ = (selector) => document.querySelector(selector);
@@ -79,9 +80,10 @@ function toast(message) {
   $("#toast").textContent = message; $("#toast").classList.add("visible");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $("#toast").classList.remove("visible"), 4500);
 }
-const music = createSongbookPlayer({api,toast});
+const music = controlsOnly ? null : createSongbookPlayer({api,toast});
 let musicAccount;
 function syncMusic(){
+  if(controlsOnly)return;
   const id=state.me?.id;
   if(id!==musicAccount){
     musicAccount=id;
@@ -117,7 +119,7 @@ function header() {
   if(mode==='song-catalogue'&&closeConsole&&!canSeeRhythm) void openMode('overview');
   syncStreakCalendar();
   accountMenu.sync();
-  syncMusic();
+  if(!controlsOnly)syncMusic();
   for(const link of document.querySelectorAll('[data-host-page]'))link.hidden=!state.me?.is_admin;
 }
 function account() {
@@ -153,7 +155,7 @@ async function refreshAccount(expectedPlayer) {
   try {
     const updated = await api("play-state");
     if (expectedPlayer && (state.me?.id !== expectedPlayer || updated.me?.id !== expectedPlayer)) return;
-    await checkLoginStreak(updated,api).catch(fail);
+    if(!controlsOnly)await checkLoginStreak(updated,api).catch(fail);
     if (expectedPlayer && state.me?.id !== expectedPlayer) return;
     state = updated;
     if(updated.streakAward && !document.querySelector('dialog[open]'))modal(streakPanel(updated.streakAward,updated.me.donator));
@@ -392,6 +394,7 @@ async function resumeBackgroundQueue(version){
   if(version===viewVersion&&!multiplayer.waiting())multiplayer.enter(modeForQueue(saved.format),saved);
 }
 async function openMode(id, push = true, createLobby = false) {
+  if(controlsOnly)return;
   if (!playPage(id)) return;
   if(songArtist?.rankedAtRisk()){
     if(id===mode)return;
@@ -526,9 +529,11 @@ async function openMode(id, push = true, createLobby = false) {
 }
 const viewQueue=()=>currentQueue&&openMode(modeForQueue(currentQueue.format));
 const leaveQueue=()=>songArtist?.cancelQueue();
-shellParent()?.queueActions({view:viewQueue,leave:leaveQueue});
+if(!controlsOnly)shellParent()?.queueActions({view:viewQueue,leave:leaveQueue});
 const accountReady = refreshAccount();
 window.addEventListener('amq-account-change',async event=>{
+  accountMenu.close();
+  $('#modal').close();
   if(event.detail==='logout'){
     songArtist?.leave({cancelQueue:true});
     state={me:null,avatar:null,titles:[]};
@@ -538,7 +543,11 @@ window.addEventListener('amq-account-change',async event=>{
   await refreshAccount();
   await openMode(mode,false);
 });
-watchLoginDay(()=>state,()=>refreshAccount(state.me?.id));
+if(!controlsOnly)watchLoginDay(()=>state,()=>refreshAccount(state.me?.id));
+if(controlsOnly){
+  window.addEventListener('amq-controls-refresh',()=>refreshAccount());
+  window.addEventListener('amq-tour-settings',()=>openTourSettings(modal,state.me?.id,toast));
+}
 void accountReady.then(async()=>{
   const url=new URL(location.href);
   if (consumeAccountDestination(["settings"])) settings();
@@ -557,6 +566,7 @@ const labels={...queueFormatLabels,'lobby-duel':'1v1 Unranked','lobby-ngmc':'NGM
 let activityBusy=false,activityPending=false,drawerSnapshot;
 let lastHiddenPing=0, lastInboxCheck=0;
 async function refreshLive(force=false){
+  if(controlsOnly)return;
   if(activityBusy){activityPending||=force;return;}
   const hidden=document.hidden||shellParent()?.isActive(window)===false,viewer=state.me?.id;
   if(hidden && (!viewer || (!force && Date.now()-lastHiddenPing<180_000)))return;
@@ -635,6 +645,7 @@ document.addEventListener("click", async (event) => {
     const action = button.dataset.action;
     if (button.closest("#account-menu")) accountMenu.close(true);
     if(button.dataset.drawerWatch){await watchMatch(button.dataset.drawerWatch,button.dataset.watchTitle);return;}
+    if (action === "tour-settings") return openTourSettings(modal,state.me?.id,toast);
     if (action === "profile") { profile(); return; }
     if (action === "account-history" && state.me) {
       modal(historyChoices(gachaHref() + "?account=pachinko"), "game-history-dialog");
@@ -679,7 +690,7 @@ document.addEventListener("click", async (event) => {
     else if (action === "account") account();
     else if(action==="play-console" && state.me?.is_admin){
       $('#modal').close();
-      await openMode('host');
+      if(controlsOnly)shellParent()?.navigate('/play/host');else await openMode('host');
     }
     else if (action === "donator-checkout" && state.donatorCheckout) donator.open();
     else if (action === "edit-profile" && state.me) {
@@ -773,5 +784,5 @@ document.addEventListener("focusin", (event) => { if (mode === "quiz" && event.t
 window.addEventListener("beforeunload",event=>{
   if(songArtist?.rankedAtRisk()){event.preventDefault();event.returnValue="";}
 });
-window.addEventListener("pagehide", () => { music.suspend(); viewVersion++; rhythmView?.close();rhythmView=null; quiz?.leave(); songArtist?.leave({preserveQueue:true}); });
+window.addEventListener("pagehide", () => { music?.suspend(); viewVersion++; rhythmView?.close();rhythmView=null; quiz?.leave(); songArtist?.leave({preserveQueue:true}); });
 window.addEventListener('pageshow',event=>{if(event.persisted)openMode(mode,false);});

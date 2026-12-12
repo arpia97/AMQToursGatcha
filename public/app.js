@@ -2,7 +2,7 @@ import {shellParent} from "./shell-session.js";
 import {installSharedWallet,latestWallet} from "./shared-wallet.js";
 import {openGachaSettings} from "./gacha-settings.js";
 import {openPlaySettings} from "./play-settings.js";
-import {installAccountTabs, loadSettingsHere, consumeAccountDestination, historyChoices} from "./shell-account.js";
+import {installAccountTabs, loadSettingsHere, consumeAccountDestination, historyChoices, openTourSettings} from "./shell-account.js?v=tour-header";
 import {liveSearch,preserveSearch} from './live-search.js';
 import { pickemDirectory } from "./pickem-directory.js";
 import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,packName,installStreakCalendar} from './weekly-streak.js?v=shared-wallet';
@@ -2387,7 +2387,11 @@ async function refresh() {
 document.addEventListener('songbook-changed',event=>{
   if(event.detail?.flag==='showcased'&&['profile','player'].includes(page()))refresh().catch(error=>toast(error.message,true));
 });
-window.addEventListener('amq-account-change',()=>refresh().catch(error=>toast(error.message,true)));
+window.addEventListener('amq-account-change',()=>{
+  closeAccountMenu();
+  $('#modal').close();
+  refresh().catch(error=>toast(error.message,true));
+});
 async function refreshCurrent() {
   if (demo || page() !== "arcade" || !state?.me) return refresh();
   const update = await api("game-state");
@@ -2664,6 +2668,7 @@ document.addEventListener("click", async (ev) => {
     }else inbox.view(type);
     await loadDynamic(); render(); return;
   }
+  if (a === "tour-settings") return openTourSettings(modal,state.me?.id,toast);
   if (a === "settings") {
     const player=state.me?.id;
     if (!player) return;

@@ -17,19 +17,19 @@
     <link rel="stylesheet" href="quiz-result.css?v=quiz-mode-toggles" />
     <link rel="stylesheet" href="quiz-player.css?v=achievement-date" />
     <link rel="stylesheet" href="quiz-practice.css?v=center-close">
-    <script type="module" src="shell-entry.js?v=song-market-fast" data-amq-entry="play/app.js" data-amq-shell="play"></script>
+    <script type="module" src="shell-entry.js?v=tour-header" data-amq-entry="play/app.js" data-amq-shell="play"></script>
   <link rel="stylesheet" href="weekly-streak.css?v=calendar">
   <link rel="stylesheet" href="pagination.css">
-    <link rel="stylesheet" href="shell-theme.css?v=sidebar-size">
+    <link rel="stylesheet" href="shell-theme.css?v=tour-header">
   </head>
   <body class="play-site">
     <aside class="play-sidebar">
       <div class="shell-brand-row"><a class="play-brand amq-wordmark" href="/play/" aria-label="AMQ Tours Play home"><img src="amq-tours-logo.png" width="43" height="43" alt=""><span>AMQ TOURS<small>PLAY</small></span></a>
         <button type="button" class="shell-collapse" aria-label="Minimize sidebar" title="Minimize sidebar"><span data-button-icon="previous" aria-hidden="true"></span></button>
       </div>
-      <div class="shell-switch" role="group" aria-label="AMQ Tours"><a href="./" class="play-gacha-link">Gacha</a><a href="/play/" aria-current="true"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg><span>Play</span></a></div>
+      <div class="shell-switch" role="group" aria-label="AMQ Tours"><a href="/tour/profile">Tour</a><a href="./" class="play-gacha-link">Gacha</a><a href="/play/" aria-current="true"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m8 5 12 7-12 7z"/></svg><span>Play</span></a></div>
       <nav id="play-nav" aria-label="Game Modes"></nav>
-      <div class="play-crosslinks"><a href="/play/host" data-play-mode="host" data-host-page hidden aria-label="Host Console" title="Host Console"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m12 3 8 3v5c0 4.4-3.2 7.8-8 10-4.8-2.2-8-5.6-8-10V6z"/><path d="m8.5 11.5 2.5 2.5 4.5-5"/></svg><span>Host Console</span></a><a href="/tour/profile" aria-label="Tour Platform" title="Tour Platform"><span class="shell-external">↗</span><span>Tour Platform</span></a></div>
+      <div class="play-crosslinks"><a href="/play/host" data-play-mode="host" data-host-page hidden aria-label="Host Console" title="Host Console"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m12 3 8 3v5c0 4.4-3.2 7.8-8 10-4.8-2.2-8-5.6-8-10V6z"/><path d="m8.5 11.5 2.5 2.5 4.5-5"/></svg><span>Host Console</span></a></div>
     </aside>
     <div class="play-workspace">
       <header class="play-header shell-header">
@@ -90,6 +90,7 @@
       <div class="play-menu-scroll">
         <nav id="play-mobile-links" aria-label="More Play Tabs"></nav>
         <a class="play-menu-gacha" href="/play/host" data-play-mode="host" data-host-page hidden>Host Console</a>
+        <a class="play-menu-gacha" href="/tour/profile">Tour</a>
         <a class="play-menu-gacha" href="/gacha/">
           <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="12" height="15" rx="2"/><path d="M4 16V6a3 3 0 0 1 3-3m6 6 1.2 2.8L17 13l-2.8 1.2L13 17l-1.2-2.8L9 13l2.8-1.2Z"/></svg>
           Gacha <span aria-hidden="true">↗</span>
