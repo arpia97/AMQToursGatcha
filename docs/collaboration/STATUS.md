@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Bottom-aligned auctions and Flash Shop song alerts
+
+Runtime 45d9ef8 is live on amqtours-gatcha version d9841a05-0907-49d4-9f6e-a720c0949a6c at 100%. Card auction details and actions sit together at the bottom of the original card frame. Long details scroll above fixed action rows. New Flash Shop song stock sends one wishlist notice per listener and slot, using the existing wishlist shop preference. The existing market alarm can stock songs and send alerts without a shop visit. Stock already present at release was left as-is. All 849 tests, syntax checks and the dry build passed. Local and live Chrome fixtures checked auction spacing on desktop and mobile and followed notices from both notification menus to Flash Shop Songs. The live routes and all seven affected JavaScript and CSS assets matched the release.
+
 ## Shared header credit balance
 
 Runtime 5b66d3b is live on amqtours-gatcha version 2eabbd02-6690-487e-878d-7535a9332551 at 100%. Gacha and Play share the current account's confirmed credit balance in the same browser tab. Both reject older wallet responses using the latest ledger entry ID. Wallet transactions use the existing economy. All 848 tests, the syntax checks and the dry build passed. Local and live Chrome fixtures verified shell switching, a newer balance of zero and delayed responses. Both live routes and the seven affected JavaScript assets matched the release.
