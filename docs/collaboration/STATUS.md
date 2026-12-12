@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Match reports, staff rewards and Play presets
+
+Gacha and Play 934ba51 are on main and deployed on amqtours-gatcha version be51e1ce-4473-4326-b9e1-bf3eccd42d23. The Tour checkout d8a6e31 is live on amq-tours-host-production version 2898c16d-67fb-46de-af0a-489f46ff2019. Preserve the TOUR_STAFF service binding to the TourStaff entrypoint of amqtours-gatcha in future Tour deployments.
+
+Gacha check, build and 851 tests passed. Tour build and 145 tests passed. Verified live site navigation and the deployed report editor with simulated player data, plus local Chrome round trips for practice and custom lobby presets. No production test grants or match submissions. Guest reports need host review for payment. Hosts can retry unresolved linked accounts in the completed tour workspace. Reconstructed archive tours remain read-only.
+
 ## Shared seasonal controls and Host Script integration
 
 Gacha and Play b22f2fd are on main and deployed on amqtours-gatcha version 57c2a126-2ea3-4616-9699-3825dc1d2cb8. The separate Tour checkout dd763f5 is deployed on amq-tours-host-production version 9d4ccc2e-2286-47c3-812a-5de52db4abf8. All three use the existing January 12, 2027 23:46 KST Christmas cutoff. No migrations.
