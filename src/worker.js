@@ -57,10 +57,13 @@ import {syncQuizLibraryAnswers} from './quiz-library-sync.js';
 export {QuizLibrary} from './quiz-library-actor.js';
 import { durableRead, retryDurableOperation, storageUnavailableResponse } from "./durable-recovery.js";
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { settleTourStaff } from './tour-staff.js';
+import { settleTourStaff, rewardListRegistration } from './tour-staff.js';
 
 // RPC only. No public request route or client-supplied awards.
 export class TourStaff extends WorkerEntrypoint {
+  async rewardList(source){
+    return this.env.GAME.getByName("amqtours-economy-v1").rewardList(source);
+  }
   async settle(plan){
     return this.env.GAME.getByName("amqtours-economy-v1").settleTourStaff(plan);
   }
@@ -170,30 +173,10 @@ export class Game extends DurableObject {
       });
     this.bursts = new BurstLimits();
     const startup = { read: 0, written: 0 };
-    // Short diagnostic window. Aggregate code locations only, never query text, parameters or user data.
-    const readSites = new Map();
-    let lastSample = Date.now(), totalReads = 0;
-    const measureReads = count => {
-      if(Date.now()>Date.UTC(2026,11,12,18,15))return;
-      totalReads+=count;
-      if(count>=100){
-        const site=String(new Error().stack).split('\n').slice(3,7).map(frame=>frame.match(/(\w+(?:\.\w+)*) [^(]*\(.*:(\d+):(\d+)\)/)?.slice(1).join(':')||frame.match(/\d+:\d+/)?.[0]||'-').join('/');
-        if(readSites.size<300||readSites.has(site)){
-          const row=readSites.get(site)||[0,0];
-          row[0]+=count;row[1]++;readSites.set(site,row);
-        }
-      }
-      if(Date.now()-lastSample>=15000){
-        const top=[...readSites].sort((a,b)=>b[1][0]-a[1][0]).slice(0,12);
-        console.log('AMQREADS '+[totalReads,...top.map(([k,r])=>r.join(',')+','+k)].join('|'));
-        readSites.clear();totalReads=0;lastSample=Date.now();
-      }
-    };
     this.engine = new Engine(
       (s, ...a) => {
         const cursor = ctx.storage.sql.exec(s, ...a),
           rows = [...cursor];
-        if(cursor.rowsRead)measureReads(cursor.rowsRead);
         if (this.budget)
           this.budget.observe(
             cursor.rowsRead,
@@ -430,6 +413,7 @@ export class Game extends DurableObject {
       }
     });
   }
+  rewardList(source) { return rewardListRegistration(this.engine,source); }
   settleTourStaff(plan) { return settleTourStaff(this.engine,plan); }
   async fetch(request) {
     try {

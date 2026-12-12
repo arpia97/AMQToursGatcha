@@ -173,12 +173,14 @@ export class PickemEvents {
         WHEN p.result_a>p.result_b THEN 'a' WHEN p.result_a<p.result_b THEN 'b'
         WHEN p.result_a=p.result_b THEN 'draw' END THEN 1 ELSE 0 END) AS wins,
       CASE WHEN ev.format='winner' AND (p.hide_votes=0 OR p.settled=1 OR p.ends<=?)
-        THEN (SELECT count(*) FROM predictions v WHERE v.pickem=p.id) END AS voters FROM pickems p LEFT JOIN pickem_events ev ON ev.id=p.event_id
+        THEN p.id END AS voterKey FROM pickems p LEFT JOIN pickem_events ev ON ev.id=p.event_id
       LEFT JOIN predictions viewer ON viewer.pickem=p.id AND viewer.player=?
       GROUP BY CASE WHEN p.event_id IS NULL THEN -p.id ELSE p.event_id END),
       results AS (SELECT * FROM tours WHERE matches=settled ORDER BY newest DESC LIMIT 21 OFFSET ?),
       pending AS (SELECT * FROM tours WHERE matches>settled ORDER BY newest DESC LIMIT 21 OFFSET ?)
-      SELECT * FROM pending UNION ALL SELECT * FROM results ORDER BY newest DESC`,
+      SELECT visible.*,CASE WHEN voterKey IS NOT NULL THEN
+        (SELECT count(*) FROM predictions v WHERE v.pickem=visible.voterKey) END AS voters
+      FROM (SELECT * FROM pending UNION ALL SELECT * FROM results) visible ORDER BY newest DESC`,
       now,
       now,
       now,
@@ -191,7 +193,7 @@ export class PickemEvents {
     return {
       tours: [...pending.slice(0, 20), ...results.slice(0, 20)]
         .sort((a, b) => b.newest - a.newest)
-        .map((row) => ({
+        .map(({voterKey,...row}) => ({
           ...row,
           participated: player ? !!row.participated : null,
         })),

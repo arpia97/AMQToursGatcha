@@ -223,6 +223,7 @@ export class AliasSync {
       "ledger",
       "predictions",
       "gambling_rounds",
+      "list_registration_rewards",
       "mahjong_games",
       "gem_games",
       "horse_games",

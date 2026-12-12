@@ -1615,3 +1615,21 @@ test("personal emoji names are scoped to the sender, with ten slots and expiry",
   f.tick(40*86400000);
   assert.equal((await request("buyer").json()).items.length,0);
 });
+
+test("ranking totals backfill once and follow adjustments, renames, reverts and deletions",t=>{
+  const {e,db}=fixture();
+  t.after(()=>db.close());
+  db.exec("DROP TRIGGER gambling_total_insert; DROP TRIGGER gambling_total_delete; DROP TRIGGER gambling_total_update; DROP TABLE gambling_totals");
+  db.exec(`INSERT INTO gambling_rounds(player,game,stake,payout,net,outcome,at) VALUES
+    ('buyer','coin',100,140,40,'{}',1),('buyer','coin-reverted',100,7,-93,'{}',2),('buyer','coin',0,45,45,'{}',3)`);
+  for(let i=0;i<2;i++)new Engine((sql,...args)=>db.prepare(sql).all(...args),e.tx.bind(e),()=>1);
+  const scores=()=>e.economy.rankings("gambling_won").rows.map(r=>[r.id,r.value]);
+  assert.deepEqual(scores(),[["buyer",40]]);
+  e.run("UPDATE gambling_rounds SET player='seller',payout=145 WHERE at=1");
+  assert.deepEqual(scores(),[["seller",45]]);
+  e.run("UPDATE gambling_rounds SET game='coin-reverted' WHERE at=1");
+  e.run("UPDATE gambling_rounds SET stake=1 WHERE at=3");
+  assert.deepEqual(scores(),[["buyer",44]]);
+  e.run("DELETE FROM gambling_rounds");
+  assert.deepEqual(scores(),[]);
+});

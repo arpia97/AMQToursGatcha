@@ -38,11 +38,32 @@ import { SpecialPack } from "./special-pack.js";
 export { PREMIUM_RULE } from "../public/pack-odds.js";
 export { SHOP_PRICES } from "../public/card-values.js";
 const MONDAY = Date.UTC(2026, 0, 5);
+// Keep the exact ranking aggregate in the same transaction as each round.
+// Updates can move players, revert games, or turn a zero stake into a paid round.
+function installRankingTotals(e) {
+  if (e.one("SELECT 1 FROM sqlite_master WHERE type='table' AND name='gambling_totals'")) return;
+  e.tx(() => {
+    e.run("CREATE TABLE gambling_totals(player TEXT PRIMARY KEY, net INTEGER NOT NULL, rounds INTEGER NOT NULL)");
+    const eligible = prefix => `${prefix}stake>0 AND ${prefix}game NOT LIKE '%-reverted'`;
+    e.run(`INSERT INTO gambling_totals SELECT player,sum(payout-stake),count(*) FROM gambling_rounds
+           WHERE ${eligible("")} GROUP BY player`);
+    const add = `INSERT INTO gambling_totals(player,net,rounds)
+      SELECT NEW.player,NEW.payout-NEW.stake,1 WHERE ${eligible("NEW.")}
+      ON CONFLICT(player) DO UPDATE SET net=net+excluded.net,rounds=rounds+1;`;
+    const subtract = `UPDATE gambling_totals SET net=net-(OLD.payout-OLD.stake),rounds=rounds-1
+      WHERE player=OLD.player AND ${eligible("OLD.")};`;
+    e.run(`CREATE TRIGGER gambling_total_insert AFTER INSERT ON gambling_rounds BEGIN ${add} END`);
+    e.run(`CREATE TRIGGER gambling_total_delete AFTER DELETE ON gambling_rounds BEGIN ${subtract} END`);
+    e.run(`CREATE TRIGGER gambling_total_update AFTER UPDATE OF player,game,stake,payout ON gambling_rounds
+           BEGIN ${subtract} ${add} END`);
+  });
+}
 export class Economy {
   constructor(e) {
     this.e = e;
     this.wishlist = new Wishlist(e);
     for (const sql of SCHEMA.split(";").filter((s) => s.trim())) e.run(sql);
+    installRankingTotals(e);
     const checkoutColumns=new Set(e.all("PRAGMA table_info(paypal_donator_links)").map(column=>column.name));
     if(!checkoutColumns.has("kind"))e.run("ALTER TABLE paypal_donator_links ADD COLUMN kind TEXT NOT NULL DEFAULT 'monthly'");
     if(!checkoutColumns.has("next_check"))e.run("ALTER TABLE paypal_donator_links ADD COLUMN next_check INTEGER NOT NULL DEFAULT 0");
@@ -133,6 +154,7 @@ export class Economy {
     for (const sql of [
       "CREATE INDEX IF NOT EXISTS open_song_dates ON market_listings(status,kind,created DESC,id DESC) WHERE kind='song' AND status='open'",
       "CREATE INDEX IF NOT EXISTS listings_card_open ON market_listings(card,seller) WHERE status='open'",
+      "CREATE INDEX IF NOT EXISTS community_auction_ends ON auctions(ends) WHERE seller IS NULL",
       "CREATE INDEX IF NOT EXISTS auction_seller_open_cards ON auctions(seller,card) WHERE paid=0 AND seller IS NOT NULL",
       "CREATE INDEX IF NOT EXISTS auction_card_seller ON auctions(card,seller) WHERE seller IS NOT NULL AND paid=0",
       "CREATE INDEX IF NOT EXISTS auction_card_unclaimed ON auctions(card,winner) WHERE winner IS NOT NULL AND claimed=0",
@@ -1203,7 +1225,7 @@ export class Economy {
     const direction = metric === "gambling_lost" ? "ASC" : "DESC";
     const scope = this.e.friends.filter("p.id", viewer, friendsOnly, true);
     const rows = this.e.all(
-      `SELECT p.id,COALESCE(p.display_name,p.name) AS name,p.avatar_card,p.avatar_crop,(SELECT level FROM inventory i WHERE i.player=p.id AND i.card=p.avatar_card) AS avatar_level,CASE WHEN COALESCE(p.private_balance,0)=1 THEN NULL ELSE p.earned END AS earned,CASE WHEN COALESCE(p.private_balance,0)=1 THEN NULL ELSE p.balance END AS balance,${expression} AS value,RANK() OVER (ORDER BY ${expression} ${direction}) AS rank,COALESCE(g.net,0) AS gambling_net FROM players p LEFT JOIN (SELECT player,sum(payout-stake) AS net,count(*) AS rounds FROM gambling_rounds WHERE stake>0 AND game NOT LIKE '%-reverted' GROUP BY player) g ON g.player=p.id WHERE ${gambling ? "g.rounds>0" : expression + ">0 AND COALESCE(p.private_balance,0)=0"}${scope.sql} ORDER BY value ${direction},p.id LIMIT 201 OFFSET ?`,
+      `SELECT p.id,COALESCE(p.display_name,p.name) AS name,p.avatar_card,p.avatar_crop,(SELECT level FROM inventory i WHERE i.player=p.id AND i.card=p.avatar_card) AS avatar_level,CASE WHEN COALESCE(p.private_balance,0)=1 THEN NULL ELSE p.earned END AS earned,CASE WHEN COALESCE(p.private_balance,0)=1 THEN NULL ELSE p.balance END AS balance,${expression} AS value,RANK() OVER (ORDER BY ${expression} ${direction}) AS rank,COALESCE(g.net,0) AS gambling_net FROM players p LEFT JOIN gambling_totals g ON g.player=p.id WHERE ${gambling ? "g.rounds>0" : expression + ">0 AND COALESCE(p.private_balance,0)=0"}${scope.sql} ORDER BY value ${direction},p.id LIMIT 201 OFFSET ?`,
       ...scope.args,
       (page - 1) * 50,
     );

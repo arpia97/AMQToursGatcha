@@ -185,6 +185,9 @@ test("auction-win notifications survive reconnects, stay private, acknowledge on
     a = e.one("SELECT * FROM auctions WHERE seller IS NULL");
   act("p", "bid", { auction: a.id, amount: 100 });
   assert.equal(e.state("p").auctionWins.length, 0);
+  const state=e.state("p",{includeRanks:false});
+  assert.equal(state.auctions.filter(item=>item.id===a.id).length,1,
+    "a community auction also led by the viewer is returned just once");
   assert.throws(
     () => act("p", "auction-notice", { auction: a.id }),
     /not available/,

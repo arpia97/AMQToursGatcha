@@ -29,3 +29,18 @@ export function settleTourStaff(e,plan){
     return result;
   }));
 }
+
+// Only the Tour service can supply a registered Tour ID. Bind both identities
+// so resubmission and a later account link cannot grant a second reward.
+export function rewardListRegistration(e,source){
+  if(typeof source!=="string"||!/^\d{1,20}$/.test(source))throw Error("Invalid tour ID");
+  return e.tx(()=>{
+    const id=e.one("SELECT player FROM tour_account_links WHERE tour_id=?",source)?.player??source;
+    if(e.one("SELECT 1 FROM list_registration_rewards WHERE source=? OR player=?",source,id))return "paid";
+    const account=e.one("SELECT account_locked FROM players WHERE id=?",id);
+    if(!account||account.account_locked)return "pending";
+    e.run("INSERT INTO list_registration_rewards VALUES(?,?,?)",source,id,e.now());
+    e.wallet(id,500,"Tour anime list registration",true);
+    return "paid";
+  });
+}

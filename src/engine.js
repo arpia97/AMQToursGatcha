@@ -1409,8 +1409,13 @@ export class Engine {
     const now = this.now(),
       me = id ? this.player(id) : null;
     const summary = this.catalogStore.summary();
+    // Probe each index separately. IN deduplicates community lots the player leads.
     const auctions = this.all(
-      "SELECT a.*,COALESCE(s.display_name,s.name) AS seller_name,COALESCE(p.display_name,p.name) AS winner_name FROM auctions a LEFT JOIN players s ON s.id=a.seller LEFT JOIN players p ON p.id=a.winner WHERE (a.seller IS NULL AND a.ends>?) OR (a.winner=? AND a.claimed=0) ORDER BY a.ends,a.id",
+      `SELECT a.*,COALESCE(s.display_name,s.name) AS seller_name,COALESCE(p.display_name,p.name) AS winner_name
+       FROM auctions a LEFT JOIN players s ON s.id=a.seller LEFT JOIN players p ON p.id=a.winner
+       WHERE a.id IN (SELECT id FROM auctions WHERE seller IS NULL AND ends>?
+                      UNION ALL SELECT id FROM auctions WHERE winner=? AND claimed=0)
+       ORDER BY a.ends,a.id`,
       now,
       id || "",
     );
@@ -1445,7 +1450,7 @@ export class Engine {
             id,
           ),
           ...this.all(
-            "SELECT a.*,COALESCE(s.display_name,s.name) AS seller_name,COALESCE(w.display_name,w.name) AS winner_name,'auction' AS venue FROM auctions a LEFT JOIN players s ON s.id=a.seller LEFT JOIN players w ON w.id=a.winner WHERE a.seller=? AND a.paid=0 AND a.closed=0 ORDER BY a.id DESC",
+            "SELECT a.*,COALESCE(s.display_name,s.name) AS seller_name,COALESCE(w.display_name,w.name) AS winner_name,'auction' AS venue FROM auctions a INDEXED BY auction_seller_open_cards LEFT JOIN players s ON s.id=a.seller LEFT JOIN players w ON w.id=a.winner WHERE a.seller=? AND a.paid=0 AND a.closed=0 ORDER BY a.id DESC",
             id,
           ),
         ]
@@ -1453,7 +1458,7 @@ export class Engine {
     addListingMineStatus(this, myListings);
     for (const listing of myListings) references.add(listing.card);
     const shop = this.all(
-      "SELECT * FROM weekly_shop WHERE starts<=? AND ends>? AND buyer IS NULL ORDER BY id",
+      "SELECT * FROM weekly_shop INDEXED BY shop_open WHERE starts<=? AND ends>? AND buyer IS NULL ORDER BY id",
       now,
       now,
     );
@@ -1539,9 +1544,11 @@ export class Engine {
     );
   }
   publicRoles() {
+    // Start from sparse role indexes and active subscriptions. Starting from
+    // is_admin=0 instead would visit almost every player on every refresh.
     return Object.fromEntries(
       this.all(
-        "WITH hidden_hosts AS (SELECT player FROM host_delegations WHERE hide_title=1) SELECT id,'Host' AS role FROM players WHERE is_admin=1 AND (id='368' OR id IN (SELECT player FROM host_delegations)) AND id NOT IN (SELECT player FROM hidden_hosts) UNION ALL SELECT id,'Quiz Maker' FROM players WHERE is_quiz_maker=1 AND is_admin=0 UNION ALL SELECT id,'Donator' FROM players WHERE donator_until>0 AND donator_until>? AND (is_admin=0 OR id IN (SELECT player FROM hidden_hosts)) AND is_quiz_maker=0 UNION SELECT p.id,'Donator' FROM paypal_donator_sales s JOIN paypal_donator_links l ON l.ref=s.link JOIN players p ON p.id=l.player WHERE s.revoked=0 AND s.expires>? AND (p.is_admin=0 OR p.id IN (SELECT player FROM hidden_hosts)) AND p.is_quiz_maker=0 UNION SELECT p.id,'Donator' FROM patreon_links t JOIN players p ON p.id=t.player WHERE t.valid_until>? AND (p.is_admin=0 OR p.id IN (SELECT player FROM hidden_hosts)) AND p.is_quiz_maker=0",
+        "WITH hidden_hosts AS (SELECT player FROM host_delegations WHERE hide_title=1) SELECT id,'Host' AS role FROM players WHERE is_admin=1 AND (id='368' OR id IN (SELECT player FROM host_delegations)) AND id NOT IN (SELECT player FROM hidden_hosts) UNION ALL SELECT id,'Quiz Maker' FROM players INDEXED BY players_quiz_makers WHERE is_quiz_maker=1 AND is_admin=0 UNION ALL SELECT id,'Donator' FROM players INDEXED BY active_donators WHERE donator_until>0 AND donator_until>? AND (is_admin=0 OR id IN (SELECT player FROM hidden_hosts)) AND is_quiz_maker=0 UNION SELECT p.id,'Donator' FROM paypal_donator_sales s JOIN paypal_donator_links l ON l.ref=s.link CROSS JOIN players p ON p.id=l.player WHERE s.revoked=0 AND s.expires>? AND (p.is_admin=0 OR p.id IN (SELECT player FROM hidden_hosts)) AND p.is_quiz_maker=0 UNION SELECT p.id,'Donator' FROM patreon_links t CROSS JOIN players p ON p.id=t.player WHERE t.valid_until>? AND (p.is_admin=0 OR p.id IN (SELECT player FROM hidden_hosts)) AND p.is_quiz_maker=0",
         this.now(),this.now(),this.now(),
       ).map((p) => [p.id, p.role]),
     );
@@ -1677,6 +1684,7 @@ CREATE TABLE IF NOT EXISTS players(id TEXT PRIMARY KEY,name TEXT NOT NULL,balanc
 CREATE TABLE IF NOT EXISTS account_lock_log(id INTEGER PRIMARY KEY AUTOINCREMENT,player TEXT NOT NULL,locked INTEGER NOT NULL,at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS aliases(alias TEXT PRIMARY KEY,player TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS aliases_player_alias ON aliases(player,alias);
+CREATE TABLE IF NOT EXISTS list_registration_rewards(source TEXT PRIMARY KEY,player TEXT UNIQUE NOT NULL,paid_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tour_account_links(tour_id TEXT PRIMARY KEY,player TEXT NOT NULL UNIQUE);
 CREATE VIEW IF NOT EXISTS account_aliases AS SELECT a.alias,a.player FROM aliases a WHERE NOT EXISTS(SELECT 1 FROM tour_account_links l WHERE l.tour_id=a.player)
 UNION ALL SELECT a.alias,l.player FROM tour_account_links l JOIN aliases a ON a.player=l.tour_id;
@@ -1697,6 +1705,7 @@ CREATE TABLE IF NOT EXISTS auctions(id INTEGER PRIMARY KEY AUTOINCREMENT,card TE
 CREATE INDEX IF NOT EXISTS auction_week ON auctions(starts,kind);
 CREATE INDEX IF NOT EXISTS auction_winner ON auctions(winner,ends);
 CREATE TABLE IF NOT EXISTS pickems(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,tour TEXT NOT NULL,team_a TEXT NOT NULL,team_b TEXT NOT NULL,ends INTEGER NOT NULL,winner_reward INTEGER NOT NULL,score_reward INTEGER NOT NULL,settled INTEGER NOT NULL DEFAULT 0,result_a INTEGER,result_b INTEGER);
+CREATE INDEX IF NOT EXISTS pickems_unsettled ON pickems(id DESC,ends) WHERE settled=0;
 CREATE TABLE IF NOT EXISTS predictions(pickem INTEGER NOT NULL,player TEXT NOT NULL,winner TEXT NOT NULL,score_a INTEGER NOT NULL,score_b INTEGER NOT NULL,PRIMARY KEY(pickem,player));
 CREATE INDEX IF NOT EXISTS predictions_player_pickem ON predictions(player,pickem);
 CREATE TABLE IF NOT EXISTS receipts(scope TEXT NOT NULL,key TEXT NOT NULL,input TEXT NOT NULL,result TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(scope,key));

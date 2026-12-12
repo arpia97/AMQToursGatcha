@@ -37,7 +37,9 @@ function seed(e) {
   insert(4, "profile_anime(player,series_key,at)", "'1',printf('series-%05d',(i*31*13)%12000),1");
   insert(1520, "auctions(card,kind,starts,ends,seller,paid)", "'extra-'||i,'character',0,42,1+(i%601),i%10<>0");
   insert(10662, "predictions(pickem,player,winner,score_a,score_b)", "1+(i-1)/601,1+(i-1)%601,'a',1,0");
-  insert(18, "pickems(id,title,tour,team_a,team_b,ends,winner_reward,score_reward,settled,result_a,result_b)", "i,'Test','Test','A','B',0,0,0,1,1,0");
+  insert(90000, "gambling_rounds(player,game,stake,payout,net,outcome,at)", "1+(i%601),'roulette',10,i%24,i%24-10,'{}',0");
+  insert(300, "pickem_events(id,name,format,teams,created)", "i,'Event','winner','[]',0");
+  insert(300, "pickems(id,title,tour,team_a,team_b,ends,winner_reward,score_reward,settled,result_a,result_b,event_id)", "i,'Test','Test','A','B',0,0,0,1,1,0,i");
 }
 export class ReadBenchmark extends DurableObject {
   fetch() {
@@ -58,6 +60,13 @@ export class ReadBenchmark extends DurableObject {
       const result = fn();
       cases.push({label, reads, writes, pickReads, result});
     };
+    for (const id of ["1","2","3"]) {
+      measure("compact state " + id, () => e.state(id,{includeRanks:false}));
+    }
+    measure("rankings", () => e.economy.rankings("earned"));
+    measure("gambling rankings", () => e.economy.rankings("gambling_won"));
+    measure("pickems", () => e.pickemEvents.page(1,"1"));
+    measure("pickems last", () => e.pickemEvents.page(15,"1"));
     // Simulate the first actor startup against an already populated, pre-change schema.
     for (const name of ["aliases_player_alias", "predictions_player_pickem", "auction_seller_open_cards", "character_series_key_card"])
       e.run("DROP INDEX IF EXISTS " + name);
