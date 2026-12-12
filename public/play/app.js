@@ -80,16 +80,15 @@ function toast(message) {
   $("#toast").textContent = message; $("#toast").classList.add("visible");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => $("#toast").classList.remove("visible"), 4500);
 }
-const music = controlsOnly ? null : createSongbookPlayer({api,toast});
+const music = createSongbookPlayer({api,toast});
 let musicAccount;
 function syncMusic(){
-  if(controlsOnly)return;
   const id=state.me?.id;
   if(id!==musicAccount){
     musicAccount=id;
     music.attachAccount(id);
   }
-  music.setBlocked(Boolean(watchView||songArtist?.inMatch()||(mode==='quiz'&&quiz?.active())));
+  if(!controlsOnly)music.setBlocked(Boolean(watchView||songArtist?.inMatch()||(mode==='quiz'&&quiz?.active())));
 }
 function fail(error) { toast(error.message || "Something went wrong. Try again."); }
 function modal(html, className = "") {
@@ -119,7 +118,7 @@ function header() {
   if(mode==='song-catalogue'&&closeConsole&&!canSeeRhythm) void openMode('overview');
   syncStreakCalendar();
   accountMenu.sync();
-  if(!controlsOnly)syncMusic();
+  syncMusic();
   for(const link of document.querySelectorAll('[data-host-page]'))link.hidden=!state.me?.is_admin;
 }
 function account() {

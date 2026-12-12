@@ -170,3 +170,8 @@ body:not(.amq-shell-host) {
   .shell-header::after { top: calc(100% - 7px); background-size: 216px 25.5px; height: 26px; }
   .hero, .pickem-ticket { background-size: auto 76%, auto; }
 }
+
+/* Host workspace shares the same cutoff as the player shells. */
+:root:has(.workspace .topbar.shell-header) { --tour-header:#0b1311ed; --rail:#0d1614; --border-strong:var(--winter-edge); }
+.workspace .topbar.shell-header { overflow:visible; }
+.workspace .stats-directory .page-heading,.workspace .studio-hero { background:var(--winter-sky); border-color:var(--winter-edge); }

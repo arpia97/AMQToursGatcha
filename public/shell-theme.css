@@ -272,7 +272,7 @@
 
 .tour-preferences :is(.panel-head,.actions,.player-list-current,.player-list-sections>div) { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .tour-preferences .panel { background:transparent!important; border:0; box-shadow:none!important; }
-.tour-preferences .panel-head { justify-content:space-between; padding-top:14px; margin:14px 0; border-top:1px solid var(--line); }
+.tour-preferences .panel-head { justify-content:space-between; margin:0 0 14px; }
 .tour-preferences .player-list-current .badge { padding:4px 9px; border:1px solid var(--line); border-radius:8px; font-size:12px; }
 .tour-preferences .player-list-sections legend { margin-bottom:6px; }
 .tour-preferences .player-list-hint { margin:0; }
@@ -287,7 +287,15 @@
 .tour-preferences .actions .primary { background:var(--mint); color:#14231c; }
 html:has(.tour-controls),body.tour-controls,.tour-controls .play-workspace,.tour-controls .shell-header { background:transparent!important; overflow:hidden; }
 .tour-controls .play-workspace { margin:0; padding:0; }
-.tour-controls > :not(.play-workspace,dialog,#toast),.tour-controls .play-workspace > :not(.shell-header),
+.tour-controls > :not(.play-workspace,dialog,#toast,.gacha-music-mini),.tour-controls .play-workspace > :not(.shell-header),
 .tour-controls .shell-header > :not(.play-header-actions),.tour-controls::before,.tour-controls::after,.tour-controls .shell-header::after,.tour-controls .shell-header::before { display:none!important; }
 .tour-controls .shell-header { border:0; backdrop-filter:none; overflow:visible; }
 .tour-controls .play-header-actions { margin-left:auto; }
+
+.tour-preferences .panel-head h2 { margin:0;font-size:18px; }
+.tour-preferences .panel-head .text-button { color:var(--mint);background:transparent;padding:4px 0; }
+.tour-preferences [data-own-list] > label { display:grid; gap:6px; }
+.tour-preferences [data-own-list] input[type=url] { min-width:0; width:100%; }
+.tour-preferences .player-list-sections > div { margin:6px 0; gap:12px; }
+.tour-preferences .actions button { font-weight:700; }
+.tour-settings-modal .preferences-content { min-width:0; }

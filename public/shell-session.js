@@ -41,8 +41,8 @@ export function mountShell(initial){
       if(returning&&mode==='controls'&&entry.window)entry.window.dispatchEvent(new entry.window.Event('amq-controls-refresh'));
     }
     frames.get('controls')?.resize?.();
-    const doc=frames.get(active)?.window?.document;
-    if(doc&&active!=='tour')player?.useDocument(doc);
+    const doc=frames.get(active==='tour'?'controls':active)?.window?.document;
+    if(doc)player?.useDocument(doc);
   }
   function load(mode,url){
     const frame=document.createElement('iframe');
@@ -116,6 +116,7 @@ export function mountShell(initial){
     const doc=child.document,strip=doc.querySelector('.play-header-actions');
     const menu=doc.querySelector('#account-menu'),popup=doc.querySelector('#inbox-pop'),modal=doc.querySelector('#modal');
     const queueBox=doc.querySelector('#play-current-queue');
+    let mini;
     const resize=entry.resize=()=>{
       if(active!=='tour')return;
       const tour=frames.get('tour')?.window?.document;
@@ -125,6 +126,15 @@ export function mountShell(initial){
       if(!boxes.length||busy){entry.frame.style.clipPath='inset(100%)';return;}
       const left=Math.min(...boxes.map(x=>x.left)),bottom=Math.max(...boxes.map(x=>x.bottom));
       entry.frame.style.clipPath=expanded?'none':`inset(0 0 calc(100% - ${bottom+4}px) ${Math.max(0,left-3)}px)`;
+      if(!mini){
+        mini=doc.querySelector('.gacha-music-mini');
+        if(mini)layout.observe(mini);
+      }
+      if(!expanded&&mini?.offsetWidth){
+        const box=mini.getBoundingClientRect(),x=Math.max(0,left-3);
+        // Two hit regions share the right edge, leaving the Tour workspace clickable.
+        entry.frame.style.clipPath=`polygon(${x}px 0,100% 0,100% 100%,${box.left-2}px 100%,${box.left-2}px ${box.top-2}px,100% ${box.top-2}px,100% ${bottom+4}px,${x}px ${bottom+4}px)`;
+      }
       if(tour){
         tour.body.classList.add('has-shared-controls');
         tour.body.style.setProperty('--control-width',Math.ceil(child.innerWidth-left)+'px');
@@ -135,6 +145,7 @@ export function mountShell(initial){
     for(const el of [menu,popup,modal,queueBox,doc.querySelector('.shell-queue-alert')])observer.observe(el,{attributes:true,attributeFilter:['hidden','open']});
     const layout=new child.ResizeObserver(resize);
     for(const el of [strip,...strip.children])layout.observe(el);
+    observer.observe(doc.body,{childList:true});
     child.addEventListener('resize',resize);
     queueBox.addEventListener('click',event=>{
       const action=event.target.closest('[data-action]')?.dataset.action;

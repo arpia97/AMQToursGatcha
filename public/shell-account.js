@@ -1,4 +1,4 @@
-import { settingsTabs } from "./settings-tabs.js";
+import { settingsTabs, preferencesHeader, preferencesLayout, mountPreferenceTabs } from "./settings-tabs.js";
 
 export function installAccountTabs(menu, site) {
   const play = site === "play";
@@ -62,10 +62,12 @@ export async function loadSettingsHere({modal,load,open,currentPlayer,player}) {
 // The Tour service owns list registration and host verification. Watched-game imports remain separate.
 export async function openTourSettings(modal,player,notify){
   if(!player)return;
-  modal('<div class="tour-preferences"><h2>Tour Settings</h2><div data-tour-mount>Loading…</div></div>');
+  const sections=[['lists','Player Lists','<div class="tour-preferences" data-tour-mount>Loading…</div>']];
+  modal(preferencesHeader('Tour Settings')+preferencesLayout('tour-settings',sections),'settings-modal preferences-modal tour-settings-modal');
+  mountPreferenceTabs(document.querySelector('#modal-body'),sections,'lists');
   const root=document.querySelector('[data-tour-mount]');
   try{
-    const {mountPlayerLists}=await import('/portal/player-lists-view.js?v=tour-settings');
+    const {mountPlayerLists}=await import('/portal/player-lists-view.js?v=script-hub');
     if(!root.isConnected||!document.querySelector('#modal').open)return;
     mountPlayerLists(root,{account:{id:player},settings:true,notify(message,error){
       notify(message,error);
