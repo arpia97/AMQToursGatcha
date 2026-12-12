@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Shared seasonal controls and Host Script integration
+
+Gacha and Play b22f2fd are on main and deployed on amqtours-gatcha version 57c2a126-2ea3-4616-9699-3825dc1d2cb8. The separate Tour checkout dd763f5 is deployed on amq-tours-host-production version 9d4ccc2e-2286-47c3-812a-5de52db4abf8. All three use the existing January 12, 2027 23:46 KST Christmas cutoff. No migrations.
+
+Gacha check, build and 850 tests passed. Tour build and 143 tests passed. Verified production guest navigation, public stall totals and host-only access checks. Browser checks with simulated accounts and deployed assets covered settings, list edits, the Tour mini player and switching between shells. Initial transient 404s cleared on recheck. Desktop bracket creation, report uploads, stats, rating jobs and Sheets retry handling were checked against isolated data. No production tour, rating or spreadsheet changes were used as tests. Desktop script changes are separate from this repository.
+
 ## Tour integration and shared settings
 
 Gacha and Play runtime d2ed43d and startup fix 74493c2 are on main and live at 100% on amqtours-gatcha version cef2c61f-ac02-41aa-b9c0-956eb57fab80. The separate Tour checkout commit 0829586 is deployed at 100% on amq-tours-host-production version 9d63b842-1750-433f-9920-2387ab3a8cbd. Its additive report table and indexes were applied to the Tour database. No proxy or game storage changes.
