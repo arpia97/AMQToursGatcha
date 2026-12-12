@@ -53,16 +53,18 @@ const lobbyFormats = {
   'ngmc-ranked': 'lobby-ngmc', 'song-artist': 'lobby-ffa', [ONE_TEAM_MODE]: 'lobby-team', variety: POTATO_LOBBY,
 };
 
+const skipReveal=(settings={},disabled=false)=>`<label style="display:flex;align-items:center;gap:.5rem"><input type="checkbox" style="width:auto" id="sa-skip-reveal" name="skipReveal" ${settings.skipReveal?'checked':''} ${disabled?'disabled':''}>Skip answer reveal wait</label>`;
 export function lobbyCreateFields(mode,pool='random'){
   const duel=mode===DUEL_FORMAT, songArtist=mode==='song-artist'||mode===ONE_TEAM_MODE;
   return (mode==='variety'?potatoFormatPicker(POTATO_LOBBY):'')+poolPicker(pool)+
     (duel||songArtist?'<label>Songs<input name="songs" type="number" min="1" max="100" placeholder="20"></label>'+
       '<label>Guess Time (Seconds)<input name="seconds" type="number" min="1" placeholder="Unlimited" value="'+(duel?duelRules.guessSeconds:30)+'"></label>':'')+
-    (songArtist?guessFieldPicker():'');
+    (songArtist?guessFieldPicker():'')+skipReveal();
 }
 export function lobbyCreateMessage(form,mode){
   const values=new FormData(form);
   const payload={type:'lobby-create',format:values.get('format')||lobbyFormats[mode],pool:values.get('pool'),password:values.get('password')};
+  if(values.has("skipReveal"))payload.skipReveal=true;
   if(form.elements.songs){
     payload.songs=Number(values.get('songs')||20);
     payload.seconds=Number(values.get('seconds'));
@@ -102,7 +104,7 @@ function lobbySettings(lobby, settings, host, draft, esc) {
     '</dd></div><div><dt>Songs</dt><dd>Up to '+oneTeamRules.songs+'</dd></div><div><dt>Guess Time</dt><dd>'+oneTeamRules.guessSeconds+
     ' seconds</dd></div><div><dt>Lives</dt><dd>'+oneTeamRules.lives+'</dd></div></dl>';
   const pool=poolPicker(settings.pool,!host,'sa-lobby-pool');
-  const save=host?'<button class="button secondary" data-lobby-action="settings" '+(draft?'':'disabled')+'>Save Settings</button>':'';
+  const save=skipReveal(settings,!host)+(host?'<button class="button secondary" data-lobby-action="settings" '+(draft?'':'disabled')+'>Save Settings</button>':'');
   if (isPotato(lobby.format)) return potatoFormatPicker(settings.format,!host)+pool+
     '<dl class="room-rules"><div><dt>Songs</dt><dd>100</dd></div><div><dt>Guess time</dt><dd>20 seconds</dd></div><div><dt>Team lives</dt><dd>5</dd></div></dl>'+save;
   if (lobby.format === ARENA_LOBBY_FORMAT) {

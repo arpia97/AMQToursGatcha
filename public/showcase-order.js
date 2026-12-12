@@ -29,7 +29,7 @@ export function createShowcaseEditor(helpers, { mode = "showcase" } = {}) {
       );
     });
   }
-  const pages = () =>
+  const pages = () => mode === "showcase" ? 1 :
     Math.max(1, Math.ceil(visibleOrder().length / CARD_ORDER_PAGE_SIZE));
   function open(profile, player, initialPage = 1) {
     if (!player || profile?.id !== player)
@@ -67,7 +67,7 @@ export function createShowcaseEditor(helpers, { mode = "showcase" } = {}) {
     order.splice(index, 1);
     order.splice(position, 0, card);
     sort = "custom";
-    if (follow) {
+    if (follow && mode !== "showcase") {
       const visIdx = visibleOrder().indexOf(card);
       page =
         Math.floor((visIdx >= 0 ? visIdx : position) / CARD_ORDER_PAGE_SIZE) +
@@ -213,7 +213,7 @@ export function createShowcaseEditor(helpers, { mode = "showcase" } = {}) {
           title +
           '">' +
           visible
-            .slice(offset, offset + CARD_ORDER_PAGE_SIZE)
+            .slice(offset, mode === "showcase" ? undefined : offset + CARD_ORDER_PAGE_SIZE)
             .map((id) => {
               const item = items.get(id) || {},
                 card = cardBy(item.card || id),

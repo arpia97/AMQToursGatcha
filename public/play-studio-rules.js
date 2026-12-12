@@ -54,5 +54,5 @@ export function studioMix(s){return s.pool==='Random'?[0,0,s.songs]:s.pool==='Wa
 export function studioLobbySettings(s){
   const error=validateStudio(s);
   if(error)throw Object.assign(Error(error),{status:400});
-  return {format:'lobby-ffa',studio:s,songs:s.songs,seconds:s.guess+s.extra,pool:s.pool.toLowerCase(),guessFields:s.scoring==='Song/Artist'?s.guessFields:['anime']};
+  return {format:'lobby-ffa',...(s.skipReveal===true?{skipReveal:true}:{}),studio:s,songs:s.songs,seconds:s.guess+s.extra,pool:s.pool.toLowerCase(),guessFields:s.scoring==='Song/Artist'?s.guessFields:['anime']};
 }

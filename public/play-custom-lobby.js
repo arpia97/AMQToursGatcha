@@ -1,3 +1,4 @@
+import {setupPresets} from './setup-presets.js';
 import {mountOverviewRooms} from './play-overview-rooms.js';
 import {lobbyCreateFields,lobbyCreateMessage,readGuessFields} from './play-lobby-ui.js?v=custom-lobby';
 import {playPage} from './play-navigation.js';
@@ -29,7 +30,7 @@ export function mountCustomLobby(root,{create,user,onBrowse,onCreate,submit,load
     '<div class="custom-builder-tabs"><button class="button mint" data-studio>Custom settings</button><button class="button secondary" data-presets>Existing modes</button></div><div data-studio-root></div><form hidden class="custom-lobby-form"><fieldset class="custom-panel custom-modes"><legend>Game mode</legend><div class="custom-mode-grid">'+
     modes.map(([id,name,detail],i)=>'<label class="custom-mode"><input type="radio" name="mode" value="'+id+'" '+(i===0?'checked':'')+'>'+
       '<svg aria-hidden="true" class="play-icon" viewBox="0 0 24 24"><path d="'+playPage(id).icon+'"/></svg><span><strong>'+name+'</strong><small>'+detail+'</small></span></label>').join('')+
-    '</div></fieldset><section class="custom-panel custom-settings"><h2>Lobby settings</h2><div class="custom-options"></div>'+
+    '</div></fieldset><section class="custom-panel custom-settings"><h2>Lobby settings</h2><div data-setup-presets></div><div class="custom-options"></div>'+
     '<label>Password (optional)<input name="password" type="password" maxlength="128" autocomplete="new-password"></label>'+
     '<button type="submit" class="button mint">Create lobby</button></section></form></section>';
   const form=root.querySelector('form'), options=form.querySelector('.custom-options');
@@ -41,6 +42,19 @@ export function mountCustomLobby(root,{create,user,onBrowse,onCreate,submit,load
   root.querySelector('[data-presets]').onclick=()=>selectStudio(false);
   const update=()=>{options.innerHTML=lobbyCreateFields(form.elements.mode.value,form.elements.pool?.value);};
   update();
+  const fields=()=>[...options.querySelectorAll('[name]:not([type=password])')];
+  setupPresets(form.querySelector('[data-setup-presets]'),user,'lobby',()=>({
+    mode:form.elements.mode.value,
+    controls:fields().map(n=>[n.name,n.value,n.checked])
+  }),preset=>{
+    form.elements.mode.value=preset.mode;update();
+    for(const n of fields()){
+      const toggle=['checkbox','radio'].includes(n.type);
+      const row=preset.controls.find(([key,value])=>key===n.name&&(!toggle||value===n.value));
+      if(row){if(toggle)n.checked=row[2];else n.value=row[1];}
+    }
+    if(form.querySelector('[name=guessFields]'))readGuessFields(form,true);
+  });
   root.querySelector('[data-browse]').addEventListener('click',onBrowse,{signal});
   form.addEventListener('change',event=>{
     if(event.target.name==='mode')update();

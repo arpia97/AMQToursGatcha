@@ -538,15 +538,20 @@ song-length {font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--mu
 .song-auction-grid .song-market-track {flex:none;grid-template-columns:3.85rem minmax(0,1fr);align-items:start;gap:.65rem}
 .song-auction-grid .song-market-cover {height:6.1rem}
 .song-auction-grid .song-market-info {align-content:start;gap:.1rem;line-height:1.2}
-.song-auction-footer {flex:1;display:grid;align-content:space-between;gap:.5rem;border-top:1px solid var(--border);padding:.55rem .75rem .65rem;background:#ffffff03}
-.song-auction-meta {display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-width:0}
+.song-auction-footer {display:grid;gap:.35rem;border-top:1px solid var(--border);padding:.6rem .75rem;background:#ffffff03}
+.song-auction-meta,.song-auction-leader {display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-width:0}
+.song-auction-leader {font-size:.8rem;color:var(--muted)}
+.song-auction-leader span {flex:none}
+.song-auction-leader strong,.song-auction-meta .song-market-seller {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.song-auction-leader strong {color:var(--text)}
 .song-auction-time {flex:none;padding:.15rem .35rem;border-radius:.3rem;background:#ffffff08;color:var(--muted);font-size:.75rem;font-variant-numeric:tabular-nums}
-.song-auction-deal {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:.5rem}
-.song-auction-prices,.song-auction-actions {display:flex;flex-wrap:wrap;align-items:center}
-.song-auction-prices {min-width:0;margin:0;gap:.35rem .85rem}
+.song-auction-deal {display:grid;grid-template-columns:minmax(0,1fr);gap:.55rem}
+.song-auction-prices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;margin:0;gap:.4rem}
+.song-auction-prices div+div {text-align:right}
 .song-auction-prices dt,.song-auction-prices small {color:var(--muted);font-size:.75rem}
 .song-auction-prices dd {margin:.12rem 0 0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.song-auction-actions {justify-content:flex-end;gap:.4rem;margin-inline-start:auto}
+.song-auction-actions {display:flex;justify-content:flex-end;gap:.4rem}
+.song-auction-actions .button {flex:1;min-width:0}
 .song-auction-actions .button {min-height:2.2rem;padding:.35rem .75rem;white-space:nowrap}
 .song-market-pages {display:flex;flex-flow:row wrap;align-items:center;justify-content:center;gap:.5rem;width:100%;height:auto;margin:1rem 0;padding-top:.75rem;border-top:1px solid var(--border)}
 .song-market-pages>span {flex:0 0 100%;text-align:center;color:var(--muted);font-size:.8rem}

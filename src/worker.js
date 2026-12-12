@@ -56,7 +56,15 @@ import {officialActorName} from './official-reference-store.js';
 import {syncQuizLibraryAnswers} from './quiz-library-sync.js';
 export {QuizLibrary} from './quiz-library-actor.js';
 import { durableRead, retryDurableOperation, storageUnavailableResponse } from "./durable-recovery.js";
-import { DurableObject } from "cloudflare:workers";
+import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
+import { settleTourStaff } from './tour-staff.js';
+
+// RPC only. No public request route or client-supplied awards.
+export class TourStaff extends WorkerEntrypoint {
+  async settle(plan){
+    return this.env.GAME.getByName("amqtours-economy-v1").settleTourStaff(plan);
+  }
+}
 import { Engine, fail, text, integer } from "./engine.js";
 import { registrationAllowed } from "./registration.js";
 import { inspectEconomyRepair, applyEconomyRepair } from "./economy-repair.js";
@@ -402,6 +410,7 @@ export class Game extends DurableObject {
       }
     });
   }
+  settleTourStaff(plan) { return settleTourStaff(this.engine,plan); }
   async fetch(request) {
     try {
       return await this.handle(request);

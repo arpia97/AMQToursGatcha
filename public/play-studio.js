@@ -15,7 +15,7 @@ const seasonNames=['Winter','Spring','Summer','Fall'];
 const koreaNow=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Seoul'}));
 const currentSeason=koreaNow.getFullYear()*4+Math.floor(koreaNow.getMonth()/3);
 function seasonName(n){return seasonNames[n%4]+' '+Math.floor(n/4)}
-function fresh(){return {name:'Custom Lobby',format:'Free-for-all',teamSize:2,players:8,songs:20,watchMethod:'Random',cutoff:2,randomSample:true,pool:'Random',unit:'Ratio',mix:[50,25,25],scoring:'Count',guessFields:[...songArtist.songArtistFields],lives:5,guess:20,extra:0,sample:25,speedMode:'Fixed',speed:1,minSpeed:0.8,maxSpeed:1.2,types:types.slice(),categories:Object.fromEntries(types.map(t=>[t,catNames.slice()])),difficultyFrom:0,difficultyTo:100,popFrom:0,popTo:100,dupes:false,rebroadcast:false,dubs:false,from:1924*4,to:currentSeason,animeTypes:animeTypes.slice(),top:'',scoreFrom:0,scoreTo:10,genres:[],tags:[],genreLogic:'OR',tagLogic:'OR'};}
+function fresh(){return {name:'Custom Lobby',format:'Free-for-all',teamSize:2,players:8,songs:20,watchMethod:'Random',cutoff:2,skipReveal:false,randomSample:true,pool:'Random',unit:'Ratio',mix:[50,25,25],scoring:'Count',guessFields:[...songArtist.songArtistFields],lives:5,guess:20,extra:0,sample:25,speedMode:'Fixed',speed:1,minSpeed:0.8,maxSpeed:1.2,types:types.slice(),categories:Object.fromEntries(types.map(t=>[t,catNames.slice()])),difficultyFrom:0,difficultyTo:100,popFrom:0,popTo:100,dupes:false,rebroadcast:false,dubs:false,from:1924*4,to:currentSeason,animeTypes:animeTypes.slice(),top:'',scoreFrom:0,scoreTo:10,genres:[],tags:[],genreLogic:'OR',tagLogic:'OR'};}
 let s={...fresh(),name:'Custom Lobby',...initial},tab=0;
 const selectedRoom=!!initial;
 let draftPassword='',clearPassword=false;
@@ -90,7 +90,7 @@ function rules(){
 function timing(){
  const windowFields=input('guess','Guess time',1,'','sec')+input('extra','Extra guess time',0,'','sec');
  const rates=s.speedMode==='Fixed'?input('speed','Playback rate',0.01,'','×','any'):input('minSpeed','Minimum rate',0.01,'','×','any')+input('maxSpeed','Maximum rate',0.01,'','×','any');
- return '<div class="settingsgrid audiogrid">'+section('Answer window','<div class="shortfields">'+windowFields+'</div><p class="info">Audio stops during extra guess time.</p>')+
+ return '<div class="settingsgrid audiogrid">'+section('Answer window','<div class="shortfields">'+windowFields+'</div><p class="info">Audio stops during extra guess time.</p>'+toggle('skipReveal','Skip answer reveal wait'))+
  section('Playback speed',seg('speedMode',['Fixed','Random'],true)+'<div class="shortfields under">'+rates+'</div>')+
  section('Sample point',toggle('randomSample','Random sample point')+(s.randomSample?'':'<div class="sampleline">'+input('sample','Start position',0,100,'%')+'<input id="sample-slider" aria-label="Sample point slider" type="range" min="0" max="100" value="'+s.sample+'"></div>'))+'</div>';
 }

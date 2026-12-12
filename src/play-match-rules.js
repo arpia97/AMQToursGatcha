@@ -118,7 +118,7 @@ export function gradeRound(state,now,catalog) {
   else for(let i=0;i<teamHits.length;i++)state.teams[i]=Math.round((state.teams[i]+points[i])*100)/100;
   if(state.arena)recordArenaSong(state.arena,state.index,teamHits.map(h=>h.size),state.players);
   state.history.push({index:state.index,anime:song.anime,animeTitles:song.animeTitles,song:song.title,songType:song.songType,artist:song.artist,artistMembers:song.artistMembers||[song.artist],results,points,...(state.potatoes?{holders:state.potatoes.map(t=>t.holder)}:{}),...(survival||state.potatoes||studio?.scoring==='Lives'?{lives:[...state.teams]}:{})});
-  state.phase='reveal';state.until=now+PLAY_REVEAL_MS;
+  state.phase='reveal';state.until=now+(state.lobby?.skipReveal===true?0:PLAY_REVEAL_MS);
 }
 export function advanceMatch(state,now=Date.now(),catalog) {
   if(['finished','cancelled'].includes(state.phase))return;

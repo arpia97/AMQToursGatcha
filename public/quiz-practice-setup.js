@@ -1,8 +1,9 @@
+import {setupPresets} from './setup-presets.js';
 import {practiceDefaults,selectedPool,filterPracticeSongs} from './quiz-practice-rules.js';
 
 const groups={singers:'Singers',composers:'Composers',franchise:'Franchise',year:'Year','song-type':'Song Type',event:'Event'};
 const pageSize=40;
-export function openPracticeSetup({escape:e,directory,fetchPool,initial,defaults,start,onClose}){
+export function openPracticeSetup({user,escape:e,directory,fetchPool,initial,defaults,start,onClose}){
   const dialog=document.createElement('dialog');
   dialog.className='practice-dialog';
   const settings={...practiceDefaults,...defaults},sources=new Map(),pending=new Map(),excluded=new Set();
@@ -11,7 +12,7 @@ export function openPracticeSetup({escape:e,directory,fetchPool,initial,defaults
   const field=(name,label,min,max,value)=>`<label>${label}<input type="number" data-setting="${name}" min="${min}" max="${max}" value="${value}" required></label>`;
   const toggle=(key,label,hint='')=>`<label class="practice-toggle" title="${e(hint||label)}"><input type="checkbox" data-setting="${key}" ${settings[key]?'checked':''}><span>${label}</span>${key==='competitive'?'<small>Play offline after download</small>':''}</label>`;
   dialog.innerHTML=`<header class="practice-heading"><div><h2 id="practice-title">Quiz Practice</h2><p>Build a song pool and choose how to practice.</p></div><button type="button" data-close aria-label="Close practice settings"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8m0-8-8 8"/></svg></button></header>
-    <div class="practice-columns"><main><section class="practice-settings"><h3>Session settings</h3>
+    <div class="practice-columns"><main><section class="practice-settings"><h3>Session settings</h3><div data-setup-presets></div>
     <div class="practice-fields">${field('count','Total songs',1,99999,settings.count)}${field('seconds','Guess time (s)',1,120,settings.seconds)}
     <label>Sample point<select data-setting="sample"><option value="random">Random</option><option value="fixed">Set time</option></select></label>
     <span data-start-field hidden>${field('start','Start at (s)',0,86400,settings.start)}</span></div>
@@ -113,6 +114,38 @@ export function openPracticeSetup({escape:e,directory,fetchPool,initial,defaults
   };
   dialog.addEventListener('close',()=>{closed=true;for(const c of pending.values())c.abort();dialog.remove();onClose();},{once:true});
   if(!initial && globalThis.matchMedia('(max-width:740px)').matches)el('[data-library-toggle]').click();
+  function ready(){
+    if(!libraryReady||pending.size)throw Error('Wait for the quizzes to load.');
+  }
+  setupPresets(el('[data-setup-presets]'),user,'practice',()=>{
+    ready();
+    return {settings,quizzes:[...sources.keys()],songs:rows.filter(s=>!excluded.has(s.id)).map(s=>s.id)};
+  },async preset=>{
+    ready();
+    const controller=new AbortController(),loaded=new Map();
+    pending.set('preset',controller);
+    const columns=el('.practice-columns');
+    columns.inert=true;
+    try{
+      for(const id of preset.quizzes){
+        const q=quizzes.find(q=>q.id===id);
+        if(!q)throw Error('A saved quiz is no longer available.');
+        loaded.set(id,sources.get(id)??await fetchPool(q,controller.signal));
+      }
+      if(closed)return;
+      sources.clear();for(const [id,songs] of loaded)sources.set(id,songs);
+      for(const n of dialog.querySelectorAll('[data-setting]')){
+        const k=n.dataset.setting;
+        if(!(k in preset.settings))continue;
+        settings[k]=preset.settings[k];
+        if(n.type==='checkbox')n.checked=settings[k];else n.value=settings[k];
+      }
+      const selected=new Set(preset.songs);
+      page=0;excluded.clear();
+      for(const song of selectedPool(sources))if(!selected.has(song.id))excluded.add(song.id);
+      message('');
+    }finally{pending.delete('preset');columns.inert=false;if(!closed){rebuild();library();}}
+  });
   library();renderRows();dialog.showModal();void populate();
   return dialog;
 }

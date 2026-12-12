@@ -128,7 +128,7 @@ test("editor escapes card names, labels keyboard controls and enables saving onl
   );
 });
 
-test("Inline Showcase and Wishlist editors preserve all pages, support drops/global positions, and cancel without changing saved data", () => {
+test("Showcase stays on one page and Wishlist keeps pagination, support drops/global positions, and cancel without changing saved data", () => {
   const all = Array.from({ length: 30 }, (_, i) => ({
     id: "w" + i,
     name: "Card " + i,
@@ -159,14 +159,15 @@ test("Inline Showcase and Wishlist editors preserve all pages, support drops/glo
           .render()
           .match(new RegExp("data-" + mode + "-sort-card=", "g")) || []
       ).length,
-      24,
+      mode==="showcase"?30:24,
     );
     assert.doesNotMatch(editor.render(), /modal|dialog/);
-    assert.match(editor.render(), new RegExp('data-action="' + mode + '-page"'));
+    if(mode==="showcase") assert.doesNotMatch(editor.render(),/showcase-page/);
+    else assert.match(editor.render(), new RegExp('data-action="' + mode + '-page"'));
     editor.drop("w0", "w2", true);
     assert.deepEqual(editor.cards().slice(0, 3), ["w1", "w2", "w0"]);
     editor.move("w0", 29, true);
-    assert.equal(editor.currentPage(), 2);
+    assert.equal(editor.currentPage(), mode==="showcase"?1:2);
     assert.equal(editor.cards()[29], "w0");
     assert.equal(
       (
@@ -174,7 +175,7 @@ test("Inline Showcase and Wishlist editors preserve all pages, support drops/glo
           .render()
           .match(new RegExp("data-" + mode + "-sort-card=", "g")) || []
       ).length,
-      6,
+      mode==="showcase"?30:6,
     );
     editor.drop("w0", "w24");
     assert.equal(editor.cards()[23], "w0");
@@ -182,7 +183,7 @@ test("Inline Showcase and Wishlist editors preserve all pages, support drops/glo
     assert.deepEqual(editor.payload("p").expectedCards, saved.wishlist);
     assert.throws(() => editor.payload("q"), /same account/);
     editor.setPage(999);
-    assert.equal(editor.currentPage(), 2);
+    assert.equal(editor.currentPage(), mode==="showcase"?1:2);
     editor.close();
     assert.equal(editor.activeFor("p"), false);
     assert.deepEqual(profile, saved);

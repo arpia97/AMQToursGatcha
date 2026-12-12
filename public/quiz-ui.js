@@ -446,7 +446,7 @@ export function createQuizUI({
   function openPractice(){
     if(practiceDialog?.open||preparing||working||!getState().me)return;
     const initial=selected||(category==='event'&&eventQuiz.current()?'event:'+eventQuiz.current():null);
-    practiceDialog=openPracticeSetup({escape:e,directory:practiceDirectory,fetchPool:practiceSongs,initial,
+    practiceDialog=openPracticeSetup({user:getState().me.id,escape:e,directory:practiceDirectory,fetchPool:practiceSongs,initial,
       defaults:{competitive,suddenDeath},onClose:()=>{practiceDialog=null;},
       start:(songs,settings)=>{
         stop();

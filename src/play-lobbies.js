@@ -21,7 +21,7 @@ export function lobbySettings(data){
   }
   const pool=data.pool??'random';
   if(!['random','watched'].includes(pool))fail('Choose Random or Watched.');
-  const selection=pool==='watched'?{pool}:{};
+  const selection={...(pool==='watched'?{pool}:{}),...(data.skipReveal===true?{skipReveal:true}:{})};
   if(format===ARENA_LOBBY_FORMAT)fail('2v2 Arena has been retired.',410);
   if(format==='lobby-ngmc')return {format,songs:35,seconds:20,...selection};
   if ([POTATO_LOBBY,POTATO_COOP_LOBBY].includes(format)) return {format,songs:potatoRules.songs,seconds:potatoRules.seconds,...selection};

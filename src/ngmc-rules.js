@@ -52,5 +52,5 @@ export function finishNgmcCount(state,now) {
     for(const p of state.players.filter(p=>p.team===team))p.guesses=p.initialGuesses;
     row.reset.push(team);
   }
-  row.lives=[...state.teams];state.phase='reveal';state.until=now+PLAY_REVEAL_MS;
+  row.lives=[...state.teams];state.phase='reveal';state.until=now+(state.lobby?.skipReveal===true?0:PLAY_REVEAL_MS);
 }

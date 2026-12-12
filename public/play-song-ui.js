@@ -734,7 +734,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
   function sharedHTML(){if(match.potatoes)return potatoTurn(match,esc,Date.now()+offset);if(arena())return '';if(usesTeamBallot(match))return ballotHTML(match,esc);if(ranked())return match.phase==='loading'?'':ngmcControls(match,esc);if(match.lobby||teamFields()||soloVersus(match.format))return '';const me=player();return '<section class="sa-shared"><h3>Team Answers</h3><div class="sa-shared-head"><span>Player</span>'+fields.map(f=>'<span>'+labels[f]+'</span>').join('')+'</div>'+match.players.filter(p=>p.team===me.team).map(p=>'<div class="sa-shared-row"><strong>'+esc(p.name)+'</strong>'+fields.map(f=>'<span>'+esc(p.answers?.[f]||'—')+'</span>').join('')+'</div>').join('')+'</section>';}
   function customSettings(){
     const choices=root.querySelector('.room-guess-types');
-    return {...(choices?{guessFields:readGuessFields(choices)}:{}),pool:root.querySelector('#sa-lobby-pool')?.value||'random',format:root.querySelector('#sa-lobby-format')?.value||queueStatus.format||'lobby-team',
+    return {skipReveal:!!root.querySelector('#sa-skip-reveal')?.checked,...(choices?{guessFields:readGuessFields(choices)}:{}),pool:root.querySelector('#sa-lobby-pool')?.value||'random',format:root.querySelector('#sa-lobby-format')?.value||queueStatus.format||'lobby-team',
       songs:Number(root.querySelector('#sa-lobby-songs')?.value||(duel()?duelRules.songs:20)),
       seconds:Number(root.querySelector('#sa-lobby-time')?.value??(duel()?duelRules.guessSeconds:30))};
   }
@@ -1116,7 +1116,7 @@ export function createSongArtistUI({root,apiBase,getPlayer,escape:esc,animeTitle
     raf=setTimeout(tick,100);
   }
   root.addEventListener('input',event=>{
-    if(event.target.name==='guessFields'||['sa-lobby-pool','sa-lobby-format','sa-lobby-songs','sa-lobby-time'].includes(event.target.id)){
+    if(event.target.name==='guessFields'||['sa-skip-reveal','sa-lobby-pool','sa-lobby-format','sa-lobby-songs','sa-lobby-time'].includes(event.target.id)){
       if(event.target.name==='guessFields')readGuessFields(root,true);
       lobbyDraft={...customSettings(),songs:root.querySelector('#sa-lobby-songs')?.value??35};
       root.querySelector('[data-lobby-action=settings]').disabled=false;
