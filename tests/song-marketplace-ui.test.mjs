@@ -40,6 +40,29 @@ test('marketplace renders older listing responses and preserves navigation until
   assert.deepEqual(pages,['1','2','1','2']);
 });
 
+test('rapid page choices use the displayed pager and ignore superseded responses',async()=>{
+  const results={addEventListener(){},setAttribute(){},removeAttribute(){}}, toolbar=new EventTarget();
+  const root=Object.assign(new EventTarget(),{dataset:{songPanel:'market'},isConnected:true,querySelector:s=>s.includes('toolbar')?toolbar:results});
+  const requests=[];
+  mountSongMarketplace(root,{me:'rapid',escape:String,api:(path,body,key,{signal})=>new Promise(resolve=>{
+    requests.push({page:Number(new URLSearchParams(path.split('?')[1]).get('page')),signal,resolve});
+  })});
+  const finish=async index=>{
+    const {page,resolve}=requests[index];
+    resolve({page,total:60,maxPage:3,rows:[{listing:page,title:'Song '+page,artist:'Artist',anime:[],price:200,owners:2,wishes:3}]});
+    await new Promise(done=>setImmediate(done));
+  };
+  await finish(0);
+  for(const n of [1,2])root.onclick({target:{closest:()=>({dataset:{marketStep:String(n)}})}});
+  assert.deepEqual(requests.map(r=>r.page),[1,2,3]);
+  assert.equal(requests[1].signal.aborted,true);
+  await finish(2);
+  await finish(1);
+  assert.match(results.innerHTML,/Song 3/);
+  assert.match(results.innerHTML,/Collection \(2\/3\)/);
+  assert.doesNotMatch(results.innerHTML,/Song 2/);
+});
+
 test('an idle refresh keeps the search and page in owned songs and auction panels',async()=>{
   for(const section of ['sell','collection','favorites','wishlist','user']){
     const input={value:'Theme'},results=new EventTarget();

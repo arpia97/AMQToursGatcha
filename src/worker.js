@@ -49,8 +49,7 @@ import {quizLibraryRequest, quizLibraryResponse} from './quiz-library-actor.js';
 import {OFFICIAL_AMQ_POOL} from './official-song-coverage.js';
 import {backfillAnimeTitles,collectionRecordings,decorateProgress,settleAnimeTitles} from './anime-completion.js';
 import {loadGallery,galleryView,changePortrait,indexGallery,nextGallery} from './card-gallery.js';
-import {songListingPage} from './song-market.js';
-import {fillSongMetrics,songbookRequest,profileSongPage} from './songbook.js';
+import {songMarketPage,fillSongMetrics,songbookRequest,profileSongPage} from './songbook.js';
 import {mineView,changeMine} from './credit-mine.js';
 import {musicRead,musicAction,featuredPlaylist} from './music.js';
 import {officialActorName} from './official-reference-store.js';
@@ -2207,7 +2206,7 @@ export class Game extends DurableObject {
     }
     if(path==='song-market'&&!post){
       this.bursts.take('read:'+session.player,60,5);
-      return json(songListingPage(e,session.player,url.searchParams.get('section'),Number(url.searchParams.get('page')||1),url.searchParams));
+      return json(songMarketPage(e,session.player,url.searchParams));
     }
     if(path==='music'){
       this.bursts.take('music:'+session.player,60,5);
@@ -2301,7 +2300,7 @@ export class Game extends DurableObject {
     );
     await this.scheduleAlarm(
       this.maintainMarket(
-        [
+        !result?.songPurchase && [
           "bid",
           "buyout",
           "list-card",

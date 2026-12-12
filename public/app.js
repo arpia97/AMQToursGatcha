@@ -1,5 +1,5 @@
 import {shellParent} from "./shell-session.js";
-import {installSharedWallet} from "./shared-wallet.js";
+import {installSharedWallet,latestWallet} from "./shared-wallet.js";
 import {openGachaSettings} from "./gacha-settings.js";
 import {openPlaySettings} from "./play-settings.js";
 import {installAccountTabs, loadSettingsHere, consumeAccountDestination, historyChoices} from "./shell-account.js";
@@ -11,7 +11,7 @@ import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
 import {createFeaturedPlayer,featuredSongPanel} from './featured-song.js?v=song-length';
 import {createSongbookUI,songPackTile,songProgress} from './songbook-ui.js?v=song-length';
-import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=listings-sort';
+import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-category.js?v=song-market-fast';
 import {mountCreditMine} from './credit-mine-ui.js?v=yield-sort';
 import {createMusicUI} from './music-ui.js?v=shared-shell';
 import {installSongPreviews} from './song-tiles.js?v=song-length';
@@ -2417,7 +2417,12 @@ async function execute(path, b, after, form = null) {
     pendingMutations.delete(signature);
     try {
       const alchemyNext = applyAlchemyPatch(state, result);
-      if (alchemyNext) {
+      if (path === 'buy-listing' && result.songPurchase && result.songPurchase.id === state.me?.id) {
+        // A replayed receipt can predate another purchase or a credit in Play.
+        Object.assign(state.me, latestWallet(state.me, result.songPurchase));
+        syncWallet();
+        sharedRefreshNeeded = true;
+      } else if (alchemyNext) {
         state = alchemyNext;
         alchemyUI.update(result.alchemyState);
         rememberCards(result.alchemyState.cards);
@@ -2457,6 +2462,8 @@ async function execute(path, b, after, form = null) {
     return result;
   } catch (err) {
     if (err.status && err.status < 500) pendingMutations.delete(signature);
+    if (path === 'buy-listing' && err.status === 409 && form?.matches('[data-song-transaction]'))
+      document.querySelector('#main [data-song-panel="market"]')?.dispatchEvent(new Event('refresh-song-page'));
     if (
       (path.startsWith("mahjong-") ||
         path.startsWith("gem-") ||

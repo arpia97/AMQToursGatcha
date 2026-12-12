@@ -131,6 +131,7 @@ export class Economy {
     this.notices = new PlayerNotices(e);
     this.trades = new Trades(e);
     for (const sql of [
+      "CREATE INDEX IF NOT EXISTS open_song_dates ON market_listings(status,kind,created DESC,id DESC) WHERE kind='song' AND status='open'",
       "CREATE INDEX IF NOT EXISTS listings_card_open ON market_listings(card,seller) WHERE status='open'",
       "CREATE INDEX IF NOT EXISTS auction_seller_open_cards ON auctions(seller,card) WHERE paid=0 AND seller IS NOT NULL",
       "CREATE INDEX IF NOT EXISTS auction_card_seller ON auctions(card,seller) WHERE seller IS NOT NULL AND paid=0",
@@ -1018,10 +1019,15 @@ export class Economy {
         now,
         l.id,
       );
+      if (l.kind === "song") {
+        const {id,balance,earned,wallet_revision} = e.player(player);
+        return {message:"Song purchased.", cards:[], level:l.level,
+          songPurchase:{id,balance,earned,wallet_revision}};
+      }
       pruneFavorite(e,l.seller,l.card);
       return {
-        message: l.kind==="song"?"Song purchased.":"Card purchased and added to your collection.",
-        cards: l.kind==="song"?[]:[e.catalogStore.card(l.card)],
+        message: "Card purchased and added to your collection.",
+        cards: [e.catalogStore.card(l.card)],
         level: l.level,
       };
     }

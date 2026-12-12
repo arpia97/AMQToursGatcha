@@ -1,7 +1,7 @@
 import animeIdentities from './song-anime-labels.json' with {type:'json'};
 import {songAnimeNames,sharedRecordingId,equivalentAliases,sharedSongPlayback} from './songbook-identities.js';
 import {audioFilename} from './play-watched-selection.js';
-import {installSongMarket,marketSongAliases,sellSong,sellSongBatch,songBatchCandidates,SONG_BATCH_LIMIT} from './song-market.js';
+import {installSongMarket,songListingPage,marketSongAliases,sellSong,sellSongBatch,songBatchCandidates,SONG_BATCH_LIMIT} from './song-market.js';
 import {noteSongs} from './anime-completion.js';
 import {fail,integer,text} from './engine.js';
 import {SONG_PACK_PRICE,SONG_PACK_SIZE,DUPLICATE_NOTES,SONG_EXCHANGE_COST} from '../public/song-pack-rules.js';
@@ -173,14 +173,19 @@ function collectionCounts(e,songs){
 function collectionCountsForKeys(e,player,raw){
   const keys=[...new Set(text(raw,1200).split(','))];
   if(keys.length>50||keys.some(key=>!/^[ol][1-9]\d{0,7}$/.test(key)))fail('Choose up to 50 songs.');
+  return collectionCountsByKey(e,player,keys);
+}
+
+function collectionCountsByKey(e,player,keys){
+  // Probe the requested IDs first instead of scanning all listings or owned aliases.
   const records=e.all(`WITH requested AS (
     SELECT value AS key,substr(value,1,1) AS kind,CAST(substr(value,2) AS INTEGER) AS id FROM json_each(?)
   )
     SELECT r.key,a.alias FROM requested r
-    JOIN songbook_alias a ON r.kind='o' AND a.player=? AND a.owned=r.id
+    CROSS JOIN songbook_alias a ON r.kind='o' AND a.player=? AND a.owned=r.id
     UNION ALL
     SELECT r.key,a.alias FROM requested r
-    JOIN market_listings m ON r.kind='l' AND m.id=r.id AND m.kind='song' AND m.status='open'
+    CROSS JOIN market_listings m ON r.kind='l' AND m.id=r.id AND m.kind='song' AND m.status='open'
     JOIN song_listed l ON l.token=m.card AND l.seller=m.seller
     JOIN songbook_alias a ON a.player=l.seller AND a.owned=l.owned`,JSON.stringify(keys),player);
   const groups=new Map();
@@ -190,6 +195,19 @@ function collectionCountsForKeys(e,player,raw){
   }
   const counts=collectionCounts(e,[...groups.values()].map(aliases=>({aliases:equivalentAliases(aliases)})));
   return {counts:Object.fromEntries([...groups.keys()].map((key,index)=>[key,counts.get(index)]))};
+}
+
+// The listing grid always displays these counts. Resolve them in the same
+// snapshot so every page needs only one request, even while songs are selling.
+export function songMarketPage(e,player,params){
+  const section=params.get('section');
+  const result=songListingPage(e,player,section,Number(params.get('page')||1),params);
+  if(result.rows.length && (section==='market'||section==='listings')){
+    const keys=result.rows.map(row=>'l'+row.listing);
+    const {counts}=collectionCountsByKey(e,player,keys);
+    for(const row of result.rows)Object.assign(row,counts['l'+row.listing]??{owners:0,wishes:0});
+  }
+  return result;
 }
 
 export async function profileSongPage(e,viewer,params,library){

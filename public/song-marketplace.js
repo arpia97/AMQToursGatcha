@@ -5,8 +5,7 @@ import {songFilterBar,songFilterParams,songFilters,SONG_FILTER_DEFAULTS} from '.
 import {songQuickActions,songCollectionButton,songAddButton,songMarketTrack} from './song-tiles.js?v=song-length';
 import {musicSongTitle} from './music-titles.js';
 
-// Buying refreshes the wallet and remounts the shop. Retain each listing tab's
-// applied filters and page for this signed-in viewer across those renders.
+// Retain each listing tab's filters and page across shop renders for this viewer.
 let viewer;
 const views = new Map();
 export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSong}){
@@ -14,7 +13,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
   const section=root.dataset.songPanel;
   if(!views.has(section))views.set(section,{page:1,expanded:false,filters:{...SONG_FILTER_DEFAULTS}});
   const view=views.get(section);
-  let revision=0, listings=new Map(), maxPage=null, hasNext=false;
+  let pending, displayedPage=view.page, listings=new Map(), maxPage=null, hasNext=false;
   root.innerHTML='<h2 class="song-market-heading">'+(section==='market'?'Song Marketplace':'Your Song Listings')+'</h2><div data-market-toolbar></div><div aria-live="polite" data-market-results></div>';
   const toolbar=root.querySelector('[data-market-toolbar]'), results=root.querySelector('[data-market-results]');
   let lastPopulatedPage=0;
@@ -44,13 +43,14 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
     return pagination(view.page,{pages:maxPage,more:hasNext,field:'data-market-step',relative:true,summary:total==null?'':total.toLocaleString()+(total===1?' listing':' listings')});
   }
   async function draw(){
-    const request=++revision;
+    pending?.abort();
+    const request=pending=new AbortController();
     const params=songFilterParams(view.filters);
     params.set('section',section);params.set('page',view.page);
     results.setAttribute('aria-busy','true');
     try{
-      const data=await api('song-market?'+params);
-      if(!root.isConnected||request!==revision)return;
+      const data=await api('song-market?'+params,undefined,undefined,{signal:request.signal});
+      if(!root.isConnected||request!==pending)return;
       view.page=data.page;
       const total=Number.isSafeInteger(data.total)&&data.total>=0?data.total:null;
       // Earlier responses carry only page, rows and hasMore.
@@ -64,12 +64,13 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
       if(maxPage===null && data.hasMore===false)maxPage=view.page;
       hasNext=maxPage===null?data.hasMore===true:view.page<maxPage;
       if(data.rows.length)lastPopulatedPage=view.page;
+      displayedPage=view.page;
       listings=new Map(data.rows.map(s=>[s.listing,s]));
       results.innerHTML=(data.rows.length?`<ul class="song-market-grid song-market-listings">${data.rows.map(listingTile).join('')}</ul>`:'<p class="notice">No matching song listings.</p>')+pager(total);
     }catch(error){
-      if(root.isConnected&&request===revision)results.textContent=error.message;
+      if(root.isConnected&&request===pending)results.textContent=error.message;
     }finally{
-      if(request===revision)results.removeAttribute('aria-busy');
+      if(request===pending)results.removeAttribute('aria-busy');
     }
   }
   function applyFilters(form){
@@ -104,7 +105,7 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
       event.stopPropagation();
       view.filters={...SONG_FILTER_DEFAULTS};view.page=1;renderToolbar();void draw();
     }else if(button.dataset.marketStep){
-      view.page=Math.min(maxPage??100000,Math.max(1,view.page+Number(button.dataset.marketStep)));void draw();
+      view.page=Math.min(maxPage??100000,Math.max(1,displayedPage+Number(button.dataset.marketStep)));void draw();
     }else if(button.dataset.marketListing){
       const s=listings.get(Number(button.dataset.marketListing));
       if(!s)return;
@@ -113,7 +114,16 @@ export function mountSongMarketplace(root,{api,modal,execute,escape:e,me,playSon
       const form=document.querySelector('[data-song-transaction]');
       form.onsubmit=async ev=>{
         ev.preventDefault();ev.stopPropagation();
-        if(await execute('buy-listing',{listing:s.listing},null,form))document.dispatchEvent(new Event('songbook-changed'));
+        const result=await execute('buy-listing',{listing:s.listing,expectedPrice:s.price},null,form);
+        if(!result)return;
+        document.dispatchEvent(new Event('songbook-changed'));
+        // Only remove a listing after the server commits. Older servers already
+        // refresh the full shop, including this panel, through execute().
+        if(result.songPurchase && root.isConnected){
+          listings.delete(s.listing);
+          results.querySelector(`[data-market-listing="${s.listing}"]`)?.closest('li')?.remove();
+          void draw();
+        }
       };
     }
   };

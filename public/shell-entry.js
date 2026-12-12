@@ -42,7 +42,7 @@ if (window === window.top && !standalone) {
 } else {
   host?.connect(mode, window);
   await Promise.all([
-    import(new URL(entry.amqEntry+'?v=flash-song-wishlist',import.meta.url)),
+    import(new URL(entry.amqEntry+'?v=song-market-fast',import.meta.url)),
     import('./shell-theme.js'),
   ]);
 }
