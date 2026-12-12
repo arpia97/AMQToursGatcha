@@ -1,5 +1,13 @@
 # Shared Status and Handoff
 
+## Game storage reads and Tour list registration
+
+Gacha and Play 170a147 are on main and deployed on amqtours-gatcha version cfd93a97-d290-4293-9950-4975ba7031c4. The temporary SQL read diagnostics in 7540b09 have been removed. Gacha check, build and all 853 tests passed. Verified live compact state, Play state, Pick’em pages, earned and gambling rankings. Miniflare response hashes matched 75df2e4 for the benchmark. A 210-card refresh fell from 7,805 to 2,063 rows, earned rankings from 94,207 to 3,006 and first-page Pick’ems from 12,520 to 1,841. The ranking rollup backfills once and tracks changes via SQLite triggers.
+
+Tour branch tour-player-lists-20261211 at 24d0a8e plus API notes in 5076940. Deployed host version a0e20439-63e7-4b66-b103-01eaad9d68bb from a clean staging copy in work/tour-list-release-1213 because the old dist was locked. All 147 tests and build passed. Verified live profile and list assets, history access denied when signed out and local synthetic history at desktop and mobile widths. Applied D1 migration 0022_list_history.sql with existing list snapshots. Preserve the TOUR_STAFF binding, five-minute schedule and scheduled handler forwarding in the production wrapper. The Gacha wallet receipt is authoritative for one-time 500-credit rewards.
+
+Live verification on December 12 UTC showed 11,320,719 Game rows across 3,505 requests from 17:57 to 18:04, then 4,836,486 rows across 3,364 requests from 18:05 to 18:12. This is a short sample with changing traffic, excluding the rollout minute. D1 confirmed the one existing registration had a receipt after the 18:15 scheduled run.
+
 ## Match reports, staff rewards and Play presets
 
 Gacha and Play 934ba51 are on main and deployed on amqtours-gatcha version be51e1ce-4473-4326-b9e1-bf3eccd42d23. The Tour checkout d8a6e31 is live on amq-tours-host-production version 2898c16d-67fb-46de-af0a-489f46ff2019. Preserve the TOUR_STAFF service binding to the TourStaff entrypoint of amqtours-gatcha in future Tour deployments.
