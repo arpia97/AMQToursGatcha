@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Play notification popup
+
+Runtime 6b5ba40 is live on amqtours-gatcha version 21d7fb2e-c858-48d2-adf8-43d57e7a5163 at 100%. Shared navigation lets the desktop notification bell open its popup before handling links. View all and marketplace notices route into the existing Gacha shell, and mobile uses the full inbox. All 847 tests and the dry build passed. Chrome verified mouse and keyboard interactions, inbox links, and the mobile flow against both local and live assets with fixture notifications. Both live shells and four versioned scripts matched the build.
+
 ## Matched sidebar dimensions and header spacing
 
 Runtime 5cbbc63 is live on amqtours-gatcha version 280d8fc6-97b8-4a28-8e53-311d7acd279c at 100%. Gacha and Play share sidebar geometry, including switcher, row dimensions, glyph boxes and the mobile breakpoint. The credits-to-avatar gap equals the outer header inset in both shells. The asset build passed. Chromium measured matching dimensions at 860, 1440, and 2560 pixels, then verified the mobile transition and avatar spacing at 820 and 390 pixels. Both live routes and four changed assets matched the build.
