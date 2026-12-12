@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Song marketplace pagination and purchasing
+
+Runtime 01e9fe1 is on main and live at 100% on amqtours-gatcha version e42fd2bd-3760-4fba-a6e6-5528dfbf56b3. Player Listings and My Listings now select the page before loading viewer details, include public collection counts and cancel outdated requests. Fixed-price song purchases check the displayed price and use the committed wallet revision to update the shared balance before refreshing the grid in the background. The Christmas cutoff remains unchanged.
+
+All 850 tests, 511 syntax checks, asset build and Wrangler dry run passed. A local SQLite fixture with 3,000 listings and 1,000 owned songs averaged 1.24 ms for page 150 including counts, down from about 1,055 ms for the old listing query alone. Both live routes and four changed JS assets verified. Anonymous song-market returned 401. Chrome with intercepted API responses verified pagination, purchase confirmation, wallet update and last-page fallback against local and deployed assets. No production transactions or live latency measurements.
+
 ## Christmas theme for Gacha and Play
 
 Runtime dcaf993 is on main and live on amqtours-gatcha version 57b90c63-09dc-4590-a972-8324d8132165 at 100%. The shared entry module applies the seasonal stylesheet until January 12, 2027 at 23:46 KST. On expiry it removes the stylesheet and restores the original browser theme color in both frames and the outer tab, including when resuming from sleep. No new deployment is needed. No changes to Tour or the economy.
