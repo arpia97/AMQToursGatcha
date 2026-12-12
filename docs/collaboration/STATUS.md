@@ -1,5 +1,9 @@
 # Shared Status and Handoff
 
+## Shared header credit balance
+
+Runtime 5b66d3b is live on amqtours-gatcha version 2eabbd02-6690-487e-878d-7535a9332551 at 100%. Gacha and Play share the current account's confirmed credit balance in the same browser tab. Both reject older wallet responses using the latest ledger entry ID. Wallet transactions use the existing economy. All 848 tests, the syntax checks and the dry build passed. Local and live Chrome fixtures verified shell switching, a newer balance of zero and delayed responses. Both live routes and the seven affected JavaScript assets matched the release.
+
 ## Play notification popup
 
 Runtime 6b5ba40 is live on amqtours-gatcha version 21d7fb2e-c858-48d2-adf8-43d57e7a5163 at 100%. Shared navigation lets the desktop notification bell open its popup before handling links. View all and marketplace notices route into the existing Gacha shell, and mobile uses the full inbox. All 847 tests and the dry build passed. Chrome verified mouse and keyboard interactions, inbox links, and the mobile flow against both local and live assets with fixture notifications. Both live shells and four versioned scripts matched the build.
