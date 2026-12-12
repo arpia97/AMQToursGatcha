@@ -4,6 +4,10 @@ Use flat, minimal icons for site illustrations and controls. Prefer simple shape
 
 Curated on November 9, 2026 (Asia/Seoul). This is a maintained engineering handoff, not a transcript or live database snapshot. Verify mutable facts against source and current deployment evidence. A new user instruction can supersede a product rule here; update this document when that happens.
 
+## Shared navigation
+
+Tour, Gacha and Play share the platform switcher and account menu on amqtours.app. Keep Tour list registration under Settings → Tour Settings. It is separate from the watched-game importer in Play Settings. Tour serves the registration module and owns list verification, public stall totals and private host reports. Preserve the active player and queue across platform switches.
+
 ## Donator membership
 
 Any active paid Patreon tier on the AMQ Tours campaign qualifies the linked AMQ Tours account for Donator. The creator sets the minimum price on Patreon. Existing PayPal purchases continue to count. New supporters can join the Patreon campaign from both sites. Automatic account linking activates once the creator credentials are configured.

@@ -1,5 +1,13 @@
 # Shared Status and Handoff
 
+## Tour integration and shared settings
+
+Gacha and Play runtime d2ed43d and startup fix 74493c2 are on main and live at 100% on amqtours-gatcha version cef2c61f-ac02-41aa-b9c0-956eb57fab80. The separate Tour checkout commit 0829586 is deployed at 100% on amq-tours-host-production version 9d63b842-1750-433f-9920-2387ab3a8cbd. Its additive report table and indexes were applied to the Tour database. No proxy or game storage changes.
+
+The three-way switcher keeps the shared session active. Tour Settings handles list registration. Player Lists defaults to all statuses. Tour has compact statistics and concluded tours, ranked player tags, public stall totals and a private host review queue.
+
+Passed 511 syntax checks, 850 Gacha and Play tests, 142 Tour tests, both builds and both Wrangler dry runs. Live anonymous Chrome verified rapid switches from both player sites, 24 player rank tags, the signed-out report link, 65 public stall records and no private inbox. Anonymous report data returned 401. Chrome with sample API data verified the deployed assets including settings in all three sites, list validation, ranking sort, reporting and responsive navigation. No real report or registration submitted. No release steps outstanding.
+
 ## Song marketplace pagination and purchasing
 
 Runtime 01e9fe1 is on main and live at 100% on amqtours-gatcha version e42fd2bd-3760-4fba-a6e6-5528dfbf56b3. Player Listings and My Listings now select the page before loading viewer details, include public collection counts and cancel outdated requests. Fixed-price song purchases check the displayed price and use the committed wallet revision to update the shared balance before refreshing the grid in the background. The Christmas cutoff remains unchanged.
