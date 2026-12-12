@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -6 288 34" fill="none">
+  <defs>
+    <radialGradient id="glow">
+      <stop stop-color="white" stop-opacity=".65"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <g id="bulb">
+      <rect x="-2" y="-5" width="4" height="4" rx="1" fill="#ac9564"/>
+      <ellipse rx="3.1" ry="4.1" fill="currentColor"/>
+      <ellipse rx="1" ry="1.5" cx="-1" cy="-.8" fill="white" opacity=".75"/>
+    </g>
+    <mask id="halo"><circle r="14" fill="url(#glow)"/></mask>
+    <g id="light"><circle r="14" fill="currentColor" mask="url(#halo)"/><use href="#bulb"/></g>
+  </defs>
+  <path d="M0 7Q36 13 72 7T144 7T216 7T288 7" stroke="#567569" stroke-width="1.2"/>
+  <use href="#light" x="36" y="14" color="#ffd16f"/>
+  <use href="#light" x="108" y="8" color="#ff6376"/>
+  <use href="#light" x="180" y="14" color="#81e7ad"/>
+  <use href="#light" x="252" y="8" color="#e6f5ff"/>
+</svg>

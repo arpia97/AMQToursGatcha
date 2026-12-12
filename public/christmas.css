@@ -1,0 +1,172 @@
+/* Shared seasonal layer. Keep the original layout, game states and rarity frames. */
+:root {
+  --bg: #0b1210;
+  --panel: #131f1c;
+  --panel2: #1a2a26;
+  --well: #0a110f;
+  --border: #e0f2ea1a;
+  --text: #f4f5f0;
+  --muted: #a4b9af;
+  --pink: #f67586;
+  --mint: #8ee2b3;
+  --yellow: #f3cf78;
+  --winter-edge: #f2cf7847;
+  --winter-sheen: inset 0 1px #fff6e011, 0 8px 24px #0002;
+  --winter-sky: radial-gradient(90% 120% at 96% 0%, #e95f7538, #f3cf7814 38%, #131f1c00 76%),
+    linear-gradient(135deg, #162b24, #101917);
+}
+
+body:not(.amq-shell-host) {
+  background:
+    radial-gradient(80% 420px at 55% 0, #24564442, transparent 70%),
+    radial-gradient(50% 430px at 95% 100px, #b4384e1f, transparent 65%),
+    var(--bg);
+}
+:is(.sidebar, .play-sidebar, .shell-header) {
+  --rail: #0d1614;
+  --well: #0a110f;
+  --border: #e0f2ea1a;
+  --border-strong: var(--winter-edge);
+  --pink-soft: #e95f7529;
+  --pink-ring: #e95f756b;
+  --mint-soft: #8ee2b324;
+  --mint-ring: #8ee2b35c;
+}
+:is(.sidebar, .play-sidebar) {
+  background: url("christmas/snow.svg") center bottom / 440px auto no-repeat,
+    linear-gradient(#111e1a, var(--rail) 45%, #0b1311);
+}
+:is(.sidebar #navigation, .play-sidebar #play-nav) > a:not([aria-current="page"]):not(:hover) {
+  color: #b4c6bc;
+}
+.sidebar #navigation > a[aria-current="page"],
+.shell-switch a[aria-current="true"]:first-child { color: #ff98a8; }
+.shell-header, .mobile-nav, #play-mobile-nav {
+  background: #0b1311eb;
+  border-color: var(--border);
+}
+.shell-header #page-name { color: var(--text); }
+.shell-header .wallet, .mobile-sheet[open], .sheet-links {
+  background: var(--panel);
+  border-color: var(--border);
+}
+.amq-wordmark { position: relative; }
+.amq-wordmark::after {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 18px;
+  width: 30px;
+  height: 24px;
+  background: url("christmas/hat.svg") center / contain no-repeat;
+  transform: rotate(12deg);
+  filter: drop-shadow(0 2px 3px #0008);
+  pointer-events: none;
+}
+.amq-wordmark--compact::after { left: 10px; top: -9px; width: 22px; height: 18px; }
+.shell-header::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% - 10px) 0 auto;
+  height: 34px;
+  background: url("christmas/lights.svg") center top / 288px 34px repeat-x;
+  pointer-events: none;
+}
+
+/* Restrict snowfall to overview artwork, outside the game and quiz controls. */
+.hero, .pickem-ticket, .mine-hero {
+  background: url("christmas/winter.svg") right bottom / auto 100% no-repeat, var(--winter-sky);
+  border-color: var(--winter-edge);
+  box-shadow: var(--winter-sheen);
+}
+.hero::before, .pickem-ticket::before, #online-players.overview-panel::before {
+  content: "";
+  position: absolute;
+  inset: -240px 0 0;
+  background: url("christmas/snow.svg") center top / 489px 240px;
+  pointer-events: none;
+}
+#online-players.overview-panel { position: relative; isolation: isolate; }
+#online-players.overview-panel::before { z-index: -1; opacity: .42; }
+.hero-art::before { content: none; }
+.hero-tag { color: var(--yellow); }
+.hero p { color: #bed0c7; }
+.page-intro:has(+ :is(.hero, .pickem-ticket)) .pill {
+  color: #c0d3c8;
+  border-color: var(--border);
+  background: var(--panel);
+  border-radius: 24px;
+}
+.page-intro:has(+ :is(.hero, .pickem-ticket)) .pill .dot, #live-matches-title::before {
+  content: "";
+  display: inline-block;
+  width: 21px;
+  height: 16px;
+  vertical-align: middle;
+  background: url("christmas/holly.svg") center / contain no-repeat;
+}
+#live-matches-title::before { margin-right: 7px; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero::before, .pickem-ticket::before, #online-players.overview-panel::before {
+    animation: winter-drift 22s linear infinite;
+  }
+  .shell-header::after { animation: winter-lights 4s ease-in-out infinite alternate; }
+}
+@keyframes winter-drift { to { transform: translateY(240px); } }
+@keyframes winter-lights { to { opacity: .72; } }
+
+:is(.panel, .stat, .shop-pack-tile, .pack-panel, .daily-strip, .overview-panel) {
+  background-color: var(--panel);
+  box-shadow: var(--winter-sheen);
+}
+.pack-panel.seiyuu { background-color: #271d21; }
+:is(.tabs, .sheet-tabs, .overview-page .overview-selection) { background-color: var(--well); }
+.tab.active, .sheet-tabs button[aria-selected=true] { background-color: #2b4139; }
+:is(input:not([type]), input[type=text], input[type=search], input[type=password],
+  input[type=number], select, textarea, .overview-page .overview-search input) {
+  background-color: var(--well);
+}
+.button.secondary {
+  background-color: #21332d;
+  border-color: #43554b;
+  color: var(--text);
+}
+.button.secondary:hover { background-color: #30483e; }
+.hero-actions .button:not(.secondary), .shop-pack-copy .button:not(.secondary, .mint) {
+  background: linear-gradient(#f7818e, #ed6078);
+  color: #270e14;
+  box-shadow: inset 0 1px #ffffff4d, 0 5px 18px #cf435b33;
+}
+.hero-actions .button:not(.secondary):hover, .shop-pack-copy .button:hover { filter: brightness(1.08); }
+.gacha-music-mini .music-mini-panel { background: var(--winter-sky); }
+.play-directory-main .overview-match-list .overview-match:not([data-private]) {
+  background: url("christmas/snow.svg") center / 390px auto, linear-gradient(120deg, #203e36, var(--panel));
+  border-top-color: var(--mint);
+}
+.play-directory-main .overview-match-list .overview-match:nth-child(3n+2):not([data-private]) {
+  background-position: left top;
+  background-image: url("christmas/snow.svg"), linear-gradient(120deg, #43232a, #211a1e);
+  border-top-color: var(--pink);
+}
+.play-directory-main .overview-match-list .overview-match:nth-child(3n):not([data-private]) {
+  background-position: right top;
+  background-image: url("christmas/snow.svg"), linear-gradient(120deg, #3c3425, #1a211e);
+  border-top-color: var(--yellow);
+}
+.overview-page .play-directory .overview-queue-list .overview-mode {
+  background: var(--panel);
+  border-color: var(--border);
+  box-shadow: inset 0 1px #fff6e00d;
+}
+.overview-page .play-directory .overview-queue-list .overview-mode:hover,
+.overview-page .play-directory .room-board .roomtile { background: var(--panel2); }
+@media (min-width: 851px) and (max-height: 800px) {
+  .play-site .shell-header::after { top: calc(100% - 6px); height: 19px; background-size: 170px 20px; }
+}
+.play-directory .overview-selection [data-overview-pool=random][aria-pressed=true] {
+  background: var(--mint);
+}
+@media (max-width: 850px) {
+  .shell-header::after { top: calc(100% - 7px); background-size: 216px 25.5px; height: 26px; }
+  .hero, .pickem-ticket { background-size: auto 76%, auto; }
+}
