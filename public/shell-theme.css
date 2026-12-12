@@ -305,3 +305,22 @@ html:has(.tour-controls),body.tour-controls,.tour-controls .play-workspace,.tour
 .setup-presets button,.setup-presets select{font-size:12px;padding:5px 9px;min-height:32px;height:32px;border:1px solid #ffffff24;border-radius:7px;color:inherit;background:#212631}
 .setup-presets button:not(:disabled){cursor:pointer}
 .setup-presets small:not(:empty){flex-basis:100%;color:var(--muted)}
+
+/* Preserve artwork and pair status colors with texture on tiny indicators. */
+:root[data-vision] { --positive:#7bccff; --negative:#ffae63; }
+:root[data-vision="violet-gold"] { --positive:#c5adff; --negative:#ffdb63; }
+:root[data-vision] { --mint:var(--positive) !important; --pink:var(--negative) !important; }
+:root[data-vision] :is(.is-correct,.quiz-recap-correct,[data-correct="true"],[data-pick-result="won"],[data-result="correct"]) { --outcome:var(--positive); }
+:root[data-vision] :is(.is-incorrect,.quiz-recap-incorrect,[data-correct="false"],[data-pick-result="lost"],[data-result="incorrect"]) { --outcome:var(--negative); }
+:root[data-vision] .quiz-progress-square:is(.is-correct,.is-incorrect) { background:var(--outcome); border-color:var(--outcome); }
+:root[data-vision] .quiz-progress-square.is-incorrect { background-image:repeating-linear-gradient(135deg,transparent 0 3px,#0008 3px 5px); }
+:root[data-vision] :is(.quiz-recap-correct,.quiz-recap-incorrect) .quiz-recap-result,
+:root[data-vision] .song-progress-answer strong[data-correct],
+:root[data-vision] .pickem-directory .tour-summary [data-pick-result] { color:var(--outcome); }
+:root[data-vision] .song-progress-popover[data-result] { --song-progress-color:var(--outcome,var(--text)); }
+:root[data-vision] .tour-card:has(.tour-summary [data-pick-result="won"]) { --edge:var(--positive); }
+:root[data-vision] .tour-card:has(.tour-summary [data-pick-result="lost"]) { --edge:var(--negative); }
+:root[data-vision] .pickem-directory .tour-card:has(.tour-summary :is([data-pick-result="won"],[data-pick-result="lost"])) {
+  border-color:var(--edge);box-shadow:inset 3px 0 var(--edge);
+}
+:root[data-vision] .pickem-table-row:is([data-pick-result="won"],[data-pick-result="lost"]) {box-shadow:inset 3px 0 var(--outcome)}

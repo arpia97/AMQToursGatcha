@@ -1,3 +1,4 @@
+import {setVision} from './color-vision.js';
 import { preferencesHeader, preferencesLayout, mountPreferenceTabs } from './settings-tabs.js';
 import { bindNotificationSoundControl } from './notification-sound.js?v=volume';
 import { notificationSettingsPanel, inboxSettings } from "./inbox-ui.js?v=settings-tabs";
@@ -24,6 +25,11 @@ export function openGachaSettings({state, cardBy, escape, modal, section, curren
           <p class="form-hint">Your avatar, showcase, wishlist and active listings remain public.</p>
         </div>${membershipSettings(state.patreonEnabled,!!state.me)}`],
       ["display","Display",`<h3>Display</h3><div class="play-pref-group play-pref-fields">
+        <label>Colorblind mode<select id="settings-vision">
+          <option value="default">Off</option>
+          <option value="blue-orange">Blue / Orange</option>
+          <option value="violet-gold">Violet / Gold</option>
+        </select></label>
           ${titleMotion.control()}${cardSizeControl(currentCardSize())}
           <label>Anime Titles<select id="settings-title-mode" aria-label="Anime Titles"><option value="romaji" ${titleMode==="romaji"?"selected":""}>Romaji</option><option value="english" ${titleMode==="english"?"selected":""}>English</option></select></label>
         </div><div class="play-pref-group"><h4>Audio</h4>${autoplayControl()}</div>`],
@@ -37,6 +43,9 @@ export function openGachaSettings({state, cardBy, escape, modal, section, curren
       <footer class="gacha-settings-footer"><div class="form-error" role="alert"></div><button type="submit" class="button">Save settings →</button></footer></form>`,
       "avatar-editor-modal settings-modal preferences-modal gacha-settings-modal");
     const form=$("#profile-form");
+    const vision=form.querySelector('#settings-vision');
+    vision.value=document.documentElement.dataset.vision || 'default';
+    vision.onchange=()=>setVision(vision.value);
     mountPreferenceTabs(form,sections,section);
     bindNotificationSoundControl(form);
     avatarEditor.mount(

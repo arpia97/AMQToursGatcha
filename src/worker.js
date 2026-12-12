@@ -61,6 +61,9 @@ import { settleTourStaff, rewardListRegistration } from './tour-staff.js';
 
 // RPC only. No public request route or client-supplied awards.
 export class TourStaff extends WorkerEntrypoint {
+  async desktopHost(sessionHash){
+    return this.env.GAME.getByName("amqtours-economy-v1").desktopHost(sessionHash);
+  }
   async rewardList(source){
     return this.env.GAME.getByName("amqtours-economy-v1").rewardList(source);
   }
@@ -412,6 +415,12 @@ export class Game extends DurableObject {
         e.run("UPDATE throttle SET count=count+1 WHERE key=?", key);
       }
     });
+  }
+  desktopHost(sessionHash) {
+    const id = this.engine.hostIdentity(sessionHash);
+    if (!id) return null;
+    const account = this.engine.account(id);
+    return {id: account.tourId || id, name: account.name, host: true};
   }
   rewardList(source) { return rewardListRegistration(this.engine,source); }
   settleTourStaff(plan) { return settleTourStaff(this.engine,plan); }

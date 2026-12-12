@@ -1,3 +1,4 @@
+import './color-vision.js';
 import {mountShell, shellParent} from './shell-session.js?v=tour-header';
 
 const entry = document.querySelector('[data-amq-shell]').dataset;
