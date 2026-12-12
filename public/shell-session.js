@@ -52,6 +52,9 @@ export function mountShell(initial){
       frame.style.cssText='position:absolute;inset:0;z-index:10;clip-path:inset(100%);';
     }
     frame.className='amq-shell-frame';
+    // A click before connect() installs routing would replace the wrong frame.
+    frame.style.visibility='hidden';
+    frame.addEventListener('load',()=>frame.style.removeProperty('visibility'),{once:true});
     const embedded=new URL(url,location.origin);
     embedded.searchParams.set(marker,'1');
     frames.set(mode,{frame,url:href(strip(new URL(url,location.origin)))});
@@ -146,6 +149,7 @@ export function mountShell(initial){
       const entry=frames.get(mode);
       if(!entry||entry.frame.contentWindow!==child)return;
       entry.window=child;
+      entry.frame.style.removeProperty('visibility');
       if(mode==='controls')bindControls(entry,child);
       if(mode==='tour'){
         const observer=new child.MutationObserver(()=>frames.get('controls')?.resize?.());
