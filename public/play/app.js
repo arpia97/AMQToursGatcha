@@ -1,11 +1,12 @@
 import {queueFormatLabels,renderQueueCard} from "../play-queue-header.js?v=queue-count";
 import {shellParent} from "../shell-session.js";
+import {installSharedWallet} from "../shared-wallet.js";
 import {createSongbookPlayer} from "../music-player.js?v=play-mini";
 import {openGachaSettings} from "../gacha-settings.js";
 import {openPlaySettings} from "../play-settings.js";
 import {createAvatarEditor} from "../avatar-editor.js?v=gallery-avatar";
 import {installAccountTabs, loadSettingsHere, consumeAccountDestination, historyChoices} from "../shell-account.js";
-import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=earned-packs';
+import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=shared-wallet';
 import {donatorBadge} from '../role-label.js';
 import {createDonatorCheckout} from '../donator-checkout.js?v=patreon-page';
 import { installPlayAccountMenu } from "../play-account-menu.js?v=inbox-popup";
@@ -104,8 +105,12 @@ function avatarHTML(me = state.me, card = state.avatar) {
 }
 installAccountTabs($("#account-menu"), "play");
 const accountMenu = installPlayAccountMenu({ $, api, modal, escape, number, avatarHTML, gachaHref, state: () => state });
-const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>state,modal,api,fail);
+const syncWallet=installSharedWallet(shellParent,()=>state.me,balance=>{
+  $(".play-credits strong").textContent=number(balance);
+});
+const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>state,modal,api,fail,syncWallet);
 function header() {
+  syncWallet();
   const canSeeRhythm=Boolean(state.me?.is_admin);
   if (Boolean(document.querySelector('#play-nav [data-play-mode="winter-jam"]'))!==canSeeRhythm) nav();
   if(rhythmView && !canSeeRhythm) void openMode('overview');

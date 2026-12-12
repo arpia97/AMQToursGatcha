@@ -133,11 +133,14 @@ test('user auction 10% raises, seller rejection and bounded live snapshots prese
   assert.throws(()=>act('p','bid',{auction:id,amount:500}),/own auction/);
   assert.throws(()=>act('p','buyout',{auction:id}),/own auction/);
   act('q','bid',{auction:id,amount:101});
+  const held=e.player('q');
   assert.throws(()=>act('r','bid',{auction:id,amount:111}),/minimum bid is 112/);
   advance(1);act('r','bid',{auction:id,amount:112});
   assert.equal(e.gameState("q").notices[0].metadata.auctionSection, "user");
   const live=e.economy.notices.auctionState('q',id+','+id);
   assert.equal(live.player,'q');assert.equal(live.balance,10000);assert.equal(live.lots.length,1);
+  assert.ok(live.wallet_revision>held.wallet_revision);
+  assert.equal(live.wallet_revision,e.player('q').wallet_revision);
   assert.equal(live.lots[0].bid,112);assert.equal(live.lots[0].winner_name,'Buyer');
   assert.equal(e.player('r').balance,9888);
   assert.equal(e.economy.notices.auctionState('q','').lots.length,0);

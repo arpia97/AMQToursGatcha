@@ -1,5 +1,6 @@
 import {renderQueueAlert,renderQueueCard,summarizeQueues} from './play-queue-header.js?v=queue-count';
 import {isPlayerRoute} from './site-navigation.js';
+import {latestWallet} from './shared-wallet.js';
 const marker = 'amq-embedded';
 export function shellParent(){
   if(window.parent===window)return null;
@@ -8,6 +9,7 @@ export function shellParent(){
 
 export function mountShell(initial){
   const frames=new Map();
+  const wallets=new Map();
   let active=initial,player,queue,match,queueActions;
   let waiting=[],checkingQueues=false;
   const gachaBase=location.pathname.startsWith('/gacha')||location.pathname.startsWith('/play')&&document.baseURI.includes('/gacha/')?'/gacha/':'/';
@@ -177,7 +179,19 @@ export function mountShell(initial){
       if(finished)void refreshQueueAlert();
     },
     isActive(child){return frames.get(active)?.window===child;},
+    syncWallet(child,me){
+      if(![...frames.values()].some(entry=>entry.window===child))return;
+      const previous=wallets.get(me.id),next=latestWallet(previous,me);
+      if(next&&next!==previous){
+        wallets.set(next.id,next);
+        for(const {window:peer} of frames.values()){
+          if(peer&&peer!==child)peer.dispatchEvent(new peer.CustomEvent('amq-wallet-change',{detail:next}));
+        }
+      }
+      return next;
+    },
     accountChanged(child,action){
+      wallets.clear();
       waiting=[];
       drawQueue();
       void refreshQueueAlert();

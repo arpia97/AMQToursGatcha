@@ -319,6 +319,16 @@ test('live auction updates reject stale/account-mismatched balances and keep cus
   assert.match(nodes['[data-bid-balance]'].textContent,/Available: 1000/);
   syncBidForm(form,{...next,closed:1},state.me,String,102);assert.equal(nodes['button[type="submit"]'].disabled,true);
 });
+
+test('auction snapshots update lots without overwriting a newer wallet',()=>{
+  const state={now:100,me:{id:'p',balance:800,earned:1000,wallet_revision:11},auctions:[{id:2,bid:101}]};
+  assert.equal(applyAuctionRefresh(state,null,{player:'p',now:101,balance:1000,wallet_revision:10,lots:[{id:2,bid:112}]}),true);
+  assert.equal(state.auctions[0].bid,112);
+  assert.equal(state.me.balance,800);
+  assert.equal(applyAuctionRefresh(state,null,{player:'p',now:102,balance:900,lots:[]}),false);
+  assert.equal(applyAuctionRefresh(state,null,{player:'p',now:103,balance:0,earned:1000,wallet_revision:12,lots:[]}),true);
+  assert.deepEqual(state.me,{id:'p',balance:0,earned:1000,wallet_revision:12});
+});
 test("flash stock is S-or-higher, shared, refilled once per paid purchase, and alternates persistent three-hour openings and closures after closing", (t) => {
   const f = fixture(t),
     { e, act } = f;

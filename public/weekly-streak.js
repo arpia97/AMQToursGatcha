@@ -1,3 +1,5 @@
+import {latestWallet} from './shared-wallet.js';
+
 export const weeklyRewards = [
   {credits:300}, {credits:300}, {credits:500,pack:'normal'}, {credits:500},
   {credits:700,pack:'premium'}, {credits:700}, {credits:1000,pack:'special'}
@@ -52,7 +54,7 @@ export function streakPanel(reward,donator){
     </section>`;
 }
 
-export function installStreakCalendar(inbox, getState, openPanel, api, onError) {
+export function installStreakCalendar(inbox, getState, openPanel, api, onError, syncWallet) {
   const button=document.createElement('button');
   button.type='button';
   button.hidden=true;
@@ -73,6 +75,7 @@ export function installStreakCalendar(inbox, getState, openPanel, api, onError) 
       const latest=getState();
       if (latest?.me?.id!==player) return;
       applyCheckIn(latest,result);
+      syncWallet?.();
       const me=latest.me;
       openPanel(streakPanel(result.reward || streakReward(me.login_days,me.donator),me.donator));
     } catch (error) {
@@ -107,7 +110,8 @@ export async function checkLoginStreak(state,api){
 }
 function applyCheckIn(state,result){
   if(typeof result.donator==='boolean')state.me.donator=result.donator;
-  for(const key of ['daily','login_days','login_bonus_mask','balance','earned'])state.me[key]=result[key];
+  for(const key of ['daily','login_days','login_bonus_mask'])state.me[key]=result[key];
+  Object.assign(state.me,latestWallet(state.me,{...result,id:state.me.id}));
   state.streakPacks=result.streakPacks;
 }
 

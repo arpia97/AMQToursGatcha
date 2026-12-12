@@ -1,4 +1,5 @@
 import { minimumBid } from './community-market-rules.js';
+import { latestWallet } from './shared-wallet.js';
 
 export function auctionRefreshIds(state, market, openId) {
   return [...new Set([openId,...(market?.items||[]).map(a=>a.id),
@@ -12,8 +13,9 @@ export function applyAuctionRefresh(state, market, snapshot) {
   if(!snapshot || snapshot.player!==state.me?.id ||
     snapshot.now<Math.max(state.now||0,state.gameUpdatedAt||0,state.auctionUpdatedAt||0))return false;
   const lots=new Map(snapshot.lots.map(a=>[a.id,a]));
-  let changed=state.me.balance!==snapshot.balance;
-  state.me={...state.me,balance:snapshot.balance};
+  const wallet=latestWallet(state.me,{...snapshot,id:snapshot.player});
+  let changed=state.me.balance!==wallet.balance;
+  state.me={...state.me,...wallet};
   state.auctionUpdatedAt=snapshot.now;
   const merge=(rows,own=false)=>rows?.map(row=>{
     if(own&&row.venue!=='auction')return row;

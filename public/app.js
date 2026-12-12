@@ -1,10 +1,11 @@
 import {shellParent} from "./shell-session.js";
+import {installSharedWallet} from "./shared-wallet.js";
 import {openGachaSettings} from "./gacha-settings.js";
 import {openPlaySettings} from "./play-settings.js";
 import {installAccountTabs, loadSettingsHere, consumeAccountDestination, historyChoices} from "./shell-account.js";
 import {liveSearch,preserveSearch} from './live-search.js';
 import { pickemDirectory } from "./pickem-directory.js";
-import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,packName,installStreakCalendar} from './weekly-streak.js?v=earned-packs';
+import {watchLoginDay,weeklySignInStarts,checkLoginStreak,streakPanel,packName,installStreakCalendar} from './weekly-streak.js?v=shared-wallet';
 import {createDonatorCheckout} from './donator-checkout.js?v=patreon-page';
 import { communityPortraitUrl } from "./community-portrait.js";
 import {portraitControls} from './portrait-gallery-ui.js?v=gallery-avatar';
@@ -112,7 +113,7 @@ import { installNotificationSound } from "./notification-sound.js?v=volume";
 import { createInbox } from "./inbox-ui.js?v=settings-tabs";
 import { noticePanel } from "./player-notices.js?v=market-notice-links";
 import { applyGameState } from "./game-state.js";
-import { auctionRefreshIds, applyAuctionRefresh, syncBidForm } from "./auction-live.js";
+import { auctionRefreshIds, applyAuctionRefresh, syncBidForm } from "./auction-live.js?v=shared-wallet";
 import { readRouletteMotion, saveRouletteMotion } from "./roulette-motion.js";
 import {
   seriesTitle,
@@ -410,7 +411,10 @@ const cardBy = (id) =>
 const inbox = createInbox({escape,cardBy,routeHref});
 const observeNotice = installNotificationSound();
 let inboxWrites = Promise.resolve();
-const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>state,modal,api,error=>toast(error.message,true));
+const syncWallet=installSharedWallet(()=>demo?null:shellParent(),()=>state?.me,balance=>{
+  $("#balance").textContent=number(balance);
+});
+const syncStreakCalendar=installStreakCalendar($(".inbox-anchor"),()=>state,modal,api,error=>toast(error.message,true),syncWallet);
 const inboxDropdown = installInboxDropdown({
   anchor: $(".inbox-anchor"), href: routeHref("notifications"), player: () => state?.me?.id,
   load: () => api("inbox"), rememberCards, inbox,
@@ -591,6 +595,7 @@ function acceptAuctionNotices(value, player) {
   }
   const market=page()==='auctions'?ui.marketData:null;
   if(applyAuctionRefresh(state,market,value.auctionState))render();
+  else if(value.auctionState)syncWallet();
   const form=document.getElementById('bid-form');
   if(form&&value.auctionState?.player===player&&value.auctionState.now===state.auctionUpdatedAt){
     const lot=value.auctionState?.lots.find(a=>a.id===Number(form.elements.auction.value));
@@ -830,6 +835,7 @@ const loadQuizUI = loadOnce(async () => {
     },
     onWallet: (me) => {
       state.me = me;
+      syncWallet();
     },
   });
 });
@@ -2082,6 +2088,7 @@ function updateInboxBadge() {
 }
 function render() {
   if (!state) return;
+  syncWallet();
   const previousSongs=$("#main [data-song-panel]");
   workingTitlePopovers.dismiss();
   const cardSurfaceState =
@@ -2122,7 +2129,6 @@ function render() {
     .join("");
   updateInboxBadge();
   $("#page-name").textContent = title;
-  $("#balance").textContent = number(state.me?.balance);
   $("#balance").closest(".wallet").hidden = !state.me;
   accountButton.classList.toggle("shell-signin", !state.me);
   accountMenu.querySelector("[data-shell-host]").hidden = !state.me?.is_admin;
@@ -2345,6 +2351,7 @@ async function refresh() {
   const updated=await refreshState;
   if(!demo)await checkLoginStreak(updated,api).catch(err=>toast(err.message));
   state=updated;
+  syncWallet();
   observeNotice(state.me?.id,state.inboxLatestUnread);
   sharedRefreshNeeded = false;
   clockOffset = state.now - Date.now();
@@ -2421,6 +2428,7 @@ async function execute(path, b, after, form = null) {
           result.gameState && applyGameState(state, result.gameState);
         if (next) {
           state = next;
+          syncWallet();
           sharedRefreshNeeded = true;
           rememberCards(result.gameState.cards);
           clockOffset = result.gameState.now - Date.now();
