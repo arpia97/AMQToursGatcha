@@ -14,6 +14,8 @@ import {songAnimeNames} from '../src/songbook-identities.js';
 import {musicAction,musicRead} from '../src/music.js';
 import {SONG_PACK_PRICE,SONG_EXCHANGE_COST} from '../public/song-pack-rules.js';
 import {FLASH_SONG_COUNT,FLASH_SONG_PRICE,FLASH_SHOP_MS} from '../public/community-market-rules.js';
+import {inboxPage,saveNoticePreferences} from '../src/inbox.js';
+import {marketNoticeHref} from '../public/market-notice-link.js';
 
 test('Music uses verified language labels for shows and recordings independently',()=>{
   const [show]=songAnimeNames([{mal:80,name:'Mobile Suit Gundam',types:['OP']}]);
@@ -113,6 +115,42 @@ test('Flash Shop song stock is shared, distinct, expiry-bound and safe to buy on
   assert.equal(lookups,2);
   assert.ok(next.rows.every(song=>song.id>Math.max(theme.id,insert.id)&&!song.sold));
   assert.throws(()=>buy('r',theme.id),/sold out/);
+});
+
+test('Flash Shop notifies song wishlists at opening, once per song and respecting preferences',async()=>{
+  const {e,data}=fixture();
+  const catalogue=new SongbookCatalog(data);
+  const start=Date.UTC(2026,11,9,0);
+  let now=start;
+  e.now=()=>now;
+  e.run("UPDATE settings SET value=? WHERE key='community_reform_at'",start);
+  e.run("INSERT OR REPLACE INTO settings VALUES('flash_shop_cycle_anchor',?)",start);
+  e.host('players',{players:[{id:'q',name:'Opted out'},{id:'r',name:'No wishlist match'}]});
+  saveNoticePreferences(e,'q',{'wish-shop':false});
+  const library=async query=>catalogue.request(query,()=>0);
+  const theme=(await library({action:'flash',count:2})).songs.find(song=>song.title==='Theme');
+  assert.ok(theme.aliases.length>1);
+  for(const player of ['p','q']){
+    for(const alias of theme.aliases)e.run('INSERT INTO songbook_wishlist VALUES(?,?)',player,alias);
+  }
+  e.run("INSERT INTO songbook_wishlist VALUES('r','amq:987654321')");
+  const wishes=player=>inboxPage(e,player,new URLSearchParams('group=wishlist&unread=1')).items;
+  await Promise.all([e.flashSongs.prepare(library),e.flashSongs.prepare(library)]);
+  assert.equal(wishes('p').length,1);
+  assert.equal(wishes('q').length,0);
+  assert.equal(wishes('r').length,0);
+  const [notice]=wishes('p');
+  assert.equal(notice.kind,'wish-shop');
+  assert.equal(notice.credits,FLASH_SONG_PRICE);
+  assert.equal(notice.metadata.songName,'Theme');
+  assert.equal(notice.metadata.songMal,22);
+  assert.equal(marketNoticeHref(notice,null,route=>'/gacha/'+route),'/gacha/shop?section=buy&kind=song');
+  await e.flashSongs.read('p',library);
+  await e.flashSongs.prepare(library);
+  assert.equal(wishes('p').length,1);
+  now+=2*FLASH_SHOP_MS;
+  await e.flashSongs.prepare(library);
+  assert.equal(wishes('p').length,2);
 });
 
 test('Flash Shop expands an active six-song rotation without repeating or replacing a sold song',async()=>{

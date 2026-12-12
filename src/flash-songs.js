@@ -2,6 +2,7 @@ import {fail,integer} from './engine.js';
 import {addSongToBook,ownership,publicSong} from './songbook.js';
 import {equivalentAliases} from './songbook-identities.js';
 import {noteSongs} from './anime-completion.js';
+import {notifyFlashSong} from './inbox.js';
 import {FLASH_SONG_COUNT,FLASH_SONG_PRICE} from '../public/community-market-rules.js';
 
 export class FlashSongs {
@@ -19,9 +20,13 @@ export class FlashSongs {
     if(current?.open)return current;
     return market.activeFlashStock(e.now())||null;
   }
-  async read(player,library){
-    const e=this.e,window=this.window();
-    if(!window)return {open:false,rows:[]};
+  async prepare(library){
+    if(this.e.now()<this.preparedUntil)return;
+    const window=this.window();
+    if(window && await this.stock(window,library))this.preparedUntil=window.ends;
+  }
+  async stock(window,library){
+    const e=this.e;
     const stock=()=>e.all('SELECT * FROM flash_song_stock WHERE starts=? AND ends=? ORDER BY id',window.start,window.ends);
     let rows=stock();
     const windowKey=window.start+':'+window.ends;
@@ -36,7 +41,7 @@ export class FlashSongs {
       try{
         const result=await loading.pending;
         const current=this.window();
-        if(current?.start!==window.start||current.ends!==window.ends)return {open:false,rows:[]};
+        if(current?.start!==window.start||current.ends!==window.ends)return null;
         rows=e.tx(()=>{
           const currentStock=stock();
           if(currentStock.length!==rows.length)return currentStock;
@@ -47,8 +52,9 @@ export class FlashSongs {
           for(const song of songs){
             const aliases=equivalentAliases(song.aliases);
             if(aliases.some(alias=>existing.has(alias)))continue;
-            e.run('INSERT INTO flash_song_stock(starts,ends,price,recording) VALUES(?,?,?,?)',
+            const {id}=e.one('INSERT INTO flash_song_stock(starts,ends,price,recording) VALUES(?,?,?,?) RETURNING id',
               window.start,window.ends,FLASH_SONG_PRICE,JSON.stringify(song));
+            notifyFlashSong(e,id,FLASH_SONG_PRICE,song,aliases);
             for(const alias of aliases)existing.add(alias);
           }
           e.run('DELETE FROM flash_song_stock WHERE starts<?',window.start);
@@ -58,6 +64,12 @@ export class FlashSongs {
         if(result.exclusionsApplied&&rows.length<FLASH_SONG_COUNT)this.shortWindow=windowKey;
       }finally{if(this.loading===loading)this.loading=null;}
     }
+    return rows;
+  }
+  async read(player,library){
+    const e=this.e,window=this.window();
+    const rows=window&&await this.stock(window,library);
+    if(!rows)return {open:false,rows:[]};
     const recordings=rows.map(row=>JSON.parse(row.recording));
     const aliases=recordings.map(song=>equivalentAliases(song.aliases));
     const owned=player?ownership(e,player,[...new Set(aliases.flat())]):new Map();

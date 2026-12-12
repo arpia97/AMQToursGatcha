@@ -1,7 +1,7 @@
 import { shellParent } from "./shell-session.js";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
 import { installNotificationSound } from "./notification-sound.js?v=volume";
-import { createInbox } from "./inbox-ui.js";
+import { createInbox } from "./inbox-ui.js?v=flash-song-wishlist";
 import { recentActivityRows } from "./account-activity.js";
 import { friendsPanel } from "./friends-ui.js";
 import { titleBadges } from "./title-ui.js";

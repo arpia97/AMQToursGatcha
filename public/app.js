@@ -15,7 +15,7 @@ import {itemKinds,profileSongFilters,songPanel,mountSongPanel} from './song-cate
 import {mountCreditMine} from './credit-mine-ui.js?v=yield-sort';
 import {createMusicUI} from './music-ui.js?v=shared-shell';
 import {installSongPreviews} from './song-tiles.js?v=song-length';
-import { applyMarketNotice } from "./market-notice-link.js";
+import { applyMarketNotice } from "./market-notice-link.js?v=flash-song-wishlist";
 import { cardFavoriteFlag, cardQuickActions } from "./card-quick-actions.js";
 import { SPECIAL_PACK_DESCRIPTION } from "./pack-odds.js";
 import { replacementPortrait } from "./mal-portraits.js";
@@ -110,7 +110,7 @@ import { createPackReveal, syncPackCardActions as syncAcquiredCardActions } from
 import { createFeatures } from "./features.js?v=listings-sort";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
 import { installNotificationSound } from "./notification-sound.js?v=volume";
-import { createInbox } from "./inbox-ui.js?v=settings-tabs";
+import { createInbox } from "./inbox-ui.js?v=flash-song-wishlist";
 import { noticePanel } from "./player-notices.js?v=market-notice-links";
 import { applyGameState } from "./game-state.js";
 import { auctionRefreshIds, applyAuctionRefresh, syncBidForm } from "./auction-live.js?v=shared-wallet";
@@ -3299,8 +3299,13 @@ function applyNoticeDestination() {
   if (page()==="packs"&&["both","song"].includes(tab)) tab="character";
   return destination?.auctionSection;
 }
-function scrollToAuctionSection(section) {
-  if (section) document.getElementById(section + "-auctions")?.scrollIntoView();
+function scrollToMarketSection(auctionSection) {
+  const params=new URLSearchParams(location.search);
+  const flashSongs=page()==="shop"&&params.get("section")==="buy"&&params.get("kind")==="song";
+  const target=auctionSection ? document.getElementById(auctionSection + "-auctions") :
+    flashSongs ? document.querySelector('[data-song-panel="flash"]') : null;
+  target?.scrollIntoView();
+  return !!target;
 }
 installNavigation(async () => {
   packDialog.leave();
@@ -3346,8 +3351,7 @@ installNavigation(async () => {
       $("#main").innerHTML = pageErrorHTML(err, page(), escape);
   }
   if (currentRoute() === destination) {
-    if (auctionSection) scrollToAuctionSection(auctionSection);
-    else window.scrollTo(0, 0);
+    if (!scrollToMarketSection(auctionSection)) window.scrollTo(0, 0);
   }
 });
 let backgroundRefresh = null,
@@ -3388,7 +3392,7 @@ try {
   }
   const auctionSection = applyNoticeDestination();
   await refresh();
-  scrollToAuctionSection(auctionSection);
+  scrollToMarketSection(auctionSection);
   const destination = consumeAccountDestination(["settings", "pachinko"]);
   if (destination && state.me) {
     if (destination === "settings") accountMenu.querySelector('[data-action="edit-profile"]').click();

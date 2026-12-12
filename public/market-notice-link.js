@@ -27,7 +27,7 @@ export function marketNoticeHref(row, card, routeHref) {
   const url = new URL(routeHref(page), "https://amqtours.app");
   url.searchParams.set("section", section);
   if (view) url.searchParams.set("view", view);
-  if(row.card?.startsWith('song-listing:'))url.searchParams.set('kind','song');
+  if(meta.songName || row.card?.startsWith('song-listing:'))url.searchParams.set('kind','song');
   else if (card?.kind === "character" || card?.kind === "seiyuu") url.searchParams.set("kind", card.kind);
   if (row.card && !row.card.startsWith('song-listing:') && card?.name && ["market","trades","user"].includes(section) &&
       !["auction-sale","auction-buyout"].includes(row.kind)) url.searchParams.set("q", card.name);

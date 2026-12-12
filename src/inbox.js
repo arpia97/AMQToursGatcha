@@ -86,6 +86,17 @@ function installSongWishlistDelivery(e) {
   });
 }
 
+export function notifyFlashSong(e, slot, price, song, aliases) {
+  e.run(`INSERT INTO player_notices(player,event_key,kind,card,level,credits,created,metadata,seen)
+    SELECT DISTINCT w.player,'inbox:wish-shop:flash-song:'||?||':'||w.player,'wish-shop','',1,?,?,?,1
+    FROM songbook_wishlist w JOIN players p ON p.id=w.player
+    WHERE w.alias IN (SELECT value FROM json_each(?))
+      AND COALESCE(json_extract(p.notice_preferences,'$."wish-shop"'),1)=1
+    ON CONFLICT(event_key) DO NOTHING`,
+  slot,price,e.now(),JSON.stringify({venue:'Flash Shop',songName:song.title,songArtist:song.artist,songMal:song.anime[0].mal}),
+  JSON.stringify(aliases));
+}
+
 export function saveNoticePreferences(e,player,prefs) {
   if(!prefs || typeof prefs!=="object" || Array.isArray(prefs)) fail("Choose valid notification settings.");
   for(const [kind,value] of Object.entries(prefs))

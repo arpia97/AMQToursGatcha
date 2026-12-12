@@ -263,9 +263,14 @@ export class Game extends DurableObject {
       this.engine.track("indexing", () =>
         this.engine.tx(() => this.engine.economy.anime.step()),
       );
-    const next = this.engine.track("maintenance", () =>
+    let next = this.engine.track("maintenance", () =>
       this.engine.ensureAuctions(),
     );
+    try{await this.engine.flashSongs.prepare(input=>this.animeSongLibrary(input));}
+    catch(error){
+      console.warn('Flash Shop songs pending',error.message);
+      next=Math.min(next,Date.now()+60_000);
+    }
     this.engine.track("maintenance", () => this.cleanup());
     if(!this.budget.paused())backfillAnimeTitles(this.engine);
     try{await settleAnimeTitles(this.engine,input=>this.animeSongLibrary(input));}

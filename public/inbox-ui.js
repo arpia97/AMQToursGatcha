@@ -1,5 +1,5 @@
 import {songPoster} from './song-posters.js';
-import { marketNoticeHref } from "./market-notice-link.js";
+import { marketNoticeHref } from "./market-notice-link.js?v=flash-song-wishlist";
 import { notificationSoundControl } from "./notification-sound.js?v=volume";
 import { NOTICE_TYPES, NOTICE_GROUPS, noticeGroup, noticeDefault } from "./notification-types.js";
 import { noticeCopy } from "./player-notices.js?v=market-notice-links";
