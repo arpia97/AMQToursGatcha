@@ -113,8 +113,8 @@ export function mountShell(initial){
       });
       child.document.addEventListener('click',event=>{
         const link=event.target.closest?.('a[href]');
-        if(link?.classList.contains('shell-queue-alert'))return;
-        if(!link||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||link.download||link.target&&link.target!=='_self')return;
+        // Controls such as the inbox bell handle their own clicks before link routing.
+        if(!link||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||link.download||link.target&&link.target!=='_self')return;
         const target=new URL(link.href);
         if(target.origin!==location.origin)return;
         const peer=modeOf(target);
@@ -130,7 +130,7 @@ export function mountShell(initial){
         const restore=!!link.closest('.shell-switch')||link.matches('.play-menu-gacha,.sheet-gacha,.mobile-nav a');
         link.closest('dialog')?.close();
         visit(peer,target,{restore});
-      },true);
+      });
       child.document.querySelector('.shell-queue-alert')?.addEventListener('click',event=>{
         if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
         event.preventDefault();
@@ -147,6 +147,13 @@ export function mountShell(initial){
       });
       drawQueue();
       display();
+    },
+    navigate(url){
+      const target=new URL(url,location.origin);
+      const mode=target.origin===location.origin&&modeOf(target);
+      if(!mode)return false;
+      visit(mode,target);
+      return true;
     },
     music(child,create){
       player??=create();

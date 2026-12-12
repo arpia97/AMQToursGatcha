@@ -1,3 +1,4 @@
+import { shellParent } from "./shell-session.js";
 import { installInboxDropdown } from "./inbox-dropdown.js?v=notification-bell";
 import { installNotificationSound } from "./notification-sound.js?v=volume";
 import { createInbox } from "./inbox-ui.js";
@@ -112,8 +113,10 @@ export function installPlayAccountMenu({ $, api, modal, escape, number, avatarHT
         else dropdown.markRead(id,all,data.unread);
         if (opening && button.isConnected) {
           dropdown.close(true);
-          if (button.dataset.marketHref) location.assign(button.dataset.marketHref);
-          else if (html) modal(html);
+          const target=button.dataset.marketHref;
+          if(target){
+            if(!shellParent()?.navigate(target))location.assign(target);
+          }else if(html)modal(html);
         }
       }
     } else return false;

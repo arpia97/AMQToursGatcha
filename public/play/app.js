@@ -8,7 +8,7 @@ import {installAccountTabs, loadSettingsHere, consumeAccountDestination, history
 import {watchLoginDay,checkLoginStreak,streakPanel,installStreakCalendar} from '../weekly-streak.js?v=earned-packs';
 import {donatorBadge} from '../role-label.js';
 import {createDonatorCheckout} from '../donator-checkout.js?v=patreon-page';
-import { installPlayAccountMenu } from "../play-account-menu.js?v=volume";
+import { installPlayAccountMenu } from "../play-account-menu.js?v=inbox-popup";
 import { installCardSize } from "../card-preferences.js";
 import {playPools} from '../play-pool.js';
 import {DUEL_FORMAT, ONE_TEAM_FORMAT, lobbyGameMode, queueMode as modeForQueue} from '../play-mode-rules.js';
