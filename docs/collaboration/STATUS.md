@@ -1,5 +1,11 @@
 # Shared Status and Handoff
 
+## Christmas theme for Gacha and Play
+
+Runtime dcaf993 is on main and live on amqtours-gatcha version 57b90c63-09dc-4590-a972-8324d8132165 at 100%. The shared entry module applies the seasonal stylesheet until January 12, 2027 at 23:46 KST. On expiry it removes the stylesheet and restores the original browser theme color in both frames and the outer tab, including when resuming from sleep. No new deployment is needed. No changes to Tour or the economy.
+
+All 849 tests, 511 syntax checks, the asset build and dry run passed. Both live routes referenced the new entry module and seven changed assets matched the local build. Chrome using fixture data and a simulated clock verified the cutoff on both local and deployed assets, including open tabs, switching shells and fresh mobile visits.
+
 ## Bottom-aligned auctions and Flash Shop song alerts
 
 Runtime 45d9ef8 is live on amqtours-gatcha version d9841a05-0907-49d4-9f6e-a720c0949a6c at 100%. Card auction details and actions sit together at the bottom of the original card frame. Long details scroll above fixed action rows. New Flash Shop song stock sends one wishlist notice per listener and slot, using the existing wishlist shop preference. The existing market alarm can stock songs and send alerts without a shop visit. Stock already present at release was left as-is. All 849 tests, syntax checks and the dry build passed. Local and live Chrome fixtures checked auction spacing on desktop and mobile and followed notices from both notification menus to Flash Shop Songs. The live routes and all seven affected JavaScript and CSS assets matched the release.
