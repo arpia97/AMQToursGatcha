@@ -1,8 +1,15 @@
 name: Sync official AMQ reference
 on:
   schedule:
-    - cron: '17 */6 * * *'
+    - cron: '13,43 * * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/official-amq.yml
+      - tools/sync-official-reference.mjs
+      - src/official-reference.js
+      - src/official-song-coverage.js
 permissions:
   contents: write
 concurrency:
@@ -11,23 +18,26 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node tools/sync-official-reference.mjs "$RUNNER_TEMP/amq-reference"
-      - name: Publish checked recording index
+      - name: Check and publish the official recording index
         shell: bash
         run: |
-          if git ls-remote --exit-code --heads origin official-amq-reference; then
-            git fetch --depth=1 origin refs/heads/official-amq-reference
-            git switch -c official-amq-reference FETCH_HEAD
-          else
-            git switch --orphan official-amq-reference
-          fi
-          cp "$RUNNER_TEMP/amq-reference/"{manifest,coverage}.json .
+          set -euo pipefail
+          mirror="$RUNNER_TEMP/amq-reference"
+          git fetch --depth=1 origin refs/heads/official-amq-reference
+          git worktree add --detach "$mirror" FETCH_HEAD
+          for attempt in 1 2 3; do
+            if node tools/sync-official-reference.mjs "$mirror"; then break; fi
+            if [[ "$attempt" == 3 ]]; then exit 1; fi
+            sleep $((attempt * 10))
+          done
+          cd "$mirror"
           git add -- manifest.json coverage.json
+          if git diff --cached --quiet; then exit 0; fi
           git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Refresh official AMQ recording reference"
           git push origin HEAD:refs/heads/official-amq-reference
